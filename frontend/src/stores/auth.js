@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { getMyAccount, login, logout } from '../api/accounts.js'
+import { getMyAccount, login, logout, updateMyAccount } from '../api/accounts.js'
 
 export const useAuthStore = defineStore('auth', () => {
   const account = ref(null)
@@ -37,5 +37,16 @@ export const useAuthStore = defineStore('auth', () => {
     account.value = null
   }
 
-  return { account, restoreSession, signIn, signOut }
+  async function saveProfile(changes) {
+    const previous = account.value
+    try {
+      const { data } = await updateMyAccount(changes)
+      if (account.value === previous) account.value = data
+    } catch (error) {
+      if (error.response?.status === 401 && account.value === previous) account.value = null
+      throw error
+    }
+  }
+
+  return { account, restoreSession, signIn, signOut, saveProfile }
 })

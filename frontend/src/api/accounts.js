@@ -18,3 +18,8 @@ export async function logout() {
 export function getMyAccount() {
   return api.get('accounts/me/')
 }
+
+export async function updateMyAccount(changes) {
+  await initializeCsrf()
+  return api.patch('accounts/me/', changes)
+}
