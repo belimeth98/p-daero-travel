@@ -182,21 +182,68 @@ class CollectionTests(TestCase):
             output = Path(temp) / "places.json"
             call_command("collect_tourapi", output=str(output), minimum=2, limit=2, region=["11"], verbosity=0)
             fixture = json.loads(output.read_text(encoding="utf-8"))
-            self.assertEqual(len(fixture), 3)
+            self.assertEqual(len(fixture), 2)
+            self.assertTrue(all(row["model"] == "destinations.destination" for row in fixture))
             self.assertNotIn("excluded-image", output.read_text(encoding="utf-8"))
             self.assertFalse(Destination.objects.exists())
-            call_command("loaddata", str(output), verbosity=0)
+            call_command("load_tourapi_fixture", str(output), verbosity=0)
             user = get_user_model().objects.create_user(username="fixture-test", nickname="합성")
             place = Destination.objects.get(external_id="900001")
             Favorite.objects.create(user=user, destination=place)
             original_pk = place.pk
-            call_command("loaddata", str(output), verbosity=0)
+            call_command("load_tourapi_fixture", str(output), verbosity=0)
             self.assertEqual(Destination.objects.count(), 2)
             self.assertEqual(City.objects.count(), 1)
             self.assertEqual(Favorite.objects.get(user=user).destination_id, original_pk)
             call_command("check_destination_data", minimum=2, verbosity=0)
             with self.assertRaises(CommandError):
                 call_command("check_destination_data", minimum=500, verbosity=0)
+
+    @patch.dict(os.environ, {"DATA_GO_KR_KEY": "synthetic-key"})
+    def test_reloading_fixture_keeps_existing_city_settings(self):
+        city = City.objects.create(
+            country_id="KR", city_key="kr-seoul", name_ko="기존 서울", name_local="Existing name",
+            admin_area="Existing area", timezone="Asia/Seoul", latitude="37.5", longitude="127.0",
+            is_enabled=False,
+        )
+        updated_at = city.updated_at
+        with tempfile.TemporaryDirectory() as temp, patch(
+            "destinations.management.commands.collect_tourapi.fetch_page", return_value=([self.row()], 1)
+        ):
+            output = Path(temp) / "places.json"
+            call_command("collect_tourapi", output=str(output), minimum=1, limit=1, region=["11"], verbosity=0)
+
+            call_command("loaddata", str(output), verbosity=0)
+            self.assertEqual(Destination.objects.get().city_id, city.pk)
+            rows = json.loads(output.read_text(encoding="utf-8"))
+            rows.insert(0, {"model": "destinations.city", "fields": {
+                "country": "KR", "city_key": "kr-seoul", "name_ko": "서울", "is_enabled": True,
+            }})
+            legacy = Path(temp) / "legacy.json"
+            legacy.write_text(json.dumps(rows), encoding="utf-8")
+            call_command("load_tourapi_fixture", str(legacy), verbosity=0)
+
+        city.refresh_from_db()
+        self.assertEqual(City.objects.count(), 1)
+        self.assertEqual(city.name_ko, "기존 서울")
+        self.assertEqual(city.name_local, "Existing name")
+        self.assertEqual(city.admin_area, "Existing area")
+        self.assertEqual(str(city.latitude), "37.500000")
+        self.assertEqual(str(city.longitude), "127.000000")
+        self.assertFalse(city.is_enabled)
+        self.assertEqual(city.updated_at, updated_at)
+
+    def test_loader_rolls_back_new_city_on_invalid_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = Path(temp) / "invalid.json"
+            fixture.write_text(json.dumps([{"model": "destinations.destination", "fields": {
+                "provider": "TOURAPI", "external_id": "1", "city": ["KR", "kr-seoul"],
+                "latitude": "invalid",
+            }}]), encoding="utf-8")
+            with self.assertRaises(CommandError):
+                call_command("load_tourapi_fixture", str(fixture), verbosity=0)
+        self.assertFalse(City.objects.exists())
+        self.assertFalse(Destination.objects.exists())
 
     @patch.dict(os.environ, {"DATA_GO_KR_KEY": "synthetic-key"})
     def test_insufficient_collection_preserves_existing_fixture(self):

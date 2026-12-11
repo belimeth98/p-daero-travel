@@ -95,3 +95,10 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 60/60 통과(내 정보 10건 포함). 본인 정보 범위, 잘못된 값·읽기 전용 필드·CSRF에 대한 거부, 기존 세션과 동시 변경 필드 보존을 검증했다.
 - 빈 임시 SQLite로 마이그레이션을 적용한 뒤 실제 HTTP 요청으로 로그인 → 본인 조회 → 닉네임 수정·이메일 삭제 → 재조회 → 로그아웃을 확인했다. 다른 사용자 ID 전달, 수정 금지 필드 및 CSRF 누락도 검증했다.
 - 프론트엔드에서 로그인 상태 확인이나 내 정보 화면을 연결할 때는 GET 응답을 사용하고, 수정 양식은 최신 CSRF 토큰과 변경한 필드를 PATCH로 보낸다.
+
+## 2026-12-11 · master 병합 및 통합 오류 수정
+
+- pull된 `master`(`ebcd177`)를 `feature/accounts`에 병합했다(`119ad02`). `backend/config/urls.py`에서 두 앱을 `/api/v1/` 아래에 등록해 계정 인증·내 정보와 관광지·찜·지역 API 경로를 함께 유지했다.
+- 홈 화면의 중복 `<template>`을 제거하고 관광지·찜·회원가입 진입점을 한 화면에 배치했다.
+- `collect_tourapi`는 관광지와 자연키 도시 참조만 출력한다. `load_tourapi_fixture`는 참조 도시가 없을 때만 생성하고, 기존 형식 fixture의 도시 레코드는 건너뛰어 도시 명칭·좌표·활성 상태를 보존한다. 관광지 로드에 실패하면 해당 로드에서 만든 신규 도시도 롤백한다.
+- `manage.py check`와 `makemigrations --check --dry-run`, Django 테스트 101건, `npm run build`를 통과했다. 빈 임시 SQLite에 지역 fixture와 합성 관광지를 로드해 중복 방지, 기존 도시 상태 보존, 가입·로그인·내 정보·로그아웃과 관광지 조회를 확인했다.
