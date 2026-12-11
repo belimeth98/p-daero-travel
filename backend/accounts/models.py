@@ -10,6 +10,7 @@ from common.enums import FuelType
 
 class User(AbstractUser):
     nickname = models.CharField("닉네임", max_length=50)
+    avatar = models.ImageField("프로필 사진", upload_to="avatars/", blank=True)
 
     REQUIRED_FIELDS = ["nickname"]
 

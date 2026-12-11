@@ -1,14 +1,19 @@
+from contextlib import suppress
+from functools import partial
+from uuid import uuid4
+
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
+from django.http import FileResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import status
-from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.exceptions import AuthenticationFailed, NotFound, ValidationError
 from rest_framework.generics import RetrieveUpdateAPIView
-from rest_framework.parsers import JSONParser
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,6 +22,7 @@ from common.exceptions import error_payload
 
 from .models import TravelProfile, User
 from .serializers import (
+    AvatarUploadSerializer,
     DeactivationSerializer,
     LoginSerializer,
     MyAccountSerializer,
@@ -137,3 +143,52 @@ class DeactivationView(APIView):
             logout(request._request)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@method_decorator(never_cache, name="dispatch")
+class AvatarView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+
+    def perform_content_negotiation(self, request, force=False):
+        if request.method in {"GET", "HEAD"}:
+            # FileResponse writes the PNG directly. API errors still use JSON.
+            renderer = self.get_renderers()[0]
+            return renderer, renderer.media_type
+        return super().perform_content_negotiation(request, force)
+
+    def get(self, request):
+        avatar = request.user.avatar
+        if not avatar:
+            raise NotFound()
+        try:
+            file = avatar.open("rb")
+        except FileNotFoundError:
+            raise NotFound() from None
+        return FileResponse(file, content_type="image/png")
+
+    def put(self, request):
+        serializer = AvatarUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        avatar = user.avatar
+        previous_name = avatar.name
+        avatar.save(f"{uuid4().hex}.png", serializer.validated_data["avatar"], save=False)
+
+        try:
+            with transaction.atomic():
+                updated = User.objects.filter(
+                    pk=user.pk, is_active=True, avatar=previous_name,
+                ).update(avatar=avatar.name)
+                if updated and previous_name:
+                    transaction.on_commit(partial(avatar.storage.delete, previous_name), robust=True)
+        except Exception:
+            with suppress(OSError):
+                avatar.storage.delete(avatar.name)
+            raise
+
+        if not updated:
+            avatar.storage.delete(avatar.name)
+            return Response(error_payload(status.HTTP_409_CONFLICT), status=status.HTTP_409_CONFLICT)
+
+        return Response(MyAccountSerializer(user).data)
