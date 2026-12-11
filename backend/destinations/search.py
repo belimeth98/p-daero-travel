@@ -1,0 +1,130 @@
+from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.shortcuts import get_object_or_404
+from rest_framework import generics, serializers
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .catalog import CATEGORIES, catalog_queryset, public_place
+from .models import City, Country, Favorite
+
+
+class DestinationQuery(serializers.Serializer):
+    country_code = serializers.RegexField(r"\A[A-Z]{2}\Z", required=False)
+    city_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807, required=False)
+    category = serializers.ChoiceField(choices=list(CATEGORIES), required=False)
+    search = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    page = serializers.IntegerField(min_value=1, required=False)
+    page_size = serializers.IntegerField(min_value=1, max_value=100, required=False)
+
+    def validate(self, data):
+        country = data.get("country_code")
+        city_id = data.get("city_id")
+        if country:
+            get_object_or_404(Country, pk=country, is_enabled=True)
+        if city_id:
+            city = get_object_or_404(City, pk=city_id, is_enabled=True, country__is_enabled=True)
+            if country and city.country_id != country:
+                raise serializers.ValidationError({"city_id": "선택한 국가의 도시가 아닙니다."})
+        return data
+
+
+class RecommendationQuery(DestinationQuery):
+    limit = serializers.IntegerField(min_value=1, max_value=50, required=False, default=10)
+
+
+def filters_for(request, serializer_class=DestinationQuery):
+    query = serializer_class(data=request.query_params)
+    unknown = set(request.query_params) - set(query.fields)
+    if unknown:
+        raise ValidationError({key: ["지원하지 않는 조회 조건입니다."] for key in sorted(unknown)})
+    query.is_valid(raise_exception=True)
+    return query.validated_data
+
+
+def filtered_places(user, data):
+    queryset = catalog_queryset(user)
+    if data.get("country_code"):
+        queryset = queryset.filter(city__country_id=data["country_code"])
+    if data.get("city_id"):
+        queryset = queryset.filter(city_id=data["city_id"])
+    if data.get("category"):
+        queryset = queryset.filter(category_code=data["category"])
+    if data.get("search"):
+        queryset = queryset.filter(Q(name__icontains=data["search"]) | Q(address__icontains=data["search"]))
+    return queryset
+
+
+class DestinationList(generics.GenericAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        queryset = filtered_places(request.user, filters_for(request))
+        return self.get_paginated_response([public_place(place) for place in self.paginate_queryset(queryset)])
+
+
+class DestinationDetail(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        place = get_object_or_404(catalog_queryset(request.user), pk=pk)
+        return Response(public_place(place))
+
+
+class FavoriteToggle(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request, pk):
+        if request.data:
+            raise ValidationError({"body": ["본문 없이 요청해 주세요. 사용자는 로그인 세션으로 결정합니다."]})
+        place = get_object_or_404(catalog_queryset(request.user), pk=pk)
+        Favorite.objects.get_or_create(user=request.user, destination=place)
+        return Response({"destination_id": pk, "is_favorite": True})
+
+    def delete(self, request, pk):
+        # Allow removing favorites even when a place expires or is deactivated.
+        Favorite.objects.filter(user=request.user, destination_id=pk).delete()
+        return Response(status=204)
+
+
+class FavoriteList(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        query = serializers.Serializer()
+        unknown = set(request.query_params) - {"page", "page_size"}
+        if unknown:
+            raise ValidationError({key: ["지원하지 않는 조회 조건입니다."] for key in sorted(unknown)})
+        favorites = self.paginate_queryset(Favorite.objects.filter(user=request.user))
+        available = {place.pk: place for place in catalog_queryset(request.user).filter(
+            pk__in=[favorite.destination_id for favorite in favorites])}
+        results = []
+        for favorite in favorites:
+            place = available.get(favorite.destination_id)
+            results.append({"destination_id": favorite.destination_id, "created_at": favorite.created_at,
+                            "available": place is not None, "destination": public_place(place) if place else None})
+        return self.get_paginated_response(results)
+
+
+class DestinationRecommendations(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        data = filters_for(request, RecommendationQuery)
+        candidates = filtered_places(request.user, data).exclude(favorites__user=request.user)
+        counts = catalog_queryset().filter(favorites__user=request.user, category_code__in=CATEGORIES).order_by().values(
+            "category_code").annotate(total=Count("pk"))
+        category_counts = {row["category_code"]: row["total"] for row in counts}
+        ranking = Case(*[When(category_code=category, then=Value(count))
+                         for category, count in category_counts.items()], default=Value(0), output_field=IntegerField())
+        places = candidates.annotate(recommendation_score=ranking).order_by("-recommendation_score", "name", "id")[:data["limit"]]
+        results = []
+        for place in places:
+            personalized = place.recommendation_score > 0
+            result = public_place(place)
+            result.update(score=place.recommendation_score, reasons=[
+                f"찜한 관광지 중 같은 유형이 {place.recommendation_score}개 있어요." if personalized
+                else "선택한 지역과 검색 조건에 맞는 관광지예요."], personalized=personalized)
+            results.append(result)
+        return Response({"results": results, "count": len(results)})
