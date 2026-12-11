@@ -1,0 +1,46 @@
+# 진행 기록
+
+## 2026-12-11 · 프로젝트 초기 세팅
+
+### 변경 사항
+
+| 범위 | 적용 내용 | 요구사항 |
+| --- | --- | --- |
+| 백엔드 | `backend/config/`와 7개 앱 등록. `accounts.User`와 초기 마이그레이션, SQLite, DRF, 세션·CSRF·오류 처리 적용. | ACC-001~003 공통 기반, F1304 기반 |
+| 프론트엔드 | `frontend/`에 Vue, Vite, Vue Router, Pinia, Axios, Bootstrap 설치. 홈 진입점과 Django 개발 프록시 구성. | NF1304 기반 |
+| 외부 연동 | DTO v1.2 소스와 `docs/schemas.json` 배치, 기존 합성 테스트 이동. `backend/integrations/`에 Adapter 인터페이스, 등록 구조, 기본 차단 정책 추가. | F1302 기반 |
+| 설정 및 협업 | `.gitignore`, `.gitlab-ci.yml`, 환경변수 예시, `AGENTS.md`, README와 API 문서 정리. | NF1301·NF1302 기반 |
+
+### 실행한 명령과 결과
+
+Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 11.16.0 환경에서 확인했다.
+
+| 명령 또는 점검 | 결과 |
+| --- | --- |
+| `python -m venv backend/.venv`, `pip install -r requirements.txt` | 가상환경 및 백엔드 의존성 설치 |
+| `python manage.py check` | 이슈 0건 |
+| `python manage.py makemigrations accounts` | `accounts.0001_initial` 생성 |
+| `python manage.py makemigrations --check --dry-run` | 누락된 마이그레이션 없음 |
+| `python manage.py migrate --noinput` | 빈 SQLite에 프로젝트·Django 기본 마이그레이션 적용 |
+| `python manage.py test -v 2` | 24/24 통과. DTO 14, API·세션·CSRF 7, 공급원 정책 3 |
+| `npm install`, `npm ci`, `npm run build` | lockfile 생성, 깨끗한 설치와 Vite 빌드 성공 |
+| Django `runserver 127.0.0.1:8000 --noreload`, Vite `127.0.0.1:5173` | 홈 200. Django 직접 및 Vite 프록시를 통한 CSRF 엔드포인트 200과 CSRF 쿠키 발급 확인 |
+| DTO 참조 ZIP 대조, `git check-ignore`, `git ls-files` | DTO와 스키마는 배포본과 바이트 단위로 일치. 실제 환경변수 파일·가상환경·빌드 산출물·로컬 DB·실호출 보고서 경로 제외 확인 |
+
+### 확인한 차이와 처리
+
+- 로컬 `master` 및 `origin/master`가 같은 초기 커밋을 가리켰고 `main`이 없었다. 초기 커밋을 기반으로 로컬 `feature/project-init`을 만들었다. GitLab 기본 브랜치 및 보호 설정은 팀에서 확정한다.
+- 첫 Git 검사와 브랜치 생성에 폴더 및 `.git` 쓰기 권한이 필요했다. 해당 경로의 세션 권한을 적용한 뒤 브랜치를 생성하고 상태를 확인했다.
+- 기존 국내 스모크의 DTO에는 중첩 참조 객체와 이전 운임·유가 필드명이 있다. [검증 기록](validation.md)에 차이를 남겼다. Adapter 구현 기준으로 Notion §13과 ZIP의 v1.2를 사용한다.
+- 과거 원본 JSON을 보관했다는 Notion 기록은 당시 테스트 방식이다. 현재 작업에서는 담당자가 확인한 원본 미보관 상태를 적용했다. Notion 기록을 참고했고 이번 단계에 외부 공급원 실호출은 0건이다.
+- 업스트림 호출 없는 로컬 검증만 실행했다. 공급원별 사용 권한, 실제 응답 호환성, 도메인 fixture 로드, GitLab에서의 CI 실행은 미검증이다.
+
+### 다음 단계
+
+회원가입·로그인과 여행 핵심 모델 및 CRUD를 명세와 맞춰 진행한다. 국내 Adapter를 구현할 때 해당 엔드포인트별로 필요한 호출만 재현하고, 응답 구조와 DTO 매핑 결과를 검증 문서에 기록한다.
+
+
+## 2026-12-11 · Git 협업 기준 확인
+
+- 사용자 안내에 따라 팀 통합 브랜치와 MR 대상을 `master`로 확정했다. README와 AGENTS.md에 반영했다.
+- 초기 세팅은 로컬 `feature/project-init`에서 작업 중이다. 로컬 원격 추적 정보의 기본 브랜치는 `origin/master`다. GitLab 서버의 현재 기본 브랜치와 보호 설정은 이 세션에서 인증이 되지 않아 확인하지 못했다.

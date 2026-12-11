@@ -1,0 +1,4330 @@
+{
+  "CoordinateDTO": {
+    "additionalProperties": false,
+    "properties": {
+      "latitude": {
+        "maximum": 90,
+        "minimum": -90,
+        "title": "Latitude",
+        "type": "number"
+      },
+      "longitude": {
+        "maximum": 180,
+        "minimum": -180,
+        "title": "Longitude",
+        "type": "number"
+      }
+    },
+    "required": [
+      "latitude",
+      "longitude"
+    ],
+    "title": "CoordinateDTO",
+    "type": "object"
+  },
+  "LocationDTO": {
+    "$defs": {
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "location_type": {
+        "$ref": "#/$defs/LocationType"
+      },
+      "provider": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Provider"
+      },
+      "external_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "External Id"
+      },
+      "country_code": {
+        "anyOf": [
+          {
+            "pattern": "^[A-Z]{2}$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Country Code"
+      },
+      "city_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "City Name"
+      },
+      "address": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Address"
+      },
+      "coordinate": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CoordinateDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "timezone": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Timezone"
+      }
+    },
+    "required": [
+      "name",
+      "location_type"
+    ],
+    "title": "LocationDTO",
+    "type": "object"
+  },
+  "PlaceDTO": {
+    "$defs": {
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "provider": {
+        "minLength": 1,
+        "title": "Provider",
+        "type": "string"
+      },
+      "external_id": {
+        "minLength": 1,
+        "title": "External Id",
+        "type": "string"
+      },
+      "location": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "name_local": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Name Local"
+      },
+      "category": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Category"
+      },
+      "source_categories": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Source Categories",
+        "type": "array"
+      },
+      "description": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Description"
+      },
+      "image_urls": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Image Urls",
+        "type": "array"
+      },
+      "opening_hours": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Opening Hours",
+        "type": "array"
+      },
+      "rating": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Rating"
+      },
+      "review_count": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Review Count"
+      },
+      "fetched_at": {
+        "format": "date-time",
+        "title": "Fetched At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "provider",
+      "external_id",
+      "location",
+      "fetched_at"
+    ],
+    "title": "PlaceDTO",
+    "type": "object"
+  },
+  "CostDTO": {
+    "$defs": {
+      "AmountStatus": {
+        "enum": [
+          "PROVIDED",
+          "ESTIMATED",
+          "CALCULATED",
+          "UNKNOWN"
+        ],
+        "title": "AmountStatus",
+        "type": "string"
+      },
+      "CostBasis": {
+        "enum": [
+          "PER_PERSON",
+          "GROUP",
+          "UNKNOWN"
+        ],
+        "title": "CostBasis",
+        "type": "string"
+      },
+      "CostType": {
+        "enum": [
+          "FARE",
+          "TOLL",
+          "FUEL",
+          "PARKING",
+          "TOTAL",
+          "UNKNOWN"
+        ],
+        "title": "CostType",
+        "type": "string"
+      },
+      "PriceKind": {
+        "enum": [
+          "REFERENCE",
+          "ESTIMATE",
+          "FARE",
+          "UNKNOWN"
+        ],
+        "title": "PriceKind",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "amount": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Amount"
+      },
+      "currency_code": {
+        "anyOf": [
+          {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Currency Code"
+      },
+      "cost_type": {
+        "$ref": "#/$defs/CostType"
+      },
+      "cost_basis": {
+        "$ref": "#/$defs/CostBasis",
+        "default": "UNKNOWN"
+      },
+      "amount_status": {
+        "$ref": "#/$defs/AmountStatus",
+        "default": "UNKNOWN"
+      },
+      "price_kind": {
+        "$ref": "#/$defs/PriceKind",
+        "default": "UNKNOWN"
+      },
+      "party_size": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Party Size"
+      },
+      "source": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Source"
+      }
+    },
+    "required": [
+      "cost_type"
+    ],
+    "title": "CostDTO",
+    "type": "object"
+  },
+  "ScheduleDTO": {
+    "$defs": {
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
+      "TimeType": {
+        "enum": [
+          "SCHEDULED",
+          "ESTIMATED",
+          "REALTIME",
+          "UNKNOWN"
+        ],
+        "title": "TimeType",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "route_ref": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Route Ref"
+      },
+      "service_ref": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Service Ref"
+      },
+      "service_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Service Name"
+      },
+      "service_number": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Service Number"
+      },
+      "service_class": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Service Class"
+      },
+      "operator": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Operator"
+      },
+      "departure_location": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "arrival_location": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "departure_at": {
+        "format": "date-time",
+        "title": "Departure At",
+        "type": "string"
+      },
+      "arrival_at": {
+        "format": "date-time",
+        "title": "Arrival At",
+        "type": "string"
+      },
+      "schedule_status": {
+        "$ref": "#/$defs/TimeType",
+        "default": "UNKNOWN"
+      }
+    },
+    "required": [
+      "departure_location",
+      "arrival_location",
+      "departure_at",
+      "arrival_at"
+    ],
+    "title": "ScheduleDTO",
+    "type": "object"
+  },
+  "TransportLegDTO": {
+    "$defs": {
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
+      "Mode": {
+        "enum": [
+          "WALK",
+          "CAR",
+          "RAIL",
+          "BUS",
+          "SUBWAY",
+          "TRAM",
+          "TRANSIT",
+          "TAXI",
+          "FLIGHT",
+          "OTHER"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "ScheduleDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "route_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Route Ref"
+          },
+          "service_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Ref"
+          },
+          "service_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Name"
+          },
+          "service_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Number"
+          },
+          "service_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Class"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Operator"
+          },
+          "departure_location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "arrival_location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "departure_at": {
+            "format": "date-time",
+            "title": "Departure At",
+            "type": "string"
+          },
+          "arrival_at": {
+            "format": "date-time",
+            "title": "Arrival At",
+            "type": "string"
+          },
+          "schedule_status": {
+            "$ref": "#/$defs/TimeType",
+            "default": "UNKNOWN"
+          }
+        },
+        "required": [
+          "departure_location",
+          "arrival_location",
+          "departure_at",
+          "arrival_at"
+        ],
+        "title": "ScheduleDTO",
+        "type": "object"
+      },
+      "ServiceType": {
+        "enum": [
+          "EXPRESS_BUS",
+          "INTERCITY_BUS",
+          "CITY_BUS",
+          "DOMESTIC_FLIGHT",
+          "UNKNOWN"
+        ],
+        "title": "ServiceType",
+        "type": "string"
+      },
+      "TimeType": {
+        "enum": [
+          "SCHEDULED",
+          "ESTIMATED",
+          "REALTIME",
+          "UNKNOWN"
+        ],
+        "title": "TimeType",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "sequence": {
+        "minimum": 0,
+        "title": "Sequence",
+        "type": "integer"
+      },
+      "mode": {
+        "$ref": "#/$defs/Mode"
+      },
+      "transport_service_type": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ServiceType"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "origin": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "destination": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "distance_m": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Distance M"
+      },
+      "duration_sec": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Duration Sec"
+      },
+      "line_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Line Name"
+      },
+      "line_number": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Line Number"
+      },
+      "stop_count": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Stop Count"
+      },
+      "schedule": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ScheduleDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "geometry": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/CoordinateDTO"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Geometry"
+      }
+    },
+    "required": [
+      "sequence",
+      "mode",
+      "origin",
+      "destination"
+    ],
+    "title": "TransportLegDTO",
+    "type": "object"
+  },
+  "TransportOptionDTO": {
+    "$defs": {
+      "AmountStatus": {
+        "enum": [
+          "PROVIDED",
+          "ESTIMATED",
+          "CALCULATED",
+          "UNKNOWN"
+        ],
+        "title": "AmountStatus",
+        "type": "string"
+      },
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "CostBasis": {
+        "enum": [
+          "PER_PERSON",
+          "GROUP",
+          "UNKNOWN"
+        ],
+        "title": "CostBasis",
+        "type": "string"
+      },
+      "CostDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Amount"
+          },
+          "currency_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency Code"
+          },
+          "cost_type": {
+            "$ref": "#/$defs/CostType"
+          },
+          "cost_basis": {
+            "$ref": "#/$defs/CostBasis",
+            "default": "UNKNOWN"
+          },
+          "amount_status": {
+            "$ref": "#/$defs/AmountStatus",
+            "default": "UNKNOWN"
+          },
+          "price_kind": {
+            "$ref": "#/$defs/PriceKind",
+            "default": "UNKNOWN"
+          },
+          "party_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Party Size"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          }
+        },
+        "required": [
+          "cost_type"
+        ],
+        "title": "CostDTO",
+        "type": "object"
+      },
+      "CostType": {
+        "enum": [
+          "FARE",
+          "TOLL",
+          "FUEL",
+          "PARKING",
+          "TOTAL",
+          "UNKNOWN"
+        ],
+        "title": "CostType",
+        "type": "string"
+      },
+      "FuelEstimateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Distance M"
+          },
+          "efficiency_km_per_l": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "default": "12",
+            "title": "Efficiency Km Per L"
+          },
+          "fuel_type": {
+            "$ref": "#/$defs/FuelType",
+            "default": "GASOLINE"
+          },
+          "fuel_price": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FuelPriceDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "estimated_fuel_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CostDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "FuelEstimateDTO",
+        "type": "object"
+      },
+      "FuelPriceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "fuel_type": {
+            "$ref": "#/$defs/FuelType"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "currency_code": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency Code",
+            "type": "string"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Date"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fetched At"
+          }
+        },
+        "required": [
+          "provider",
+          "fuel_type",
+          "unit_price",
+          "currency_code"
+        ],
+        "title": "FuelPriceDTO",
+        "type": "object"
+      },
+      "FuelType": {
+        "enum": [
+          "GASOLINE",
+          "PREMIUM_GASOLINE",
+          "DIESEL",
+          "LPG"
+        ],
+        "title": "FuelType",
+        "type": "string"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
+      "Mode": {
+        "enum": [
+          "WALK",
+          "CAR",
+          "RAIL",
+          "BUS",
+          "SUBWAY",
+          "TRAM",
+          "TRANSIT",
+          "TAXI",
+          "FLIGHT",
+          "OTHER"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "PriceKind": {
+        "enum": [
+          "REFERENCE",
+          "ESTIMATE",
+          "FARE",
+          "UNKNOWN"
+        ],
+        "title": "PriceKind",
+        "type": "string"
+      },
+      "ScheduleDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "route_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Route Ref"
+          },
+          "service_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Ref"
+          },
+          "service_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Name"
+          },
+          "service_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Number"
+          },
+          "service_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Class"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Operator"
+          },
+          "departure_location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "arrival_location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "departure_at": {
+            "format": "date-time",
+            "title": "Departure At",
+            "type": "string"
+          },
+          "arrival_at": {
+            "format": "date-time",
+            "title": "Arrival At",
+            "type": "string"
+          },
+          "schedule_status": {
+            "$ref": "#/$defs/TimeType",
+            "default": "UNKNOWN"
+          }
+        },
+        "required": [
+          "departure_location",
+          "arrival_location",
+          "departure_at",
+          "arrival_at"
+        ],
+        "title": "ScheduleDTO",
+        "type": "object"
+      },
+      "ServiceType": {
+        "enum": [
+          "EXPRESS_BUS",
+          "INTERCITY_BUS",
+          "CITY_BUS",
+          "DOMESTIC_FLIGHT",
+          "UNKNOWN"
+        ],
+        "title": "ServiceType",
+        "type": "string"
+      },
+      "TimeType": {
+        "enum": [
+          "SCHEDULED",
+          "ESTIMATED",
+          "REALTIME",
+          "UNKNOWN"
+        ],
+        "title": "TimeType",
+        "type": "string"
+      },
+      "TransportLegDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "minimum": 0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/$defs/Mode"
+          },
+          "transport_service_type": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ServiceType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "origin": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "destination": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Duration Sec"
+          },
+          "line_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line Name"
+          },
+          "line_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line Number"
+          },
+          "stop_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stop Count"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScheduleDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CoordinateDTO"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Geometry"
+          }
+        },
+        "required": [
+          "sequence",
+          "mode",
+          "origin",
+          "destination"
+        ],
+        "title": "TransportLegDTO",
+        "type": "object"
+      },
+      "VerificationStatus": {
+        "enum": [
+          "VERIFIED",
+          "PARTIAL",
+          "UNVERIFIED",
+          "UNSUPPORTED",
+          "WALK_ONLY"
+        ],
+        "title": "VerificationStatus",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "option_id": {
+        "minLength": 1,
+        "title": "Option Id",
+        "type": "string"
+      },
+      "provider": {
+        "minLength": 1,
+        "title": "Provider",
+        "type": "string"
+      },
+      "external_ref": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "External Ref"
+      },
+      "mode": {
+        "$ref": "#/$defs/Mode"
+      },
+      "requested_mode": {
+        "$ref": "#/$defs/Mode"
+      },
+      "transport_service_type": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ServiceType"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "origin": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "destination": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "distance_m": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Distance M"
+      },
+      "duration_sec": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Duration Sec"
+      },
+      "includes_waiting": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Includes Waiting"
+      },
+      "time_type": {
+        "$ref": "#/$defs/TimeType",
+        "default": "UNKNOWN"
+      },
+      "costs": {
+        "items": {
+          "$ref": "#/$defs/CostDTO"
+        },
+        "title": "Costs",
+        "type": "array"
+      },
+      "schedule": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ScheduleDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "transfer_count": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transfer Count"
+      },
+      "legs": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/TransportLegDTO"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Legs"
+      },
+      "geometry": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/CoordinateDTO"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Geometry"
+      },
+      "verification_status": {
+        "$ref": "#/$defs/VerificationStatus",
+        "default": "UNVERIFIED"
+      },
+      "fetched_at": {
+        "format": "date-time",
+        "title": "Fetched At",
+        "type": "string"
+      },
+      "expires_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Expires At"
+      },
+      "total_cost": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CostDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "fuel_estimate": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FuelEstimateDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "option_id",
+      "provider",
+      "mode",
+      "requested_mode",
+      "origin",
+      "destination",
+      "fetched_at"
+    ],
+    "title": "TransportOptionDTO",
+    "type": "object"
+  },
+  "FuelPriceDTO": {
+    "$defs": {
+      "FuelType": {
+        "enum": [
+          "GASOLINE",
+          "PREMIUM_GASOLINE",
+          "DIESEL",
+          "LPG"
+        ],
+        "title": "FuelType",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "provider": {
+        "minLength": 1,
+        "title": "Provider",
+        "type": "string"
+      },
+      "fuel_type": {
+        "$ref": "#/$defs/FuelType"
+      },
+      "unit_price": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          }
+        ],
+        "title": "Unit Price"
+      },
+      "currency_code": {
+        "pattern": "^[A-Z]{3}$",
+        "title": "Currency Code",
+        "type": "string"
+      },
+      "price_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Price Date"
+      },
+      "fetched_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Fetched At"
+      }
+    },
+    "required": [
+      "provider",
+      "fuel_type",
+      "unit_price",
+      "currency_code"
+    ],
+    "title": "FuelPriceDTO",
+    "type": "object"
+  },
+  "FuelEstimateDTO": {
+    "$defs": {
+      "AmountStatus": {
+        "enum": [
+          "PROVIDED",
+          "ESTIMATED",
+          "CALCULATED",
+          "UNKNOWN"
+        ],
+        "title": "AmountStatus",
+        "type": "string"
+      },
+      "CostBasis": {
+        "enum": [
+          "PER_PERSON",
+          "GROUP",
+          "UNKNOWN"
+        ],
+        "title": "CostBasis",
+        "type": "string"
+      },
+      "CostDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Amount"
+          },
+          "currency_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency Code"
+          },
+          "cost_type": {
+            "$ref": "#/$defs/CostType"
+          },
+          "cost_basis": {
+            "$ref": "#/$defs/CostBasis",
+            "default": "UNKNOWN"
+          },
+          "amount_status": {
+            "$ref": "#/$defs/AmountStatus",
+            "default": "UNKNOWN"
+          },
+          "price_kind": {
+            "$ref": "#/$defs/PriceKind",
+            "default": "UNKNOWN"
+          },
+          "party_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Party Size"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          }
+        },
+        "required": [
+          "cost_type"
+        ],
+        "title": "CostDTO",
+        "type": "object"
+      },
+      "CostType": {
+        "enum": [
+          "FARE",
+          "TOLL",
+          "FUEL",
+          "PARKING",
+          "TOTAL",
+          "UNKNOWN"
+        ],
+        "title": "CostType",
+        "type": "string"
+      },
+      "FuelPriceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "fuel_type": {
+            "$ref": "#/$defs/FuelType"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "currency_code": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency Code",
+            "type": "string"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Date"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fetched At"
+          }
+        },
+        "required": [
+          "provider",
+          "fuel_type",
+          "unit_price",
+          "currency_code"
+        ],
+        "title": "FuelPriceDTO",
+        "type": "object"
+      },
+      "FuelType": {
+        "enum": [
+          "GASOLINE",
+          "PREMIUM_GASOLINE",
+          "DIESEL",
+          "LPG"
+        ],
+        "title": "FuelType",
+        "type": "string"
+      },
+      "PriceKind": {
+        "enum": [
+          "REFERENCE",
+          "ESTIMATE",
+          "FARE",
+          "UNKNOWN"
+        ],
+        "title": "PriceKind",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "distance_m": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Distance M"
+      },
+      "efficiency_km_per_l": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          }
+        ],
+        "default": "12",
+        "title": "Efficiency Km Per L"
+      },
+      "fuel_type": {
+        "$ref": "#/$defs/FuelType",
+        "default": "GASOLINE"
+      },
+      "fuel_price": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FuelPriceDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "estimated_fuel_cost": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CostDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "title": "FuelEstimateDTO",
+    "type": "object"
+  },
+  "RouteQueryDTO": {
+    "$defs": {
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "FuelPriceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "fuel_type": {
+            "$ref": "#/$defs/FuelType"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "currency_code": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency Code",
+            "type": "string"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Date"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fetched At"
+          }
+        },
+        "required": [
+          "provider",
+          "fuel_type",
+          "unit_price",
+          "currency_code"
+        ],
+        "title": "FuelPriceDTO",
+        "type": "object"
+      },
+      "FuelType": {
+        "enum": [
+          "GASOLINE",
+          "PREMIUM_GASOLINE",
+          "DIESEL",
+          "LPG"
+        ],
+        "title": "FuelType",
+        "type": "string"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
+      "Mode": {
+        "enum": [
+          "WALK",
+          "CAR",
+          "RAIL",
+          "BUS",
+          "SUBWAY",
+          "TRAM",
+          "TRANSIT",
+          "TAXI",
+          "FLIGHT",
+          "OTHER"
+        ],
+        "title": "Mode",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "origin": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "destination": {
+        "$ref": "#/$defs/LocationDTO"
+      },
+      "departure_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Departure At"
+      },
+      "arrival_deadline": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Arrival Deadline"
+      },
+      "party_size": {
+        "default": 1,
+        "exclusiveMinimum": 0,
+        "title": "Party Size",
+        "type": "integer"
+      },
+      "base_currency_code": {
+        "default": "KRW",
+        "pattern": "^[A-Z]{3}$",
+        "title": "Base Currency Code",
+        "type": "string"
+      },
+      "allowed_modes": {
+        "items": {
+          "$ref": "#/$defs/Mode"
+        },
+        "title": "Allowed Modes",
+        "type": "array"
+      },
+      "budget": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Budget"
+      },
+      "budget_is_hard_limit": {
+        "default": false,
+        "title": "Budget Is Hard Limit",
+        "type": "boolean"
+      },
+      "efficiency_km_per_l": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          }
+        ],
+        "default": "12",
+        "title": "Efficiency Km Per L"
+      },
+      "fuel_type": {
+        "$ref": "#/$defs/FuelType",
+        "default": "GASOLINE"
+      },
+      "manual_fuel_price": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FuelPriceDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "origin",
+      "destination"
+    ],
+    "title": "RouteQueryDTO",
+    "type": "object"
+  },
+  "ExchangeRateDTO": {
+    "additionalProperties": false,
+    "properties": {
+      "provider": {
+        "minLength": 1,
+        "title": "Provider",
+        "type": "string"
+      },
+      "from_currency": {
+        "pattern": "^[A-Z]{3}$",
+        "title": "From Currency",
+        "type": "string"
+      },
+      "to_currency": {
+        "pattern": "^[A-Z]{3}$",
+        "title": "To Currency",
+        "type": "string"
+      },
+      "rate": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "type": "string"
+          }
+        ],
+        "title": "Rate"
+      },
+      "requested_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Requested Date"
+      },
+      "rate_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Rate Date"
+      },
+      "rate_source": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Rate Source"
+      },
+      "fetched_at": {
+        "format": "date-time",
+        "title": "Fetched At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "provider",
+      "from_currency",
+      "to_currency",
+      "rate",
+      "fetched_at"
+    ],
+    "title": "ExchangeRateDTO",
+    "type": "object"
+  },
+  "ErrorDTO": {
+    "$defs": {
+      "ErrorCode": {
+        "enum": [
+          "AUTH_ERROR",
+          "INVALID_REQUEST",
+          "UNSUPPORTED_MODE",
+          "RATE_LIMITED",
+          "UPSTREAM_TIMEOUT",
+          "UPSTREAM_ERROR",
+          "INVALID_RESPONSE",
+          "AMBIGUOUS_EMPTY"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "code": {
+        "$ref": "#/$defs/ErrorCode"
+      },
+      "message": {
+        "minLength": 1,
+        "title": "Message",
+        "type": "string"
+      },
+      "upstream_code": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Upstream Code"
+      },
+      "http_status": {
+        "anyOf": [
+          {
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Http Status"
+      },
+      "retryable": {
+        "default": false,
+        "title": "Retryable",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "code",
+      "message"
+    ],
+    "title": "ErrorDTO",
+    "type": "object"
+  },
+  "ApiResultDTO[list[TransportOptionDTO]]": {
+    "$defs": {
+      "AmountStatus": {
+        "enum": [
+          "PROVIDED",
+          "ESTIMATED",
+          "CALCULATED",
+          "UNKNOWN"
+        ],
+        "title": "AmountStatus",
+        "type": "string"
+      },
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "CostBasis": {
+        "enum": [
+          "PER_PERSON",
+          "GROUP",
+          "UNKNOWN"
+        ],
+        "title": "CostBasis",
+        "type": "string"
+      },
+      "CostDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Amount"
+          },
+          "currency_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency Code"
+          },
+          "cost_type": {
+            "$ref": "#/$defs/CostType"
+          },
+          "cost_basis": {
+            "$ref": "#/$defs/CostBasis",
+            "default": "UNKNOWN"
+          },
+          "amount_status": {
+            "$ref": "#/$defs/AmountStatus",
+            "default": "UNKNOWN"
+          },
+          "price_kind": {
+            "$ref": "#/$defs/PriceKind",
+            "default": "UNKNOWN"
+          },
+          "party_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Party Size"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          }
+        },
+        "required": [
+          "cost_type"
+        ],
+        "title": "CostDTO",
+        "type": "object"
+      },
+      "CostType": {
+        "enum": [
+          "FARE",
+          "TOLL",
+          "FUEL",
+          "PARKING",
+          "TOTAL",
+          "UNKNOWN"
+        ],
+        "title": "CostType",
+        "type": "string"
+      },
+      "ErrorCode": {
+        "enum": [
+          "AUTH_ERROR",
+          "INVALID_REQUEST",
+          "UNSUPPORTED_MODE",
+          "RATE_LIMITED",
+          "UPSTREAM_TIMEOUT",
+          "UPSTREAM_ERROR",
+          "INVALID_RESPONSE",
+          "AMBIGUOUS_EMPTY"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/ErrorCode"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "upstream_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Upstream Code"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "maximum": 599,
+                "minimum": 100,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Http Status"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDTO",
+        "type": "object"
+      },
+      "FuelEstimateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Distance M"
+          },
+          "efficiency_km_per_l": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "default": "12",
+            "title": "Efficiency Km Per L"
+          },
+          "fuel_type": {
+            "$ref": "#/$defs/FuelType",
+            "default": "GASOLINE"
+          },
+          "fuel_price": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FuelPriceDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "estimated_fuel_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CostDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "FuelEstimateDTO",
+        "type": "object"
+      },
+      "FuelPriceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "fuel_type": {
+            "$ref": "#/$defs/FuelType"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "currency_code": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency Code",
+            "type": "string"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Date"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fetched At"
+          }
+        },
+        "required": [
+          "provider",
+          "fuel_type",
+          "unit_price",
+          "currency_code"
+        ],
+        "title": "FuelPriceDTO",
+        "type": "object"
+      },
+      "FuelType": {
+        "enum": [
+          "GASOLINE",
+          "PREMIUM_GASOLINE",
+          "DIESEL",
+          "LPG"
+        ],
+        "title": "FuelType",
+        "type": "string"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
+      "Mode": {
+        "enum": [
+          "WALK",
+          "CAR",
+          "RAIL",
+          "BUS",
+          "SUBWAY",
+          "TRAM",
+          "TRANSIT",
+          "TAXI",
+          "FLIGHT",
+          "OTHER"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "PriceKind": {
+        "enum": [
+          "REFERENCE",
+          "ESTIMATE",
+          "FARE",
+          "UNKNOWN"
+        ],
+        "title": "PriceKind",
+        "type": "string"
+      },
+      "ScheduleDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "route_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Route Ref"
+          },
+          "service_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Ref"
+          },
+          "service_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Name"
+          },
+          "service_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Number"
+          },
+          "service_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Class"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Operator"
+          },
+          "departure_location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "arrival_location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "departure_at": {
+            "format": "date-time",
+            "title": "Departure At",
+            "type": "string"
+          },
+          "arrival_at": {
+            "format": "date-time",
+            "title": "Arrival At",
+            "type": "string"
+          },
+          "schedule_status": {
+            "$ref": "#/$defs/TimeType",
+            "default": "UNKNOWN"
+          }
+        },
+        "required": [
+          "departure_location",
+          "arrival_location",
+          "departure_at",
+          "arrival_at"
+        ],
+        "title": "ScheduleDTO",
+        "type": "object"
+      },
+      "ServiceType": {
+        "enum": [
+          "EXPRESS_BUS",
+          "INTERCITY_BUS",
+          "CITY_BUS",
+          "DOMESTIC_FLIGHT",
+          "UNKNOWN"
+        ],
+        "title": "ServiceType",
+        "type": "string"
+      },
+      "TimeType": {
+        "enum": [
+          "SCHEDULED",
+          "ESTIMATED",
+          "REALTIME",
+          "UNKNOWN"
+        ],
+        "title": "TimeType",
+        "type": "string"
+      },
+      "TransportLegDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "minimum": 0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/$defs/Mode"
+          },
+          "transport_service_type": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ServiceType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "origin": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "destination": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Duration Sec"
+          },
+          "line_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line Name"
+          },
+          "line_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Line Number"
+          },
+          "stop_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stop Count"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScheduleDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CoordinateDTO"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Geometry"
+          }
+        },
+        "required": [
+          "sequence",
+          "mode",
+          "origin",
+          "destination"
+        ],
+        "title": "TransportLegDTO",
+        "type": "object"
+      },
+      "TransportOptionDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "option_id": {
+            "minLength": 1,
+            "title": "Option Id",
+            "type": "string"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Ref"
+          },
+          "mode": {
+            "$ref": "#/$defs/Mode"
+          },
+          "requested_mode": {
+            "$ref": "#/$defs/Mode"
+          },
+          "transport_service_type": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ServiceType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "origin": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "destination": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Distance M"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Duration Sec"
+          },
+          "includes_waiting": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Includes Waiting"
+          },
+          "time_type": {
+            "$ref": "#/$defs/TimeType",
+            "default": "UNKNOWN"
+          },
+          "costs": {
+            "items": {
+              "$ref": "#/$defs/CostDTO"
+            },
+            "title": "Costs",
+            "type": "array"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScheduleDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "transfer_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transfer Count"
+          },
+          "legs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/TransportLegDTO"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Legs"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CoordinateDTO"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Geometry"
+          },
+          "verification_status": {
+            "$ref": "#/$defs/VerificationStatus",
+            "default": "UNVERIFIED"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expires At"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CostDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "fuel_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FuelEstimateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "option_id",
+          "provider",
+          "mode",
+          "requested_mode",
+          "origin",
+          "destination",
+          "fetched_at"
+        ],
+        "title": "TransportOptionDTO",
+        "type": "object"
+      },
+      "VerificationStatus": {
+        "enum": [
+          "VERIFIED",
+          "PARTIAL",
+          "UNVERIFIED",
+          "UNSUPPORTED",
+          "WALK_ONLY"
+        ],
+        "title": "VerificationStatus",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "schema_version": {
+        "default": "1.2",
+        "title": "Schema Version",
+        "type": "string"
+      },
+      "ok": {
+        "title": "Ok",
+        "type": "boolean"
+      },
+      "provider": {
+        "minLength": 1,
+        "title": "Provider",
+        "type": "string"
+      },
+      "data": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/TransportOptionDTO"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Data"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ErrorDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Warnings",
+        "type": "array"
+      },
+      "fetched_at": {
+        "format": "date-time",
+        "title": "Fetched At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "ok",
+      "provider",
+      "fetched_at"
+    ],
+    "title": "ApiResultDTO[list[TransportOptionDTO]]",
+    "type": "object"
+  },
+  "ApiResultDTO[list[PlaceDTO]]": {
+    "$defs": {
+      "CoordinateDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CoordinateDTO",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "AUTH_ERROR",
+          "INVALID_REQUEST",
+          "UNSUPPORTED_MODE",
+          "RATE_LIMITED",
+          "UPSTREAM_TIMEOUT",
+          "UPSTREAM_ERROR",
+          "INVALID_RESPONSE",
+          "AMBIGUOUS_EMPTY"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/ErrorCode"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "upstream_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Upstream Code"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "maximum": 599,
+                "minimum": 100,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Http Status"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDTO",
+        "type": "object"
+      },
+      "LocationDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Id"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Code"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "City Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Address"
+          },
+          "coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoordinateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "name",
+          "location_type"
+        ],
+        "title": "LocationDTO",
+        "type": "object"
+      },
+      "LocationType": {
+        "enum": [
+          "PLACE",
+          "STATION",
+          "TERMINAL",
+          "AIRPORT",
+          "STOP",
+          "ADDRESS",
+          "COORDINATE"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
+      "PlaceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "external_id": {
+            "minLength": 1,
+            "title": "External Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/$defs/LocationDTO"
+          },
+          "name_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name Local"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          },
+          "source_categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Categories",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "image_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Image Urls",
+            "type": "array"
+          },
+          "opening_hours": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Opening Hours",
+            "type": "array"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rating"
+          },
+          "review_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Review Count"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "external_id",
+          "location",
+          "fetched_at"
+        ],
+        "title": "PlaceDTO",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "schema_version": {
+        "default": "1.2",
+        "title": "Schema Version",
+        "type": "string"
+      },
+      "ok": {
+        "title": "Ok",
+        "type": "boolean"
+      },
+      "provider": {
+        "minLength": 1,
+        "title": "Provider",
+        "type": "string"
+      },
+      "data": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/PlaceDTO"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Data"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ErrorDTO"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Warnings",
+        "type": "array"
+      },
+      "fetched_at": {
+        "format": "date-time",
+        "title": "Fetched At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "ok",
+      "provider",
+      "fetched_at"
+    ],
+    "title": "ApiResultDTO[list[PlaceDTO]]",
+    "type": "object"
+  }
+}
