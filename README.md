@@ -14,8 +14,13 @@ python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
+
+`python --version`이 3.11인지 확인하고, 다르면 설치된 Python 3.11 실행 파일의 절대 경로로 가상환경을 생성합니다. `migrate`는 테이블을 만들고 `loaddata`는 국가 9개·통화 9개(KRW 포함)를 넣습니다. 현재 fixture에는 도시가 없으므로 도시 조회는 빈 목록이 정상입니다.
+
+TravelProfile 생성 전에는 KRW 행이 있어야 합니다. 기존 회원 프로필을 생성하는 데이터 migration을 추가할 때는 전체 `migrate` 후 fixture 로드보다 먼저 데이터가 필요하므로, A·B가 seed와 backfill 의존성을 별도로 맞춥니다. [B 모델·마이그레이션 계약](docs/progress-b.md)을 확인합니다.
 
 터미널 2에서 프로젝트 루트를 기준으로 프론트엔드를 시작합니다.
 

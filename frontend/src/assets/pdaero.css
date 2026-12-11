@@ -1,0 +1,22 @@
+body { background: #f7f9f6; color: #263640; font-family: Pretendard, "Segoe UI", sans-serif; }
+h1, h2, .navbar-brand { font-weight: 700; letter-spacing: -.035em; }
+.navbar { background: #fff; border-bottom: 1px solid #e2e8df; }
+.navbar-brand { color: #435862; font-size: 1.6rem; }
+.navbar .nav-link { border-radius: .6rem; padding: .6rem .8rem; color: #435862; }
+.navbar .router-link-active:not(.navbar-brand) { background: #e4f0d0; color: #263640; }
+.eyebrow { color: #526774; font-size: .85rem; font-weight: 600; letter-spacing: .08em; }
+.filter-panel, .place-card, .state-panel { background: #fff; border: 1px solid #dce4d8; border-radius: 1rem; padding: 1.5rem; }
+.filter-panel { margin-left: 0; margin-right: 0; padding-top: .5rem; }
+.place-card { display: flex; flex-direction: column; }
+.place-title { color: #263640; text-decoration: none; }
+.place-title:hover { text-decoration: underline; }
+.category-badge { color: #344f3c; background: #e4f0d0; font-weight: 500; }
+.btn-pdaero { background: #435b68; border-color: #435b68; color: #fff; }
+.btn-pdaero:hover, .btn-pdaero:focus { background: #304650; border-color: #304650; color: #fff; }
+.btn-pdaero:disabled { background: #738290; color: #fff; }
+.state-panel { text-align: center; padding: 3.5rem 1.5rem; }
+.recommendation-reason { font-size: .875rem; background: #e4f0d0; border-radius: .5rem; padding: .75rem; }
+.detail-card { max-width: 850px; padding: clamp(1.5rem, 4vw, 3rem); }
+.home-intro { max-width: 760px; padding: 4rem 0; }
+.home-intro h1 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.2; }
+a:focus-visible, button:focus-visible { outline: 3px solid #738290; outline-offset: 3px; }
