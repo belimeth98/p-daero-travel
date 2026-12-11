@@ -44,3 +44,17 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 
 - 사용자 안내에 따라 팀 통합 브랜치와 MR 대상을 `master`로 확정했다. README와 AGENTS.md에 반영했다.
 - 초기 세팅은 로컬 `feature/project-init`에서 작업 중이다. 로컬 원격 추적 정보의 기본 브랜치는 `origin/master`다. GitLab 서버의 현재 기본 브랜치와 보호 설정은 이 세션에서 인증이 되지 않아 확인하지 못했다.
+
+## 2026-12-11 · 로컬 검증과 기능별 커밋
+
+- `.gitlab-ci.yml` 제거 커밋(`5fb4fb8`)을 확인했다. Django 검사·테스트와 Vue 빌드는 작업자가 로컬에서 실행한다.
+- 기능 단위로 검증한 후 커밋 시점과 추천 메시지를 사용자에게 공유하는 규칙을 AGENTS.md에 추가했다.
+
+## 2026-12-11 · 회원가입 (FR-ACC-001)
+
+- 로컬 `master`에 초기 세팅이 없어 `feature/project-init`을 기반으로 `feature/FR-ACC-001-signup`에서 작업했다.
+- `backend/accounts/`에 `POST /api/v1/auth/signup/`과 가입 Serializer를 추가했다. Django 비밀번호 정책과 해싱을 재사용하고 비회원 CSRF를 검사한다. `frontend/src/`에 회원가입 폼과 Axios 호출, 홈 진입 링크를 추가했다. 전용 글꼴 파일이 없어 설치된 글꼴과 시스템 글꼴로 대체한다.
+- Vite 문자열 프록시 설정은 요청의 Host를 대상 호스트로 바꿔 정상 Origin의 가입 POST도 403으로 반환했다. `frontend/vite.config.js`에서 브라우저가 사용한 Host를 유지하도록 설정하고, 정상 Origin 허용 및 외부 Origin 차단을 다시 검증했다.
+- `python manage.py check` 이슈 0건. `python manage.py makemigrations --check --dry-run` 변경 0건. `python manage.py test` 35/35 통과(회원가입 11건 포함). `npm run build` 성공.
+- 빈 임시 SQLite에 `migrate` 후 Vite·Django 로컬 서버로 `/signup` 및 가입 API를 HTTP 점검했다. CSRF 헤더 누락·다른 Origin은 403, 약한 비밀번호·중복 아이디는 400, 정상 가입은 201을 확인했다. 브라우저가 로컬 서버에 연결되지 않아 화면 클릭과 렌더링 검증은 남아 있다.
+- 추천 커밋 메시지 `feat(accounts): 회원가입 구현 [FR-ACC-001]`
