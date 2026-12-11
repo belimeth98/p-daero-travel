@@ -43,6 +43,7 @@ async function submitLogout() {
         <RouterLink class="nav-link" to="/destinations">관광지</RouterLink>
         <RouterLink class="nav-link" to="/recommendations">맞춤 추천</RouterLink>
         <RouterLink class="nav-link" to="/favorites">내 찜</RouterLink>
+        <RouterLink class="nav-link" :to="{ name: 'profile' }">마이페이지</RouterLink>
       </div>
       <div class="navbar-account">
         <template v-if="auth.account">
@@ -104,7 +105,7 @@ async function submitLogout() {
   white-space: nowrap;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 991.98px) {
   .site-header-inner {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.5rem;

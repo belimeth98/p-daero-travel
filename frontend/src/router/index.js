@@ -4,6 +4,7 @@ import DestinationListView from '../views/DestinationListView.vue'
 import DestinationDetailView from '../views/DestinationDetailView.vue'
 import SignupView from '../views/SignupView.vue'
 import LoginView from '../views/LoginView.vue'
+import MyProfileView from '../views/MyProfileView.vue'
 
 export default createRouter({
   history: createWebHistory(),
@@ -15,5 +16,6 @@ export default createRouter({
     { path: '/recommendations', name: 'recommendations', component: DestinationListView, props: { mode: 'recommendations' } },
     { path: '/signup', name: 'signup', component: SignupView },
     { path: '/login', name: 'login', component: LoginView },
+    { path: '/mypage', name: 'profile', component: MyProfileView },
   ],
 })
