@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    AvatarView,
     CsrfCookieView,
     DeactivationView,
     LoginView,
@@ -18,6 +19,7 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="login"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/me/", MyAccountView.as_view(), name="me"),
+    path("accounts/me/avatar/", AvatarView.as_view(), name="avatar"),
     path("accounts/me/travel-profile/", TravelProfileView.as_view(), name="travel-profile"),
     path("accounts/me/deactivation/", DeactivationView.as_view(), name="deactivation"),
 ]

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { getMyAccount, login, logout, updateMyAccount } from '../api/accounts.js'
+import { deactivateMyAccount, getMyAccount, login, logout, updateMyAccount, updateMyAvatar } from '../api/accounts.js'
 
 export const useAuthStore = defineStore('auth', () => {
   const account = ref(null)
@@ -48,5 +48,28 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { account, restoreSession, signIn, signOut, saveProfile }
+  async function saveAvatar(file) {
+    const current = account.value
+    try {
+      const { data } = await updateMyAvatar(file)
+      if (account.value?.id === data.id) account.value.avatar_url = data.avatar_url
+    } catch (error) {
+      if (error.response?.status === 401 && account.value === current) account.value = null
+      throw error
+    }
+  }
+
+  async function deactivateAccount(password) {
+    await sessionRequest?.catch(() => {})
+    const accountId = account.value?.id
+    try {
+      await deactivateMyAccount(password)
+    } catch (error) {
+      if (error.response?.status === 401 && account.value?.id === accountId) account.value = null
+      throw error
+    }
+    if (account.value?.id === accountId) account.value = null
+  }
+
+  return { account, restoreSession, signIn, signOut, saveProfile, saveAvatar, deactivateAccount }
 })

@@ -3,3 +3,4 @@ djangorestframework>=3.16,<4
 pydantic>=2,<3
 python-dotenv>=1,<2
 tzdata
+Pillow>=12,<14
