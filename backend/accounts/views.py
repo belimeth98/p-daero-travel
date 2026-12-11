@@ -5,13 +5,14 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import error_payload
 
-from .serializers import LoginSerializer, SignupSerializer
+from .serializers import LoginSerializer, MyAccountSerializer, SignupSerializer
 
 
 def already_authenticated_response():
@@ -73,3 +74,15 @@ class LogoutView(APIView):
     def post(self, request):
         logout(request._request)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@method_decorator(never_cache, name="dispatch")
+class MyAccountView(RetrieveUpdateAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = MyAccountSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        user = self.request.user
+        self.check_object_permissions(self.request, user)
+        return user

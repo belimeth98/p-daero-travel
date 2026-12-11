@@ -74,3 +74,10 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 50/50 통과(로그아웃 6건 포함). 로그아웃 후 기존 세션의 접근 차단, 다른 기기 세션 유지, 만료·미인증 세션과 CSRF 실패를 검증했다.
 - 빈 임시 SQLite에 마이그레이션을 적용하고 실제 HTTP로 로그인과 로그아웃을 요청했다. CSRF 누락 403, 로그아웃 204와 쿠키 만료, 로그아웃 재요청 및 폐기한 세션 쿠키 재사용 시 401을 확인했다.
 - 화면에서 연동할 때는 로그아웃 버튼으로 최신 CSRF 토큰과 함께 이 API를 호출하고, 204 응답 뒤 프론트엔드의 로그인 상태를 비운다.
+
+## 2026-12-11 · 내 정보 조회·수정 (FR-ACC-004)
+
+- `GET /api/v1/accounts/me/`는 로그인한 사용자의 `id`, `username`, `nickname`, `email`을 반환한다. `PATCH`는 닉네임과 이메일만 허용하며 전달된 필드만 저장한다. 이메일을 비울 때는 빈 문자열을 사용한다.
+- `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 60/60 통과(내 정보 10건 포함). 본인 정보 범위, 잘못된 값·읽기 전용 필드·CSRF에 대한 거부, 기존 세션과 동시 변경 필드 보존을 검증했다.
+- 빈 임시 SQLite로 마이그레이션을 적용한 뒤 실제 HTTP 요청으로 로그인 → 본인 조회 → 닉네임 수정·이메일 삭제 → 재조회 → 로그아웃을 확인했다. 다른 사용자 ID 전달, 수정 금지 필드 및 CSRF 누락도 검증했다.
+- 프론트엔드에서 로그인 상태 확인이나 내 정보 화면을 연결할 때는 GET 응답을 사용하고, 수정 양식은 최신 CSRF 토큰과 변경한 필드를 PATCH로 보낸다.
