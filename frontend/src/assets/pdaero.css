@@ -1,9 +1,20 @@
-body { background: #f7f9f6; color: #263640; font-family: Pretendard, "Segoe UI", sans-serif; }
+:root {
+  --pdaero-primary: #738290;
+  --pdaero-secondary: #a1b5d8;
+  --pdaero-background: #fff;
+  --pdaero-accent: #e4f0d0;
+  --pdaero-accent-secondary: #c2d8b9;
+  --pdaero-ink: #101820;
+  --pdaero-muted: color-mix(in srgb, var(--pdaero-primary) 66%, var(--pdaero-ink));
+  --pdaero-border: color-mix(in srgb, var(--pdaero-primary) 38%, var(--pdaero-background));
+}
+
+body { background: var(--pdaero-background); color: var(--pdaero-ink); font-family: Pretendard, "Segoe UI", sans-serif; }
 h1, h2, .navbar-brand { font-weight: 700; letter-spacing: -.035em; }
-.navbar { background: #fff; border-bottom: 1px solid #e2e8df; }
-.navbar-brand { color: #435862; font-size: 1.6rem; }
-.navbar .nav-link { border-radius: .6rem; padding: .6rem .8rem; color: #435862; }
-.navbar .router-link-active:not(.navbar-brand) { background: #e4f0d0; color: #263640; }
+.navbar { background: var(--pdaero-background); border-bottom: 1px solid var(--pdaero-border); }
+.navbar-brand { color: var(--pdaero-muted); font-size: 1.6rem; }
+.navbar .nav-link { border-radius: .6rem; padding: .6rem .8rem; color: var(--pdaero-ink); }
+.navbar .nav-link.router-link-active { background: var(--pdaero-accent); }
 .eyebrow { color: #526774; font-size: .85rem; font-weight: 600; letter-spacing: .08em; }
 .filter-panel, .place-card, .state-panel { background: #fff; border: 1px solid #dce4d8; border-radius: 1rem; padding: 1.5rem; }
 .filter-panel { margin-left: 0; margin-right: 0; padding-top: .5rem; }
@@ -14,9 +25,54 @@ h1, h2, .navbar-brand { font-weight: 700; letter-spacing: -.035em; }
 .btn-pdaero { background: #435b68; border-color: #435b68; color: #fff; }
 .btn-pdaero:hover, .btn-pdaero:focus { background: #304650; border-color: #304650; color: #fff; }
 .btn-pdaero:disabled { background: #738290; color: #fff; }
+.btn-guide-primary, .btn-guide-secondary, .btn-guide-outline {
+  --bs-btn-color: var(--pdaero-ink);
+  --bs-btn-hover-color: var(--pdaero-ink);
+  --bs-btn-active-color: var(--pdaero-ink);
+  --bs-btn-focus-box-shadow: 0 0 0 .2rem var(--pdaero-accent-secondary);
+}
+
+.btn-guide-primary {
+  --bs-btn-bg: var(--pdaero-primary);
+  --bs-btn-border-color: var(--pdaero-primary);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--pdaero-primary) 85%, var(--pdaero-background));
+  --bs-btn-hover-border-color: var(--pdaero-primary);
+  --bs-btn-active-bg: var(--bs-btn-hover-bg);
+  --bs-btn-active-border-color: var(--pdaero-primary);
+  --bs-btn-disabled-color: var(--pdaero-ink);
+  --bs-btn-disabled-bg: var(--pdaero-border);
+  --bs-btn-disabled-border-color: var(--pdaero-border);
+}
+
+.btn-guide-secondary {
+  --bs-btn-bg: var(--pdaero-secondary);
+  --bs-btn-border-color: var(--pdaero-secondary);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--pdaero-secondary) 80%, var(--pdaero-primary));
+  --bs-btn-hover-border-color: var(--bs-btn-hover-bg);
+  --bs-btn-active-bg: var(--bs-btn-hover-bg);
+  --bs-btn-active-border-color: var(--bs-btn-hover-border-color);
+}
+
+.btn-guide-outline {
+  --bs-btn-bg: var(--pdaero-background);
+  --bs-btn-border-color: var(--pdaero-primary);
+  --bs-btn-hover-bg: var(--pdaero-accent);
+  --bs-btn-hover-border-color: var(--pdaero-primary);
+  --bs-btn-active-bg: var(--pdaero-accent-secondary);
+  --bs-btn-active-border-color: var(--pdaero-primary);
+}
+
 .state-panel { text-align: center; padding: 3.5rem 1.5rem; }
 .recommendation-reason { font-size: .875rem; background: #e4f0d0; border-radius: .5rem; padding: .75rem; }
 .detail-card { max-width: 850px; padding: clamp(1.5rem, 4vw, 3rem); }
 .home-intro { max-width: 760px; padding: 4rem 0; }
 .home-intro h1 { font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.2; }
-a:focus-visible, button:focus-visible { outline: 3px solid #738290; outline-offset: 3px; }
+.home-intro .eyebrow {
+  display: inline-block;
+  padding: .45rem 1rem;
+  border-radius: 2rem;
+  background: var(--pdaero-accent);
+  color: var(--pdaero-ink);
+}
+.home-intro .lead { color: var(--pdaero-muted); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--pdaero-primary); outline-offset: 3px; }

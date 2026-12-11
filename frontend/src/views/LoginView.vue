@@ -1,0 +1,112 @@
+<script setup>
+import { reactive, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+
+import { useAuthStore } from '../stores/auth.js'
+
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+
+const fields = [
+  { name: 'username', label: '아이디', type: 'text', autocomplete: 'username', maxlength: 150 },
+  { name: 'password', label: '비밀번호', type: 'password', autocomplete: 'current-password' },
+]
+
+const form = reactive({ username: '', password: '' })
+const fieldErrors = ref({})
+const errorMessage = ref('')
+const pending = ref(false)
+
+async function submitLogin() {
+  if (pending.value) return
+
+  pending.value = true
+  fieldErrors.value = {}
+  errorMessage.value = ''
+
+  try {
+    await auth.signIn({ username: form.username.trim(), password: form.password })
+  } catch (error) {
+    const issue = error.response?.data?.error
+    fieldErrors.value = issue?.fields ?? {}
+
+    if (error.response?.status === 401) {
+      errorMessage.value = '아이디 또는 비밀번호를 확인해 주세요.'
+    } else if (issue?.code === 'CSRF_FAILED') {
+      errorMessage.value = '로그인 요청이 만료됐어요. 다시 시도해 주세요.'
+    } else {
+      errorMessage.value = fieldErrors.value.non_field_errors?.[0]
+        ?? issue?.message
+        ?? '로그인 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+    }
+
+    if (issue?.code === 'ALREADY_AUTHENTICATED') {
+      form.password = ''
+      await auth.restoreSession().catch(() => {})
+    }
+    return
+  } finally {
+    pending.value = false
+  }
+
+  form.password = ''
+  if (route.name === 'login') await router.replace({ name: 'home' })
+}
+</script>
+
+<template>
+  <div class="auth-page">
+    <section class="auth-card" aria-labelledby="login-title">
+      <RouterLink class="auth-brand" :to="{ name: 'home' }" aria-label="P대로 홈">
+        P대로
+      </RouterLink>
+      <h1 id="login-title">로그인</h1>
+
+      <template v-if="auth.account">
+        <p role="status"><strong>{{ auth.account.nickname }}</strong>님으로 로그인되어 있어요.</p>
+        <RouterLink class="btn btn-guide-outline auth-button" :to="{ name: 'home' }">
+          홈으로 가기
+        </RouterLink>
+      </template>
+
+      <template v-else>
+        <form class="auth-form" :aria-busy="pending" @submit.prevent="submitLogin">
+          <p v-if="errorMessage" class="alert alert-danger mb-0" role="alert">{{ errorMessage }}</p>
+
+          <div v-for="field in fields" :key="field.name">
+            <label class="form-label" :for="`login-${field.name}`">{{ field.label }}</label>
+            <input
+              :id="`login-${field.name}`"
+              v-model="form[field.name]"
+              class="form-control"
+              :class="{ 'is-invalid': fieldErrors[field.name] }"
+              :name="field.name"
+              :type="field.type"
+              :autocomplete="field.autocomplete"
+              :maxlength="field.maxlength"
+              :aria-invalid="fieldErrors[field.name] ? 'true' : undefined"
+              :aria-describedby="fieldErrors[field.name] ? `login-${field.name}-error` : undefined"
+              required
+            />
+            <ul
+              v-if="fieldErrors[field.name]"
+              :id="`login-${field.name}-error`"
+              class="invalid-feedback list-unstyled mb-0"
+            >
+              <li v-for="message in fieldErrors[field.name]" :key="message">{{ message }}</li>
+            </ul>
+          </div>
+
+          <button class="btn btn-guide-primary auth-button" type="submit" :disabled="pending">
+            {{ pending ? '로그인 중…' : '로그인' }}
+          </button>
+        </form>
+
+        <p class="auth-hint mb-0 mt-4">
+          처음이신가요? <RouterLink class="link-dark fw-semibold" :to="{ name: 'signup' }">회원가입</RouterLink>
+        </p>
+      </template>
+    </section>
+  </div>
+</template>
