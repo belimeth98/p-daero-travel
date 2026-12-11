@@ -67,3 +67,10 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 빈 임시 SQLite에 마이그레이션을 적용하고 Django에 HTTP 요청을 보내 로그인 200, 잘못된 비밀번호 401, CSRF 누락·이전 토큰 403, 기존 로그인 세션 409와 쿠키 갱신을 확인했다.
 - 프론트엔드 연동 시 로그인 폼에서 CSRF 쿠키를 받은 뒤 로그인 API를 호출하고, 이후 쓰기 요청은 갱신된 CSRF 쿠키를 사용한다. 상세 계약은 [API 계약](api-contract.md)에 기록했다.
 - 추천 커밋 메시지 `feat(accounts): 로그인 구현 [FR-ACC-002]`
+
+## 2026-12-11 · 로그아웃 (FR-ACC-003)
+
+- `POST /api/v1/auth/logout/`을 구현했다. 인증과 CSRF 검사를 통과하면 현재 Django 세션을 종료하고 세션 쿠키를 만료 처리한 뒤 본문 없는 204를 반환한다.
+- `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 50/50 통과(로그아웃 6건 포함). 로그아웃 후 기존 세션의 접근 차단, 다른 기기 세션 유지, 만료·미인증 세션과 CSRF 실패를 검증했다.
+- 빈 임시 SQLite에 마이그레이션을 적용하고 실제 HTTP로 로그인과 로그아웃을 요청했다. CSRF 누락 403, 로그아웃 204와 쿠키 만료, 로그아웃 재요청 및 폐기한 세션 쿠키 재사용 시 401을 확인했다.
+- 화면에서 연동할 때는 로그아웃 버튼으로 최신 CSRF 토큰과 함께 이 API를 호출하고, 204 응답 뒤 프론트엔드의 로그인 상태를 비운다.

@@ -8,6 +8,7 @@
 - 보호 API의 미인증·비활성 계정은 401을 반환한다. 인증된 요청의 CSRF 누락과 권한 거부는 403에서 `CSRF_FAILED`, `PERMISSION_DENIED`로 구분한다. 회원가입과 로그인 POST는 비회원에게도 Django CSRF 검사를 적용한다.
 - `POST /api/v1/auth/signup/` (FR-ACC-001)은 `username`, `password`, `nickname`과 선택 항목 `email`을 받는다. 성공 시 201과 `id`, `username`, `nickname`을 반환한다. 가입 후 세션은 비회원 상태로 유지된다. 중복 아이디와 잘못된 입력은 400, CSRF 누락은 403, 활성 세션에서 가입을 요청하면 409를 반환한다.
 - `POST /api/v1/auth/login/` (FR-ACC-002)은 `username`, `password`를 받는다. 성공 시 200과 `id`, `username`, `nickname`을 반환하고 Django 세션 쿠키와 갱신된 CSRF 쿠키를 발급한다. 프론트엔드는 로그인 전 CSRF 쿠키를 받고, 로그인 후 쓰기 요청에는 최신 쿠키의 토큰을 사용한다. 필수 입력 누락은 400, 잘못된 인증 정보·비활성 계정은 동일한 401, CSRF 실패는 403, 이미 로그인한 요청은 409를 반환한다.
+- `POST /api/v1/auth/logout/` (FR-ACC-003)은 활성 세션과 최신 `X-CSRFToken` 헤더를 사용한다. 본문 없이 호출하며, 성공 시 현재 서버 세션과 세션 쿠키를 폐기하고 본문 없는 204를 반환한다. 미인증·만료·종료된 세션은 401, 인증된 요청의 CSRF 실패는 403을 반환한다.
 - 공통 오류는 `error.code`, `error.message`, `error.fields`, `error.retryable`, `request_id`를 포함한다. 성공 응답 형태는 각 리소스 명세를 따른다.
 
 [내부 REST API 명세](https://app.notion.com/p/433d8af2d4a28167854bc2034cc84926)
