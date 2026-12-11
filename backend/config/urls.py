@@ -1,0 +1,10 @@
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/v1/auth/", include("accounts.urls")),
+]
+
+handler404 = "common.exceptions.not_found"
+handler500 = "common.exceptions.server_error"

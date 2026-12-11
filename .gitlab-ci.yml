@@ -1,0 +1,21 @@
+stages:
+  - test
+
+backend:
+  stage: test
+  image: python:3.11
+  script:
+    - cd backend
+    - python -m pip install -r requirements.txt
+    - python manage.py check
+    - python manage.py makemigrations --check --dry-run
+    - python manage.py migrate --noinput
+    - python manage.py test
+
+frontend:
+  stage: test
+  image: node:24
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
