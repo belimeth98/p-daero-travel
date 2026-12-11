@@ -4,3 +4,17 @@ export async function signup(details) {
   await initializeCsrf()
   return api.post('auth/signup/', details)
 }
+
+export async function login(credentials) {
+  await initializeCsrf()
+  return api.post('auth/login/', credentials)
+}
+
+export async function logout() {
+  await initializeCsrf()
+  return api.post('auth/logout/')
+}
+
+export function getMyAccount() {
+  return api.get('accounts/me/')
+}

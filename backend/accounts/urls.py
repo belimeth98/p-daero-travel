@@ -1,6 +1,14 @@
 from django.urls import path
 
-from .views import CsrfCookieView, LoginView, LogoutView, MyAccountView, SignupView
+from .views import (
+    CsrfCookieView,
+    DeactivationView,
+    LoginView,
+    LogoutView,
+    MyAccountView,
+    SignupView,
+    TravelProfileView,
+)
 
 app_name = "accounts"
 
@@ -10,4 +18,6 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="login"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/me/", MyAccountView.as_view(), name="me"),
+    path("accounts/me/travel-profile/", TravelProfileView.as_view(), name="travel-profile"),
+    path("accounts/me/deactivation/", DeactivationView.as_view(), name="deactivation"),
 ]
