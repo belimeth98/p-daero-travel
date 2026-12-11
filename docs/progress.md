@@ -177,3 +177,10 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 로컬 사진은 Git에서 제외한 `backend/media/avatars/`에 저장한다. 교체 시 새 파일의 DB 반영을 확인한 뒤 기존 파일을 지운다. DB 저장 실패나 동시 교체 충돌은 기존 사진을 보존한다.
 - Pillow 13.0.0 환경에서 `pip check`, `python manage.py check`, `makemigrations --check --dry-run`, Django 테스트 132건(사진 테스트 8건 포함)이 통과했다. 임시 SQLite에서 기존 회원 마이그레이션과 기본값을 확인하고, 로컬 HTTP로 multipart 업로드·교체·PNG 조회를 검증했다.
 - 프론트엔드는 사진 선택 후 `PUT`으로 업로드하고 응답의 `avatar_url`을 표시한다. URL이 `null`이면 기본 아이콘을 표시한다.
+
+## 2026-12-11 · 마이페이지 프로필 사진 프론트엔드 연동
+
+- 프로필 관리 시안에 맞춰 마이페이지 아바타의 오른쪽 아래에 카메라 버튼을 배치했다. 이미지가 없거나 불러오기에 실패하면 기본 아이콘을 표시한다.
+- 파일을 선택하면 CSRF 쿠키를 발급받고 multipart의 `avatar` 필드로 사진을 업로드한다. 5 MiB를 초과하면 화면에서 안내한다. 등록·교체 후 `avatar_url`을 즉시 갱신하고, 요청에 실패하면 기존 사진과 함께 오류를 표시한다.
+- 개발 DB에 기존 `accounts.0003_user_avatar` 마이그레이션을 적용했다. `npm run build`, `python manage.py test tests.test_avatar tests.test_me` 18건, 프론트엔드 요청 순서·파일 필드·URL 갱신·실패 시 기존 사진 유지와 세션 만료 확인을 통과했다. 브라우저의 파일 선택과 화면 표시 검증은 미실행이다.
+- 추천 커밋 메시지 `feat(frontend): 마이페이지 프로필 사진 업로드와 교체 연동`

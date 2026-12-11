@@ -14,10 +14,15 @@ const router = useRouter()
 const draft = reactive({ nickname: '', email: '' })
 const nicknameInput = ref(null)
 const emailInput = ref(null)
+const avatarInput = ref(null)
 const deactivationDialog = ref(null)
 const editingEmail = ref(false)
 const loading = ref(true)
 const saving = ref(false)
+const savingAvatar = ref(false)
+const avatarError = ref('')
+const avatarMessage = ref('')
+const unavailableAvatarUrl = ref('')
 const loadError = ref('')
 const saveError = ref('')
 const saveMessage = ref('')
@@ -34,6 +39,8 @@ const changes = computed(() => {
   return patch
 })
 const hasChanges = computed(() => Object.keys(changes.value).length > 0)
+const avatarUrl = computed(() => auth.account?.avatar_url)
+const avatarAction = computed(() => avatarUrl.value ? '프로필 사진 변경' : '프로필 사진 등록')
 
 function resetDraft() {
   draft.nickname = auth.account.nickname
@@ -90,8 +97,53 @@ async function editEmail() {
   emailInput.value?.focus()
 }
 
+async function submitAvatar(event) {
+  const input = event.currentTarget
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || savingAvatar.value || saving.value) return
+
+  avatarError.value = ''
+  avatarMessage.value = ''
+  if (file.size > 5 * 1024 * 1024) {
+    avatarError.value = '프로필 사진은 5 MiB 이하여야 해요.'
+    return
+  }
+
+  savingAvatar.value = true
+  try {
+    await auth.saveAvatar(file)
+    unavailableAvatarUrl.value = ''
+    avatarMessage.value = '프로필 사진을 저장했어요.'
+  } catch (error) {
+    const status = error.response?.status
+    const issue = error.response?.data?.error
+
+    if (status === 401 && !auth.account) {
+      await requireLogin(false)
+      return
+    }
+
+    if (status === 409) {
+      await auth.restoreSession().catch(() => {})
+      if (!auth.account) {
+        await requireLogin(false)
+        return
+      }
+      avatarError.value = '다른 곳에서 프로필 사진이 변경됐어요. 다시 선택해 주세요.'
+    } else {
+      avatarError.value = issue?.fields?.avatar?.[0]
+        ?? (issue?.code === 'CSRF_FAILED'
+          ? '사진 저장 요청이 만료됐어요. 다시 선택해 주세요.'
+          : '프로필 사진을 저장하지 못했어요. 다시 시도해 주세요.')
+    }
+  } finally {
+    savingAvatar.value = false
+  }
+}
+
 async function submitChanges() {
-  if (saving.value || !hasChanges.value) return
+  if (saving.value || savingAvatar.value || !hasChanges.value) return
 
   saving.value = true
   fieldErrors.value = {}
@@ -161,12 +213,38 @@ onMounted(loadProfile)
 
       <form v-else-if="auth.account" :aria-busy="saving" @submit.prevent="submitChanges">
         <section class="profile-summary" aria-labelledby="profile-name">
-          <span class="profile-avatar" aria-hidden="true">
-            <span class="profile-icon profile-icon-person"></span>
-          </span>
+          <div class="profile-avatar-control" :aria-busy="savingAvatar">
+            <span class="profile-avatar">
+              <img
+                v-if="avatarUrl && avatarUrl !== unavailableAvatarUrl"
+                :key="avatarUrl"
+                :src="avatarUrl"
+                alt="프로필 사진"
+                @error="unavailableAvatarUrl = $event.currentTarget.getAttribute('src')"
+              />
+              <span v-else class="profile-icon profile-icon-person" aria-hidden="true"></span>
+            </span>
+            <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden @change="submitAvatar" />
+            <button
+              class="profile-avatar-button"
+              type="button"
+              :aria-label="avatarAction"
+              :title="avatarAction"
+              aria-describedby="profile-avatar-formats"
+              :disabled="saving || savingAvatar"
+              @click="avatarInput?.click()"
+            >
+              <AppIcon name="camera" :size="22" />
+            </button>
+            <span id="profile-avatar-formats" class="visually-hidden">JPEG, PNG 또는 WebP 정지 이미지, 최대 5 MiB</span>
+          </div>
           <div class="profile-identity">
             <h2 id="profile-name">{{ auth.account.nickname }}</h2>
             <p class="mb-0">아이디 {{ auth.account.username }}</p>
+            <p v-if="avatarError" class="small text-danger mt-2" role="alert">{{ avatarError }}</p>
+            <p v-else-if="savingAvatar || avatarMessage" class="small mt-2" role="status">
+              {{ savingAvatar ? '프로필 사진을 저장하고 있어요…' : avatarMessage }}
+            </p>
           </div>
           <button class="btn btn-guide-outline profile-edit" type="button" :disabled="saving" @click="nicknameInput?.focus()">
             <span class="profile-icon profile-icon-pencil" aria-hidden="true"></span>
@@ -249,7 +327,7 @@ onMounted(loadProfile)
                 class="btn btn-guide-outline btn-sm deactivation-entry"
                 type="button"
                 aria-haspopup="dialog"
-                :disabled="saving"
+                :disabled="saving || savingAvatar"
                 @click="deactivationDialog?.open()"
               >
                 회원 탈퇴
@@ -265,7 +343,7 @@ onMounted(loadProfile)
           <button class="btn btn-guide-outline" type="button" :disabled="saving || (!hasChanges && !editingEmail)" @click="resetDraft">
             취소
           </button>
-          <button class="btn btn-guide-primary" type="submit" :disabled="saving || !hasChanges">
+          <button class="btn btn-guide-primary" type="submit" :disabled="saving || savingAvatar || !hasChanges">
             {{ saving ? '저장 중…' : '변경 사항 저장' }}
           </button>
         </div>
@@ -368,15 +446,45 @@ onMounted(loadProfile)
   font-size: clamp(1.375rem, 2vw, 1.875rem);
 }
 
+.profile-avatar-control {
+  position: relative;
+  flex-shrink: 0;
+}
+
 .profile-avatar {
   display: grid;
   width: clamp(4.25rem, 8vw, 7.625rem);
-  flex-shrink: 0;
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--pdaero-secondary);
 }
+
+.profile-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-button {
+  position: absolute;
+  inset-inline-end: -.25rem;
+  inset-block-end: .125rem;
+  display: grid;
+  width: clamp(2.25rem, 3.1vw, 2.875rem);
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--pdaero-background);
+  border-radius: 50%;
+  background: var(--pdaero-accent);
+  color: var(--pdaero-ink);
+}
+
+.profile-avatar-button:hover:not(:disabled) { background: var(--pdaero-accent-secondary); }
+.profile-avatar-button:disabled { opacity: .65; }
 
 .profile-edit {
   display: inline-flex;

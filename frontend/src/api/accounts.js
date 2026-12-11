@@ -24,6 +24,13 @@ export async function updateMyAccount(changes) {
   return api.patch('accounts/me/', changes)
 }
 
+export async function updateMyAvatar(file) {
+  const form = new FormData()
+  form.append('avatar', file)
+  await initializeCsrf()
+  return api.put('accounts/me/avatar/', form)
+}
+
 export function getTravelProfile() {
   return api.get('accounts/me/travel-profile/')
 }
