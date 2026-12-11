@@ -67,7 +67,7 @@ class LoginSerializer(serializers.Serializer):
         return User.normalize_username(value)
 
 
-class ProfileSerializer(serializers.ModelSerializer):
+class RejectDisallowedFieldsMixin:
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
             writable_fields = {name for name, field in self.fields.items() if not field.read_only}
@@ -79,7 +79,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 
-class MyAccountSerializer(ProfileSerializer):
+class MyAccountSerializer(RejectDisallowedFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ("id", "username", "nickname", "email")
@@ -97,7 +97,7 @@ class TravelProfileDefaultsUnavailable(APIException):
     default_code = "service_unavailable"
 
 
-class TravelProfileSerializer(ProfileSerializer):
+class TravelProfileSerializer(RejectDisallowedFieldsMixin, serializers.ModelSerializer):
     departure_country_code = serializers.PrimaryKeyRelatedField(
         source="departure_country",
         queryset=Country.objects.filter(is_enabled=True),
@@ -157,3 +157,13 @@ class TravelProfileSerializer(ProfileSerializer):
         instance.save(update_fields=[*validated_data, "updated_at"])
         instance.refresh_from_db()
         return instance
+
+
+class DeactivationSerializer(RejectDisallowedFieldsMixin, serializers.Serializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    confirm = serializers.JSONField(write_only=True)
+
+    def validate_confirm(self, value):
+        if value is not True:
+            raise serializers.ValidationError("회원 탈퇴를 확인해 주세요.")
+        return value

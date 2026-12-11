@@ -110,3 +110,11 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `accounts.0002_travel_profile`은 `accounts.0001_initial`과 `destinations.0001_initial`에 의존한다. 기존 회원 프로필의 일괄 생성은 필요하지 않다. 개발 DB에서 최초 저장 전 README 절차에 따라 지역 fixture를 로드한다.
 - `python manage.py check` 및 `python manage.py makemigrations --check --dry-run`을 통과했다. `python manage.py test -v 2`에서 113/113 통과(여행 취향 12건 포함). 임시 SQLite에서 기존 회원 생성 → 마이그레이션 → 기본값 조회 → 지역 fixture 로드 → 부분 수정·재조회도 확인했다.
 - 프론트 화면은 GET으로 값을 채우고 변경 필드와 최신 CSRF 토큰만 PATCH로 보낸다. 국가·통화 선택지는 기존 지역 마스터 API를 사용한다. 저장된 취향과 관광지 추천 점수의 연결은 추천 기능과 함께 검증한다.
+
+## 2026-12-11 · 회원 탈퇴 (FR-ACC-006)
+
+- `POST /api/v1/accounts/me/deactivation/`을 구현했다. 본인 세션과 CSRF, 현재 비밀번호, JSON의 명시적 탈퇴 확인값을 검증한다. 성공 시 계정을 비활성화하고 현재 세션을 종료한 뒤 본문 없는 204를 반환한다.
+- 비밀번호 확인 중 다른 요청이 계정 상태나 인증 정보를 변경했다면 409를 반환한다. 계정 비활성화와 현재 DB 세션 종료는 한 트랜잭션에서 수행한다. 비활성 계정의 다른 세션과 이후 로그인은 인증 단계에서 거부된다.
+- `python manage.py check` 및 `python manage.py makemigrations --check --dry-run`을 통과했다. `python manage.py test -v 2` 122/122 통과(탈퇴 9건 포함). 비밀번호 오류, 확인값과 CSRF, 다른 기기 접근·재로그인 차단, 연관 프로필 보존 및 세션 종료 실패 시 롤백을 검증했다.
+- 임시 SQLite와 로컬 HTTP에서 두 세션으로 로그인한 뒤 탈퇴를 실행했다. 204와 현재 세션 쿠키 만료, 두 세션의 보호 API 접근 및 재로그인 401을 확인했다.
+- 프론트엔드는 탈퇴 확인 화면에서 현재 비밀번호와 `confirm: true`를 최신 CSRF 토큰과 함께 보내고, 성공 시 화면의 인증 상태를 비운다. 탈퇴에 따른 연관 데이터 보존·삭제 세부 기준은 별도 확정이 필요하다.
