@@ -28,7 +28,7 @@ class Command(BaseCommand):
         if not 1 <= minimum <= limit <= 10000:
             raise CommandError("1 <= minimum <= limit <= 10000이어야 합니다.")
         stamp = timezone.now().isoformat()
-        places, cities, seen_ids, seen_places = [], {}, set(), set()
+        places, city_keys, seen_ids, seen_places = [], set(), set(), set()
         skipped = 0
         try:
             # Round-robin by category and region avoids collecting only one city's first page.
@@ -36,7 +36,7 @@ class Command(BaseCommand):
             regions = list(dict.fromkeys(options["region"] or REGIONS))
             for page in range(1, 21):
                 for region in regions:
-                    city_key, city_name = REGIONS[region]
+                    city_key, _ = REGIONS[region]
                     for kind in CONTENT_TYPES:
                         if (region, kind) in exhausted or len(places) >= limit:
                             continue
@@ -57,11 +57,7 @@ class Command(BaseCommand):
                             destination.full_clean(exclude=["city"], validate_unique=False, validate_constraints=False)
                             seen_ids.add(values["external_id"])
                             seen_places.add(fingerprint)
-                            cities[city_key] = {"model": "destinations.city", "fields": {
-                                "country": "KR", "city_key": city_key, "name_ko": city_name,
-                                "name_local": None, "admin_area": city_name, "timezone": "Asia/Seoul",
-                                "latitude": None, "longitude": None, "is_enabled": True,
-                                "created_at": stamp, "updated_at": stamp}}
+                            city_keys.add(city_key)
                             places.append({"model": "destinations.destination", "fields": {
                                 "provider": "TOURAPI", **values, "city": ["KR", city_key],
                                 "name_local": None, "fetched_at": stamp, "expires_at": None,
@@ -76,9 +72,9 @@ class Command(BaseCommand):
             raise CommandError(f"중복·누락 제외 {len(places)}개로 최소 {minimum}개 미달입니다. 기존 fixture를 유지합니다.")
         output = Path(options["output"])
         output.parent.mkdir(parents=True, exist_ok=True)
-        encoded = (json.dumps([*cities.values(), *places], ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        encoded = (json.dumps(places, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         manifest = {"provider": "TOURAPI", "source": "https://www.data.go.kr/data/15101578/openapi.do",
-                    "collected_at": stamp, "destination_count": len(places), "city_count": len(cities),
+                    "collected_at": stamp, "destination_count": len(places), "city_count": len(city_keys),
                     "skipped_or_duplicate_count": skipped, "sha256": hashlib.sha256(encoded).hexdigest(),
                     "excluded_fields": ["images", "overview", "opening_hours", "raw_response"],
                     "categories": CONTENT_TYPES, "real_api_collection": True}
@@ -93,4 +89,4 @@ class Command(BaseCommand):
             finally:
                 if temp_name and os.path.exists(temp_name):
                     os.unlink(temp_name)
-        self.stdout.write(self.style.SUCCESS(f"관광지 {len(places)}개·도시 {len(cities)}개 fixture 생성 완료. DB 로드는 별도입니다."))
+        self.stdout.write(self.style.SUCCESS(f"관광지 {len(places)}개·참조 도시 {len(city_keys)}개 fixture 생성 완료. DB는 load_tourapi_fixture로 불러오세요."))

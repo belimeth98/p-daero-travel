@@ -1,6 +1,9 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
 from django.test import TestCase, override_settings
 from django.urls import path, reverse
+from django.utils.timezone import now
 from django.views.decorators.csrf import csrf_protect
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -84,3 +87,87 @@ class ApiFoundationTests(TestCase):
         self.assertEqual(payload["error"]["code"], "VALIDATION_ERROR")
         self.assertIn("name", payload["error"]["fields"])
         self.assertTrue(payload["request_id"])
+
+
+    def test_logout_revokes_session_and_clears_the_cookie(self):
+        password = "River!Oak_6492"
+        self.user.set_password(password)
+        self.user.save(update_fields=["password"])
+        login_response = self.client.post(
+            reverse("accounts:login"),
+            {"username": self.user.username, "password": password},
+            format="json",
+            HTTP_X_CSRFTOKEN=self.csrf_token(),
+        )
+        self.assertEqual(login_response.status_code, 200)
+        session_cookie = settings.SESSION_COOKIE_NAME
+        session_key = login_response.cookies[session_cookie].value
+        csrf_token = login_response.cookies[settings.CSRF_COOKIE_NAME].value
+
+        response = self.client.post(reverse("accounts:logout"), HTTP_X_CSRFTOKEN=csrf_token)
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
+        self.assertEqual(response.cookies[session_cookie].value, "")
+        self.assertEqual(response.cookies[session_cookie]["max-age"], 0)
+        self.assertFalse(Session.objects.filter(session_key=session_key).exists())
+        protected = self.client.post(self.protected_url, {}, HTTP_X_CSRFTOKEN=csrf_token)
+        self.assertEqual(protected.status_code, 401)
+
+        other_client = APIClient(enforce_csrf_checks=True)
+        other_client.cookies[session_cookie] = session_key
+        protected = other_client.post(self.protected_url, {}, HTTP_X_CSRFTOKEN=csrf_token)
+        self.assertEqual(protected.status_code, 401)
+
+    def test_logout_ends_only_the_current_session(self):
+        self.client.force_login(self.user)
+        other_client = APIClient(enforce_csrf_checks=True)
+        other_client.force_login(self.user)
+        other_session_key = other_client.session.session_key
+
+        response = self.client.post(reverse("accounts:logout"), HTTP_X_CSRFTOKEN=self.csrf_token())
+
+        self.assertEqual(response.status_code, 204)
+        self.assertTrue(Session.objects.filter(session_key=other_session_key).exists())
+
+    def test_logout_rejects_csrf_failures_without_ending_session(self):
+        self.client.force_login(self.user)
+        session_key = self.client.session.session_key
+        token = self.csrf_token()
+        invalid_requests = [
+            {},
+            {"HTTP_X_CSRFTOKEN": "invalid"},
+            {"HTTP_X_CSRFTOKEN": token, "HTTP_ORIGIN": "https://foreign.example"},
+        ]
+
+        for headers in invalid_requests:
+            response = self.client.post(reverse("accounts:logout"), **headers)
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(response.json()["error"]["code"], "CSRF_FAILED")
+        self.assertTrue(Session.objects.filter(session_key=session_key).exists())
+
+    def test_logout_rejects_anonymous_requests(self):
+        response = self.client.post(reverse("accounts:logout"), HTTP_X_CSRFTOKEN=self.csrf_token())
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["error"]["code"], "AUTHENTICATION_REQUIRED")
+
+    def test_logout_rejects_expired_sessions(self):
+        self.client.force_login(self.user)
+        token = self.csrf_token()
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(expire_date=now())
+
+        response = self.client.post(reverse("accounts:logout"), HTTP_X_CSRFTOKEN=token)
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["error"]["code"], "AUTHENTICATION_REQUIRED")
+
+    def test_logout_does_not_accept_get(self):
+        self.client.force_login(self.user)
+        session_key = self.client.session.session_key
+
+        response = self.client.get(reverse("accounts:logout"))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Session.objects.filter(session_key=session_key).exists())

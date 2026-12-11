@@ -24,3 +24,5 @@ api_test_results*.json
 additional_domestic_api_results*.json
 external_api_responses/
 raw_responses/
+.postman/
+postman/

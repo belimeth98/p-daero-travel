@@ -72,3 +72,33 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `python manage.py check` 이슈 0건. `python manage.py makemigrations --check --dry-run` 변경 0건. `python manage.py test` 35/35 통과(회원가입 11건 포함). `npm run build` 성공.
 - 빈 임시 SQLite에 `migrate` 후 Vite·Django 로컬 서버로 `/signup` 및 가입 API를 HTTP 점검했다. CSRF 헤더 누락·다른 Origin은 403, 약한 비밀번호·중복 아이디는 400, 정상 가입은 201을 확인했다. 브라우저가 로컬 서버에 연결되지 않아 화면 클릭과 렌더링 검증은 남아 있다.
 - 추천 커밋 메시지 `feat(accounts): 회원가입 구현 [FR-ACC-001]`
+
+## 2026-12-11 · 로그인 (FR-ACC-002)
+
+- 로컬 `master`에 초기 세팅이 없어 커밋된 회원가입 브랜치에서 `feature/FR-ACC-002-login`을 분기했다.
+- `backend/accounts/`에 `POST /api/v1/auth/login/`을 구현했다. Django 인증을 통해 활성 사용자의 아이디와 비밀번호를 확인하고, 성공 시 `id`, `username`, `nickname`과 세션·갱신된 CSRF 쿠키를 반환한다. 잘못된 자격 증명과 비활성 계정에는 동일한 401을 반환한다.
+- `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 44/44 통과(로그인 9건 포함).
+- 빈 임시 SQLite에 마이그레이션을 적용하고 Django에 HTTP 요청을 보내 로그인 200, 잘못된 비밀번호 401, CSRF 누락·이전 토큰 403, 기존 로그인 세션 409와 쿠키 갱신을 확인했다.
+- 프론트엔드 연동 시 로그인 폼에서 CSRF 쿠키를 받은 뒤 로그인 API를 호출하고, 이후 쓰기 요청은 갱신된 CSRF 쿠키를 사용한다. 상세 계약은 [API 계약](api-contract.md)에 기록했다.
+- 추천 커밋 메시지 `feat(accounts): 로그인 구현 [FR-ACC-002]`
+
+## 2026-12-11 · 로그아웃 (FR-ACC-003)
+
+- `POST /api/v1/auth/logout/`을 구현했다. 인증과 CSRF 검사를 통과하면 현재 Django 세션을 종료하고 세션 쿠키를 만료 처리한 뒤 본문 없는 204를 반환한다.
+- `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 50/50 통과(로그아웃 6건 포함). 로그아웃 후 기존 세션의 접근 차단, 다른 기기 세션 유지, 만료·미인증 세션과 CSRF 실패를 검증했다.
+- 빈 임시 SQLite에 마이그레이션을 적용하고 실제 HTTP로 로그인과 로그아웃을 요청했다. CSRF 누락 403, 로그아웃 204와 쿠키 만료, 로그아웃 재요청 및 폐기한 세션 쿠키 재사용 시 401을 확인했다.
+- 화면에서 연동할 때는 로그아웃 버튼으로 최신 CSRF 토큰과 함께 이 API를 호출하고, 204 응답 뒤 프론트엔드의 로그인 상태를 비운다.
+
+## 2026-12-11 · 내 정보 조회·수정 (FR-ACC-004)
+
+- `GET /api/v1/accounts/me/`는 로그인한 사용자의 `id`, `username`, `nickname`, `email`을 반환한다. `PATCH`는 닉네임과 이메일만 허용하며 전달된 필드만 저장한다. 이메일을 비울 때는 빈 문자열을 사용한다.
+- `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 60/60 통과(내 정보 10건 포함). 본인 정보 범위, 잘못된 값·읽기 전용 필드·CSRF에 대한 거부, 기존 세션과 동시 변경 필드 보존을 검증했다.
+- 빈 임시 SQLite로 마이그레이션을 적용한 뒤 실제 HTTP 요청으로 로그인 → 본인 조회 → 닉네임 수정·이메일 삭제 → 재조회 → 로그아웃을 확인했다. 다른 사용자 ID 전달, 수정 금지 필드 및 CSRF 누락도 검증했다.
+- 프론트엔드에서 로그인 상태 확인이나 내 정보 화면을 연결할 때는 GET 응답을 사용하고, 수정 양식은 최신 CSRF 토큰과 변경한 필드를 PATCH로 보낸다.
+
+## 2026-12-11 · master 병합 및 통합 오류 수정
+
+- pull된 `master`(`ebcd177`)를 `feature/accounts`에 병합했다(`119ad02`). `backend/config/urls.py`에서 두 앱을 `/api/v1/` 아래에 등록해 계정 인증·내 정보와 관광지·찜·지역 API 경로를 함께 유지했다.
+- 홈 화면의 중복 `<template>`을 제거하고 관광지·찜·회원가입 진입점을 한 화면에 배치했다.
+- `collect_tourapi`는 관광지와 자연키 도시 참조만 출력한다. `load_tourapi_fixture`는 참조 도시가 없을 때만 생성하고, 기존 형식 fixture의 도시 레코드는 건너뛰어 도시 명칭·좌표·활성 상태를 보존한다. 관광지 로드에 실패하면 해당 로드에서 만든 신규 도시도 롤백한다.
+- `manage.py check`와 `makemigrations --check --dry-run`, Django 테스트 101건, `npm run build`를 통과했다. 빈 임시 SQLite에 지역 fixture와 합성 관광지를 로드해 중복 방지, 기존 도시 상태 보존, 가입·로그인·내 정보·로그아웃과 관광지 조회를 확인했다.

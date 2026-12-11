@@ -32,6 +32,12 @@ npm.cmd run dev
 
 브라우저에서 `http://127.0.0.1:5173/`을 열면 Vite가 `/api` 요청을 Django로 전달합니다. 백엔드 설정이 필요하면 `backend/.env.example`을 `backend/.env`로 복사해 사용합니다. 키 없는 초기 실행이 가능합니다. `DJANGO_DEBUG=0`인 환경에서는 `DJANGO_SECRET_KEY`와 서비스 호스트를 설정합니다.
 
+수집한 TourAPI 관광지 fixture를 적용할 때는 지역 마스터를 불러온 DB에서 아래 명령을 실행합니다. 이 명령은 참조 도시가 없을 때만 생성하고, 기존 도시의 이름·좌표·활성 설정을 유지합니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py load_tourapi_fixture fixtures/tourapi_destinations.json
+```
+
 ## 로컬 검증
 
 백엔드 디렉터리에서 실행합니다.

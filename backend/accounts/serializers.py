@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -48,3 +50,34 @@ class SignupSerializer(serializers.ModelSerializer):
             if User.objects.filter(username=validated_data["username"]).exists():
                 raise serializers.ValidationError({"username": [USERNAME_TAKEN]}, code="unique") from exc
             raise
+
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=User._meta.get_field("username").max_length)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_username(self, value):
+        return User.normalize_username(value)
+
+
+class MyAccountSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("id", "username", "nickname", "email")
+        read_only_fields = ("id", "username")
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            writable_fields = {name for name, field in self.fields.items() if not field.read_only}
+            disallowed_fields = sorted(data.keys() - writable_fields)
+            if disallowed_fields:
+                raise serializers.ValidationError(
+                    {name: ["수정할 수 없는 항목이에요."] for name in disallowed_fields}
+                )
+        return super().to_internal_value(data)
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=validated_data.keys())
+        return instance
