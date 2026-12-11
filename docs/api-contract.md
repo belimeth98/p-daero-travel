@@ -27,3 +27,12 @@
 - 공급원 원본 및 제한된 파생값은 영구 보관하지 않는다. 브라우저로는 정책이 허용한 필드만 전달한다.
 
 [외부 API 명세](https://app.notion.com/p/423d8af2d4a28061870fea8ae71733b1) · [Notion DTO 계약 §13](https://app.notion.com/p/42bd8af2d4a28020856edd5ed4063e7a) · [API 데이터 이용 및 저장 정책](https://app.notion.com/p/432d8af2d4a2801a8578cfbe2b274ca2)
+
+## B 지역·관광지 REST 연결
+
+- 공개 GET: `countries/`, `countries/{code}/cities/`, `currencies/`, `cities/{id}/service-support/`, `destinations/`, `destinations/{id}/`.
+- 관광지 목록 필터: `country_code`, `city_id`, `category`(ATTRACTION/CULTURE/LEISURE), `search`, `page`, `page_size`(최대 100). 결과는 count/next/previous/results 형태다. 국가·도시 범위 불일치와 미지원 필터는 거부한다.
+- 로그인 필요: `PUT/DELETE destinations/{id}/favorite/`는 본문 없이 본인 세션으로 찜을 추가/삭제한다. PUT은 `{destination_id,is_favorite:true}`, DELETE는 204다. 동일 요청을 반복해도 중복 찜이 생기지 않는다. 세션 쓰기에는 CSRF가 필요하다.
+- `GET accounts/me/favorites/`는 본인의 찜을 페이지로 반환한다. 공급원 정책/활성 조건을 만족하지 않는 관광지는 available=false, destination=null로 가린다.
+- `GET destinations/recommendations/`는 목록 필터와 limit(최대 50)을 받으며 `{count,results}`를 반환한다. 본인의 TravelProfile 선호 유형 +3점과 같은 유형 찜 수를 합산하고 이미 찜한 장소를 제외한다. 각 결과는 score/reasons/personalized를 포함한다. 취향·찜이 없으면 검색 범위 내 기본 정렬을 사용하며 프로필을 새로 저장하지 않는다. 방문 이력은 아직 반영하지 않는다.
+- 관광지 표시 필드는 허용된 TOURAPI 카탈로그에서만 투영하며 attribution/source_url을 제공한다. 지역 서비스 지원은 실제 검증/정책이 연결되기 전 자동 조회 허용으로 간주하지 않는다. DTO v1.2 자체는 변경하지 않았다.

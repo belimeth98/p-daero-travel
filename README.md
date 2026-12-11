@@ -60,3 +60,19 @@ npm.cmd run dev
 ## Git 협업
 
 `master`를 팀 통합 브랜치로 사용합니다. `master`에서 작업 브랜치를 만들고, 변경 사항은 작업 브랜치로 push한 뒤 `master` 대상 MR에서 리뷰받습니다. 커밋 예시는 `chore(config): 프로젝트 초기 설정`입니다.
+
+## 디자인 화면과 관광지 수집
+
+디자인 기준 및 화면별 구현/연동 대기 상태는 [프론트엔드 디자인 기록](docs/frontend-design.md)을 참고합니다. `/`, `/trips`, `/trips/new`, `/trips/:id`, `/trips/:id/expenses`, `/mypage`를 제공합니다. `/profile`은 `/mypage`와 같은 화면입니다. 여행·일정·지출 API가 구현되기 전에는 조회 오류/빈 상태가 나타날 수 있습니다.
+
+본문 Pretendard는 로컬 파일, 제목 세방고딕은 고정 버전 CDN 웹폰트입니다. 세방고딕 로딩에는 인터넷 연결이 필요합니다. 그라데이션 배경을 사용하지 않습니다.
+
+12월 12일 목표인 실제 관광지 500개 수집은 아직 완료되지 않았습니다. `backend/.env`의 `DATA_GO_KR_KEY`에 사용 가능한 키를 로컬로 설정한 뒤 backend 폴더에서 실행합니다. 키는 Git/채팅에 올리지 않습니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py collect_tourapi --minimum 500 --limit 600
+.\.venv\Scripts\python.exe manage.py load_tourapi_fixture fixtures/tourapi_destinations.json
+.\.venv\Scripts\python.exe manage.py check_destination_data --minimum 500
+```
+
+실수집 fixture와 manifest는 생성 후 출처·제외 필드·수량을 확인합니다. 기본 지역 fixture의 18개 행이나 합성 테스트 데이터는 관광지 500개 기준에 포함하지 않습니다.
