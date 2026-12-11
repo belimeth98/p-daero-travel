@@ -12,7 +12,8 @@ from rest_framework.views import APIView
 
 from common.exceptions import error_payload
 
-from .serializers import LoginSerializer, MyAccountSerializer, SignupSerializer
+from .models import TravelProfile
+from .serializers import LoginSerializer, MyAccountSerializer, SignupSerializer, TravelProfileSerializer
 
 
 def already_authenticated_response():
@@ -86,3 +87,18 @@ class MyAccountView(RetrieveUpdateAPIView):
         user = self.request.user
         self.check_object_permissions(self.request, user)
         return user
+
+
+@method_decorator(never_cache, name="dispatch")
+class TravelProfileView(RetrieveUpdateAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = TravelProfileSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        user = self.request.user
+        profile = TravelProfile.objects.filter(user=user).first()
+        if profile is None:
+            profile = TravelProfile(user=user)
+        self.check_object_permissions(self.request, profile)
+        return profile

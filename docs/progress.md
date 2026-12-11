@@ -102,3 +102,11 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 홈 화면의 중복 `<template>`을 제거하고 관광지·찜·회원가입 진입점을 한 화면에 배치했다.
 - `collect_tourapi`는 관광지와 자연키 도시 참조만 출력한다. `load_tourapi_fixture`는 참조 도시가 없을 때만 생성하고, 기존 형식 fixture의 도시 레코드는 건너뛰어 도시 명칭·좌표·활성 상태를 보존한다. 관광지 로드에 실패하면 해당 로드에서 만든 신규 도시도 롤백한다.
 - `manage.py check`와 `makemigrations --check --dry-run`, Django 테스트 101건, `npm run build`를 통과했다. 빈 임시 SQLite에 지역 fixture와 합성 관광지를 로드해 중복 방지, 기존 도시 상태 보존, 가입·로그인·내 정보·로그아웃과 관광지 조회를 확인했다.
+
+## 2026-12-11 · 여행 취향 조회·수정 (FR-ACC-005)
+
+- `GET/PATCH /api/v1/accounts/me/travel-profile/`을 구현했다. 본인 세션으로 조회·수정하고, 미설정 회원에게는 기본값을 반환한다. 첫 유효한 변경 요청이 있을 때만 1:1 프로필을 저장한다.
+- B의 `Country`·`Currency` 마스터와 관광 유형 코드, 공통 교통수단·유종 Enum을 재사용했다. 입력에서 선택 불가 코드와 음수 예산·0 이하 연비를 거부하고, 선호 배열의 중복을 제거한다. 부분 수정은 전달된 필드만 저장한다.
+- `accounts.0002_travel_profile`은 `accounts.0001_initial`과 `destinations.0001_initial`에 의존한다. 기존 회원 프로필의 일괄 생성은 필요하지 않다. 개발 DB에서 최초 저장 전 README 절차에 따라 지역 fixture를 로드한다.
+- `python manage.py check` 및 `python manage.py makemigrations --check --dry-run`을 통과했다. `python manage.py test -v 2`에서 113/113 통과(여행 취향 12건 포함). 임시 SQLite에서 기존 회원 생성 → 마이그레이션 → 기본값 조회 → 지역 fixture 로드 → 부분 수정·재조회도 확인했다.
+- 프론트 화면은 GET으로 값을 채우고 변경 필드와 최신 CSRF 토큰만 PATCH로 보낸다. 국가·통화 선택지는 기존 지역 마스터 API를 사용한다. 저장된 취향과 관광지 추천 점수의 연결은 추천 기능과 함께 검증한다.
