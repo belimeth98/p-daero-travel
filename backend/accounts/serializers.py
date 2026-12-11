@@ -48,3 +48,11 @@ class SignupSerializer(serializers.ModelSerializer):
             if User.objects.filter(username=validated_data["username"]).exists():
                 raise serializers.ValidationError({"username": [USERNAME_TAKEN]}, code="unique") from exc
             raise
+
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=User._meta.get_field("username").max_length)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_username(self, value):
+        return User.normalize_username(value)

@@ -58,3 +58,12 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `python manage.py check` 이슈 0건. `python manage.py makemigrations --check --dry-run` 변경 0건. `python manage.py test` 35/35 통과(회원가입 11건 포함). `npm run build` 성공.
 - 빈 임시 SQLite에 `migrate` 후 Vite·Django 로컬 서버로 `/signup` 및 가입 API를 HTTP 점검했다. CSRF 헤더 누락·다른 Origin은 403, 약한 비밀번호·중복 아이디는 400, 정상 가입은 201을 확인했다. 브라우저가 로컬 서버에 연결되지 않아 화면 클릭과 렌더링 검증은 남아 있다.
 - 추천 커밋 메시지 `feat(accounts): 회원가입 구현 [FR-ACC-001]`
+
+## 2026-12-11 · 로그인 (FR-ACC-002)
+
+- 로컬 `master`에 초기 세팅이 없어 커밋된 회원가입 브랜치에서 `feature/FR-ACC-002-login`을 분기했다.
+- `backend/accounts/`에 `POST /api/v1/auth/login/`을 구현했다. Django 인증을 통해 활성 사용자의 아이디와 비밀번호를 확인하고, 성공 시 `id`, `username`, `nickname`과 세션·갱신된 CSRF 쿠키를 반환한다. 잘못된 자격 증명과 비활성 계정에는 동일한 401을 반환한다.
+- `python manage.py check` 이슈 0건, `python manage.py makemigrations --check --dry-run` 변경 0건, `python manage.py test -v 2` 44/44 통과(로그인 9건 포함).
+- 빈 임시 SQLite에 마이그레이션을 적용하고 Django에 HTTP 요청을 보내 로그인 200, 잘못된 비밀번호 401, CSRF 누락·이전 토큰 403, 기존 로그인 세션 409와 쿠키 갱신을 확인했다.
+- 프론트엔드 연동 시 로그인 폼에서 CSRF 쿠키를 받은 뒤 로그인 API를 호출하고, 이후 쓰기 요청은 갱신된 CSRF 쿠키를 사용한다. 상세 계약은 [API 계약](api-contract.md)에 기록했다.
+- 추천 커밋 메시지 `feat(accounts): 로그인 구현 [FR-ACC-002]`
