@@ -1,0 +1,200 @@
+[
+  {
+    "model": "destinations.currency",
+    "pk": "KRW",
+    "fields": {
+      "name": "대한민국 원",
+      "minor_units": 0,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "USD",
+    "fields": {
+      "name": "미국 달러",
+      "minor_units": 2,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "JPY",
+    "fields": {
+      "name": "일본 엔",
+      "minor_units": 0,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "AUD",
+    "fields": {
+      "name": "호주 달러",
+      "minor_units": 2,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "EUR",
+    "fields": {
+      "name": "유로",
+      "minor_units": 2,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "CHF",
+    "fields": {
+      "name": "스위스 프랑",
+      "minor_units": 2,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "SGD",
+    "fields": {
+      "name": "싱가포르 달러",
+      "minor_units": 2,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "TWD",
+    "fields": {
+      "name": "신 타이완 달러",
+      "minor_units": 2,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.currency",
+    "pk": "VND",
+    "fields": {
+      "name": "베트남 동",
+      "minor_units": 0,
+      "is_active": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "KR",
+    "fields": {
+      "name_ko": "대한민국",
+      "default_currency": "KRW",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "US",
+    "fields": {
+      "name_ko": "미국",
+      "default_currency": "USD",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "JP",
+    "fields": {
+      "name_ko": "일본",
+      "default_currency": "JPY",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "AU",
+    "fields": {
+      "name_ko": "호주",
+      "default_currency": "AUD",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "IT",
+    "fields": {
+      "name_ko": "이탈리아",
+      "default_currency": "EUR",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "CH",
+    "fields": {
+      "name_ko": "스위스",
+      "default_currency": "CHF",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "SG",
+    "fields": {
+      "name_ko": "싱가포르",
+      "default_currency": "SGD",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "TW",
+    "fields": {
+      "name_ko": "대만",
+      "default_currency": "TWD",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.country",
+    "pk": "VN",
+    "fields": {
+      "name_ko": "베트남",
+      "default_currency": "VND",
+      "is_enabled": true,
+      "created_at": "2026-12-11T00:00:00Z",
+      "updated_at": "2026-12-11T00:00:00Z"
+    }
+  }
+]

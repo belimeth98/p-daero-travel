@@ -1,0 +1,116 @@
+# 팀원 B 진행 기록
+
+## 2026-12-11 · 환경 검증 및 지역 마스터
+
+### 오늘 할 일과 현재 상태
+
+| 순서 | 작업 | 상태 |
+| --- | --- | --- |
+| 1 | 기존 저장소, User, DTO, 모델·API 명세, 마이그레이션 점검 | 완료 |
+| 2 | Python 3.11 가상환경, 기존 의존성 설치, 기존 테스트·Vue 빌드 | 완료 |
+| 3 | Currency, Country, City, CityServiceSupport와 독립 초기 migration | 완료 |
+| 4 | 국가·통화 fixture, 지역 조회 API 4개 및 테스트 | 완료 |
+| 5 | A에게 PK/FK 계약·migration 의존성·fixture 로드 조건 공유 | 공유용 내용 준비, A에게 실제 전송/합의는 미완료 |
+| 6 | Vue 공통 레이아웃·라우터 확장 | 기존 기반 빌드만 검증. A 화면 URL 연결 협의 후 후속 작업 |
+
+기존 초기 세팅이 `master`에 병합된 상태(d8ac60f)와 깨끗한 작업 트리를 확인했다. `git fetch origin` 후 fast-forward 확인 결과 이미 최신이었다. 저장소 AGENTS.md/README의 통합 브랜치 `master`를 적용해 `feature/destinations-master`에서 작업했다. 첨부 참고 자료의 `main`은 실제 저장소 기준과 다르다. 신규 프로젝트 생성, 원격 push, MR 생성, 병합은 수행하지 않았다.
+
+### 생성·수정 파일
+
+- `backend/destinations/models.py`: 지역 마스터 4개와 공통 시각 추상 모델. 코드 PK, PROTECT/CASCADE, UNIQUE/CHECK 제약.
+- `backend/destinations/validators.py`: IANA 시간대 검사. 모델 검증은 `full_clean()`/ModelForm 경로에서 실행되며 일반 `save()`는 이를 자동 호출하지 않는다. 향후 수집 명령에서도 명시적으로 검증해야 한다.
+- `backend/destinations/migrations/0001_initial.py`: 지역 모델만 생성. `dependencies = []`로 accounts 의존 없음.
+- `backend/destinations/serializers.py`, `views.py`, `urls.py`: 공개 읽기 전용 API, 공통 페이지네이션/오류 형식, 필터 검증.
+- `backend/destinations/tests.py`: 모델 10개, API 10개, migration graph 1개 테스트.
+- `backend/fixtures/regions.json`: 국가·지역 9개, 통화 9개. 통화가 국가보다 먼저 배치됨.
+- `backend/config/urls.py`: `path("api/v1/", include("destinations.urls"))` 한 줄 추가. 기존 auth 경로 뒤에 연결.
+- `docs/progress-b.md`, `docs/progress.md`: B 작업 상세 및 공통 기록의 연결 항목.
+
+`accounts` 코드·기존 migration, DTO/Enum, 설정, requirements.txt, package-lock.json은 변경하지 않았다. 지역 FK 계약은 아래 공유 항목에 기록했다. 공통 URL 연결과 지역 계약 변경 내용은 작업 중 사용자에게 먼저 알렸으며, 별도로 팀원 A에게 메시지를 전송하지 않았다.
+
+### 구현된 API와 데이터 흐름
+
+| GET 경로 | 입력/동작 |
+| --- | --- |
+| `/api/v1/countries/` | `search`, 활성 국가 목록 |
+| `/api/v1/countries/{code}/cities/` | `search`, 해당 국가의 활성 도시 목록 |
+| `/api/v1/currencies/` | 활성 통화 코드·이름·표시 소수 자릿수 |
+| `/api/v1/cities/{id}/service-support/` | `mode`, `provider`, 기술 지원 기록과 운영 권한 미확인 표시 |
+
+프론트 요청 → Vite `/api` 프록시 → `config/urls.py` → `destinations/urls.py` → View의 부모·필터 검사 → ORM 조회 → Serializer → 공통 페이지네이션 응답 순서다. 로그인 없이 조회 가능하며 쓰기 메서드는 405다. 존재하지 않거나 비활성인 부모는 404, 정상 빈 목록은 200이다. 좌표 Decimal은 JSON 문자열로 반환한다.
+
+CityServiceSupport의 기능 구분 PLACE_SEARCH/ROUTE/MAP은 교통 DTO의 ServiceType(EXPRESS_BUS 등)과 다르므로 앱 내부 choices로 정의했다. Mode와 SupportStatus는 기존 공통 Enum을 사용한다. 기술 상태 `SUPPORTED`가 운영 권한을 부여하지 않는다. 현재 승인된 공급원 운영 정책 연결이 없으므로 응답 `operation_policy`는 `{ "status": "UNVERIFIED", "automatic_lookup_allowed": false }`다. 이 항목은 주요 필드만 있는 REST 명세를 구체화한 보수적인 초기 응답 계약이며, A와 프론트 연결 시 공유해야 한다. 후속 Adapter 단계에서 목적별 ProviderPolicy 판정에 연결한다.
+
+현재 운영 fixture에는 도시와 서비스 지원 기록을 넣지 않았다. 도시 목록은 빈 배열이며, 합성 도시는 테스트 DB에서만 생성한다. 실제 도시 선정/자료 검증과 외부 지원 실호출은 후속 작업이다. 이번 fixture의 18개 마스터는 관광지 500개 요구사항에 포함되지 않는다.
+
+통화별 minor_units: KRW/JPY/VND는 0, USD/AUD/EUR/CHF/SGD/TWD는 2. 2026-12-11에 [SIX ISO 4217 공개 목록](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml)과 대조했다. 표시 자릿수이며 현금 결제 단위나 경비 반올림 정책을 확정한 것은 아니다. fixture 시각은 초기 seed 기록 시각이며 외부 검증 시각이 아니다.
+
+### A에게 공유할 모델·마이그레이션 계약
+
+```text
+accounts.0001_initial (기존 User) ─────────┐
+                                         ├→ accounts의 다음 TravelProfile migration (A)
+destinations.0001_initial (이번 마스터) ───┘
+                │
+                └→ 후속 Destination migration (B)
+                      │
+accounts.0001_initial ─┴→ 후속 Favorite migration (B)
+```
+
+현재 User와 마스터는 서로 독립적이다. TravelProfile과 Favorite가 서로 의존해야 하는 것은 아니다. 같은 앱이라도 후속 migration으로 분리하면 방향이 다른 FK를 안전하게 관리할 수 있다. Django는 숫자나 사람이 실행한 앱 순서가 아니라 `dependencies`로 순서를 정한다. [Django 5.2 migration dependencies](https://docs.djangoproject.com/en/5.2/topics/migrations/#dependencies)
+
+1. A는 `accounts.0001_initial`을 수정하지 않고 다음 migration에서 TravelProfile을 생성한다. 예시 의존성은 `[("accounts", "0001_initial"), ("destinations", "0001_initial")]`이며, A의 실제 최신 accounts migration이 생겼다면 그 이름을 사용한다.
+2. TravelProfile의 관계 대상은 문자열 `"destinations.Currency"`, `"destinations.Country"`. PK는 각각 대문자 3자리 코드와 2자리 코드다. 설계상 기준 통화는 필수·기본 KRW·PROTECT, 출발 국가는 nullable·PROTECT. A 모델의 실제 필드명은 A가 결정하고 B와 공유한다.
+3. B의 ORM 속성은 `Country.default_currency` / `City.country`, 원시 FK 값은 `default_currency_id` / `country_id`, DB 열은 설계서대로 `default_currency_code` / `country_code`다. API는 `default_currency_code` / `country_code`로 내보낸다. City PK는 BigAutoField다.
+4. Favorite 구현 시 `settings.AUTH_USER_MODEL`과 `migrations.swappable_dependency(settings.AUTH_USER_MODEL)`을 사용한다. 사용자 CASCADE, 관광지 PROTECT, `(user, destination)` UNIQUE를 후속 migration에서 적용한다. 현재 Destination/Favorite/TravelProfile 구현은 추가하지 않았다.
+5. 모델·migration 파일을 함께 공유하고 A가 이 feature 변경을 받은 뒤 TravelProfile migration을 생성해야 한다. 원격 공유/리뷰/병합은 별도 사용자 요청 시 진행한다. 공유한 migration은 삭제·재생성하지 않고 후속 변경으로 관리한다.
+6. **테이블 생성과 초기 데이터는 별개다.** `migrate`만으로 KRW 행은 생기지 않는다. 회원 프로필 생성/기존 회원 backfill 전에 `loaddata fixtures/regions.json`이 필요하다. 특히 A의 `RunPython`에서 프로필을 생성한다면 전체 migrate 후 fixture 로드로는 늦다. 마스터 migrate → fixture 로드 → backfill 순서를 별도 보장하거나, KRW seed data migration을 합의해 backfill 의존성에 넣어야 한다. 이번에는 data migration을 임의 추가하지 않았다.
+
+### 실행한 명령과 실제 결과
+
+Python 3.11.9, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.24.0, npm 11.16.0, Vite 8.4.2에서 실행했다. 기본 python은 3.12이므로 `C:\Users\User\AppData\Local\Programs\Python\Python311\python.exe`로 venv를 생성했다. npm 실행 파일이 없어 공식 npm 11.16.0 배포본을 Codex 작업 폴더 `work/npm/package/`에 받아 사용했다. 전역 Node/Python 설정은 바꾸지 않았다.
+
+| 실행 명령/검증 | 실제 결과 |
+| --- | --- |
+| `git fetch origin`, `git merge --ff-only origin/master`, `git switch -c feature/destinations-master` | 최신 기준 확인·기능 브랜치 생성 |
+| Python 3.11 `-m venv backend/.venv`, venv `-m pip install -r backend/requirements.txt` | 기존 requirements로 설치 완료 |
+| backend/frontend `.env.example` → `.env` (없을 때만 복사) | 로컬 설정 준비, 실제 외부 키 입력 없음 |
+| `python manage.py check`, 기존 `migrate --noinput`, 기존 `test -v 1` | 이슈 0건, 기존 migration 성공, 24/24 통과 |
+| 공식 npm CLI로 `ci`, `run build` | lockfile 유지, 설치·빌드 성공 |
+| `python manage.py makemigrations destinations --name initial` | B 독립 migration 생성 |
+| `python manage.py test -v 2` | 기존 24 + 신규 21 = 45/45 통과 |
+| `python manage.py makemigrations --check --dry-run` | No changes detected |
+| scratch `check_clean_migrations.py destinations accounts` 및 반대 순서 | 각각 별도 빈 인메모리 DB에서 migration·fixture 2회 로드·FK 검사 통과 |
+| `python manage.py migrate --noinput`, `loaddata fixtures/regions.json` | 개발 DB 적용, 18개 레코드 로드 |
+| `python manage.py showmigrations accounts destinations` | 두 앱의 0001 모두 적용 표시 |
+| Django `runserver 127.0.0.1:8000 --noreload`, Vite `--host 127.0.0.1 --port 5173 --strictPort` | 기동 성공 |
+| HTTP 직접 및 Vite proxy의 countries/currencies/cities/CSRF | 200, 국가9·통화9·도시0, CSRF 쿠키 확인 |
+| Vite 홈 HTTP | 200. 시각적 UI/사용자 브라우저 검증은 하지 않음 |
+| `git diff --check`, 공통 코드·의존성 파일 diff | 공백 오류 없음, accounts/DTO/lockfile/requirements 변경 없음 |
+
+검증용 개발 서버는 종료했다. 최초 npm CLI 경로 확인은 모듈 없음으로 실패했으며 공식 npm 배포본을 작업 폴더에 준비해 설치·빌드를 완료했다. 외부 교통/관광 API 실호출, A의 미래 TravelProfile/Favorite 통합, 도시 실데이터, GitLab CI, Vue 레이아웃 확장은 미검증/미구현이다.
+
+### 다음 작업
+
+먼저 A에게 위 의존성과 KRW 선행 로드를 공유한다. Vue 공통 레이아웃·화면 URL은 A 담당 화면과 연결 계약을 맞춘 뒤 확장한다. 다음 관광지 단계는 저장이 허용된 실제 자료 500개 이상 수집·정규화·중복 제거, Destination과 Favorite 후속 migration, 검색·추천·찜 테스트 순으로 진행한다.
+
+
+## 2026-12-11 · 사용자 요청에 따른 재점검
+
+### 구현 및 누락 사항 재점검
+
+- 로컬 모델 명세 §4.2와 4개 모델의 필드, FK/삭제 정책, UNIQUE/CHECK, 시간대 검증, API 경로를 재대조했다. 이번 지역 마스터 범위에서 추가 기능 오류는 발견하지 못했다.
+- `manage.py check`: 이슈 0건. `makemigrations --check --dry-run`: 변경 없음. `migrate --check`: 미적용 migration 없음.
+- `manage.py test -v 1`: 45/45 재통과. `pip check`: 의존성 충돌 없음. `npm run build`: 성공.
+- 별도 빈 인메모리 DB에서 destinations→accounts 및 accounts→destinations 적용과 fixture 반복 로드를 다시 검증했다. 국가9·통화9, FK 검사 정상.
+- README의 시작 명령에 `loaddata fixtures/regions.json`이 빠져 있어 추가했다. Python 3.11 선택과 도시 빈 목록, 향후 TravelProfile backfill의 KRW 선행 조건도 명시했다.
+- 이전 초기 세팅 기록에는 `.gitlab-ci.yml`을 추가했다는 내용이 있으나 현재 체크아웃과 추적 파일에는 해당 파일이 없다. GitLab 프로젝트의 외부 CI 구성 여부는 확인하지 않았다. 따라서 저장소에 자동 CI가 갖춰져 있다고 보고하지 않는다. 초기 세팅 담당 A와 확인할 항목으로 남긴다.
+- 도시 실데이터·서비스 실호출 검증·승인된 ProviderPolicy 연결, A의 TravelProfile 통합, Vue 공통 레이아웃/라우터 확장은 여전히 후속 작업이다. 이번 검증 성공을 전체 프로젝트 완료로 간주하지 않는다.
+
+### Git 브랜치와 push 준비 상태
+
+- 현재 브랜치: `feature/destinations-master`. 로컬 master와 조회 당시 원격 master는 `d8ac60f`로 동일했다.
+- `git ls-remote --heads origin master feature/destinations-master`에서 master만 반환됐다. 기능 브랜치는 아직 원격에 없다.
+- 변경 사항은 아직 미커밋이며, 새 모델·migration·fixture 파일도 아직 미추적이다. `push`는 작업 파일 자체를 보내지 않으므로 먼저 `git add`와 `git commit`이 필요하다.
+- 현재 브랜치를 유지하고 최초 push는 `git push -u origin feature/destinations-master`. 이후 MR 대상은 `master`다. `master`로 이동해 직접 push하지 않는다.
+- 실제 stage/commit/push/MR/merge는 실행하지 않았다. 이 재점검에서는 README와 진행 기록만 보완했다.

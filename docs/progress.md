@@ -44,3 +44,17 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 
 - 사용자 안내에 따라 팀 통합 브랜치와 MR 대상을 `master`로 확정했다. README와 AGENTS.md에 반영했다.
 - 초기 세팅은 로컬 `feature/project-init`에서 작업 중이다. 로컬 원격 추적 정보의 기본 브랜치는 `origin/master`다. GitLab 서버의 현재 기본 브랜치와 보호 설정은 이 세션에서 인증이 되지 않아 확인하지 못했다.
+
+
+## 2026-12-11 · 팀원 B 지역 마스터
+
+- `feature/destinations-master`에서 지역 모델 4개, 독립 migration, 국가·통화 fixture, 공개 조회 API를 구현했다.
+- 기존 24개와 신규 21개 테스트 총 45개 통과. 빈 DB migration 순서 두 가지, fixture 재로드, Vue 빌드 및 HTTP 프록시를 확인했다.
+- A의 TravelProfile 연결과 KRW 선행 로드 조건, 변경 파일, 명령과 후속 작업은 [B 작업 기록](progress-b.md)에 정리했다.
+
+
+## 2026-12-11 · B 작업 재점검
+
+- 전체 45개 테스트·Vue 빌드·migration 일치·패키지 호환성을 재검증했다.
+- README에 초기 fixture 로드 명령과 Python 3.11/TravelProfile 데이터 선행 조건을 보완했다.
+- 현재 체크아웃에 `.gitlab-ci.yml`이 없음을 확인했다. 잔여 작업과 기능 브랜치 push 방법은 [B 작업 기록](progress-b.md)에 추가했다.
