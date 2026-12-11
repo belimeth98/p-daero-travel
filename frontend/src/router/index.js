@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import DestinationListView from '../views/DestinationListView.vue'
 import DestinationDetailView from '../views/DestinationDetailView.vue'
+import SignupView from '../views/SignupView.vue'
 
 export default createRouter({
   history: createWebHistory(),
@@ -11,5 +12,6 @@ export default createRouter({
     { path: '/destinations/:id(\\d+)', name: 'destination-detail', component: DestinationDetailView },
     { path: '/favorites', name: 'favorites', component: DestinationListView, props: { mode: 'favorites' } },
     { path: '/recommendations', name: 'recommendations', component: DestinationListView, props: { mode: 'recommendations' } },
+    { path: '/signup', name: 'signup', component: SignupView },
   ],
 })
