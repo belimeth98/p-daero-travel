@@ -32,3 +32,8 @@ export async function updateTravelProfile(changes) {
   await initializeCsrf()
   return api.patch('accounts/me/travel-profile/', changes)
 }
+
+export async function deactivateMyAccount(password) {
+  await initializeCsrf()
+  return api.post('accounts/me/deactivation/', { password, confirm: true })
+}

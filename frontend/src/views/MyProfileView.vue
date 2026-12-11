@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import AccountDeactivationDialog from '../components/AccountDeactivationDialog.vue'
 import AppIcon from '../components/AppIcon.vue'
 import TravelPreferences from '../components/TravelPreferences.vue'
 
@@ -13,6 +14,7 @@ const router = useRouter()
 const draft = reactive({ nickname: '', email: '' })
 const nicknameInput = ref(null)
 const emailInput = ref(null)
+const deactivationDialog = ref(null)
 const editingEmail = ref(false)
 const loading = ref(true)
 const saving = ref(false)
@@ -54,6 +56,12 @@ async function handleTravelSessionExpiry() {
   if (route.name !== 'profile') return
   auth.account = null
   await requireLogin(true)
+}
+
+async function handleDeactivation() {
+  if (route.name === 'profile') {
+    await router.replace({ name: 'home', state: { accountDeactivated: true } })
+  }
 }
 
 async function loadProfile() {
@@ -234,6 +242,19 @@ onMounted(loadProfile)
                 변경
               </button>
             </div>
+            <div class="profile-field profile-deactivation-field">
+              <strong>회원 탈퇴</strong>
+              <p class="text-secondary small mb-0">탈퇴하면 계정이 비활성화돼요.</p>
+              <button
+                class="btn btn-guide-outline btn-sm deactivation-entry"
+                type="button"
+                aria-haspopup="dialog"
+                :disabled="saving"
+                @click="deactivationDialog?.open()"
+              >
+                회원 탈퇴
+              </button>
+            </div>
           </section>
         </div>
 
@@ -249,6 +270,11 @@ onMounted(loadProfile)
           </button>
         </div>
       </form>
+      <AccountDeactivationDialog
+        ref="deactivationDialog"
+        @deactivated="handleDeactivation"
+        @session-expired="requireLogin(false)"
+      />
       <TravelPreferences v-if="auth.account && !loading && !loadError" @session-expired="handleTravelSessionExpiry" />
     </section>
   </div>
@@ -393,6 +419,17 @@ onMounted(loadProfile)
   grid-template-columns: minmax(3.25rem, 20%) minmax(0, 1fr) auto;
 }
 
+.profile-deactivation-field {
+  grid-template-columns: minmax(3.25rem, 20%) minmax(0, 1fr) auto;
+  padding-top: .75rem;
+  border-top: 1px solid var(--pdaero-border);
+}
+
+.deactivation-entry {
+  --bs-btn-bg: color-mix(in srgb, var(--pdaero-accent), var(--pdaero-background) 60%);
+  white-space: nowrap;
+}
+
 .profile-email-field .form-control[readonly] {
   padding-inline: 0;
   border-color: transparent;
@@ -517,6 +554,8 @@ onMounted(loadProfile)
   .profile-summary { flex-wrap: wrap; }
   .profile-edit { margin-inline-start: auto; }
   .profile-menu-item { padding-inline: .625rem; }
+  .profile-deactivation-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .profile-deactivation-field p { grid-column: 1 / -1; grid-row: 2; }
   .profile-actions .btn { flex: 1; min-width: min-content; white-space: nowrap; }
 }
 </style>

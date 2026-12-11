@@ -6,6 +6,7 @@ const router = useRouter(),
   scope = ref('domestic'),
   country = ref('JP'),
   search = ref('')
+const accountDeactivated = router.options.history.state.accountDeactivated === true
 const featured = [
   {
     name: '제주',
@@ -33,6 +34,7 @@ function find() {
 </script>
 <template>
   <div class="shell home-page">
+    <p v-if="accountDeactivated" class="notice-panel mt-3 mb-0" role="status">회원 탈퇴가 완료됐어요.</p>
     <section class="home-hero">
       <span class="hero-label">TRAVEL YOUR WAY</span>
       <h1>
