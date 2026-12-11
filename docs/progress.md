@@ -148,3 +148,11 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 여행 설정 API를 연결하고 본인 선호 관광 유형을 B 추천 점수에 반영했다. 전체 Django 테스트 124개, Vue 빌드, 빈 DB 양방향 migration 순서, 실계정 API를 사용하는 격리 브라우저 시나리오를 검증했다.
 - 개발 DB의 누락된 accounts.0002를 적용했다. 실제 관광지 500개는 키 미설정으로 미완료이며, 여행/일정/지출 백엔드와 지도/공유 등은 연동 대기다.
 - [화면별 구현·검증·미완료 범위](frontend-design.md), [B 상세 재점검과 push 준비](progress-b.md)를 참조한다. 이번 변경의 commit/push는 실행하지 않았다.
+
+## 2026-12-11 · 프로젝트 상태 점검 및 여행 설정 연동 (FR-ACC-005)
+
+- 시작 시 `feature/accounts`는 `42bf728`에서 로컬에 기록된 `origin/master`와 같고 작업 트리는 깨끗했다. 로컬 `master`는 `origin/master`보다 14커밋 뒤였다. Vue 빌드, Django 시스템 검사, 마이그레이션 파일 검사, Django 테스트 124건을 통과했다.
+- 로컬 개발 DB에서 대기 중이던 `destinations.0001_initial`, `accounts.0002_travel_profile`, `destinations.0002_destination_favorite`를 적용하고 `fixtures/regions.json`으로 사용 가능한 국가 9개·통화 9개(KRW 포함)를 불러왔다.
+- 마이페이지의 왼쪽 여행 설정 메뉴와 시안의 기본 정보 아래 카드에 여행 취향 8개 항목을 연결했다. 국가·통화 목록은 기준 데이터 API에서 가져오고, 예산과 연비는 Decimal 문자열로 전송한다. 변경한 항목만 저장하고 취소하면 마지막 조회·저장 값으로 돌아간다.
+- 인메모리 SQLite와 합성 계정으로 미설정 기본값, 8개 항목 저장·재조회, 출발 국가·예산 비우기, 연비 오류, 취소, 다른 탭에서 수정한 항목 보존, 세션 만료 후 로그인 이동을 검증했다.
+- 추천 커밋 메시지 `feat(frontend): 마이페이지 여행 취향 조회와 수정 [FR-ACC-005]`

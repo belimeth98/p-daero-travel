@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import AppIcon from '../components/AppIcon.vue'
 import TravelPreferences from '../components/TravelPreferences.vue'
 
 import { useAuthStore } from '../stores/auth.js'
@@ -41,8 +42,18 @@ function resetDraft() {
   saveMessage.value = ''
 }
 
-async function requireLogin() {
-  if (route.name === 'profile') await router.replace({ name: 'login', query: { next: 'profile' } })
+async function requireLogin(travelSettings = route.hash === '#travel-settings') {
+  if (route.name !== 'profile') return
+
+  const query = { next: 'profile' }
+  if (travelSettings) query.section = 'travel-settings'
+  await router.replace({ name: 'login', query })
+}
+
+async function handleTravelSessionExpiry() {
+  if (route.name !== 'profile') return
+  auth.account = null
+  await requireLogin(true)
 }
 
 async function loadProfile() {
@@ -57,6 +68,11 @@ async function loadProfile() {
     loadError.value = '내 정보를 불러오지 못했어요. 다시 시도해 주세요.'
   } finally {
     loading.value = false
+  }
+
+  if (auth.account && !loadError.value && route.hash === '#travel-settings') {
+    await nextTick()
+    document.getElementById('travel-settings')?.scrollIntoView()
   }
 }
 
@@ -111,6 +127,10 @@ onMounted(loadProfile)
         <a v-if="auth.account && !loading && !loadError" class="profile-menu-item" href="#profile-account">
           <span class="profile-icon profile-icon-lock" aria-hidden="true"></span>
           계정 및 보안
+        </a>
+        <a v-if="auth.account && !loading && !loadError" class="profile-menu-item" href="#travel-settings">
+          <AppIcon name="settings" :size="22" aria-hidden="true" />
+          여행 설정
         </a>
         <RouterLink class="profile-menu-item profile-saved-link" :to="{ name: 'favorites' }">
           <span class="profile-icon profile-icon-bookmark" aria-hidden="true"></span>
@@ -229,7 +249,7 @@ onMounted(loadProfile)
           </button>
         </div>
       </form>
-      <TravelPreferences v-if="auth.account && !loading && !loadError" />
+      <TravelPreferences v-if="auth.account && !loading && !loadError" @session-expired="handleTravelSessionExpiry" />
     </section>
   </div>
 </template>

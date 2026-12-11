@@ -23,3 +23,12 @@ export async function updateMyAccount(changes) {
   await initializeCsrf()
   return api.patch('accounts/me/', changes)
 }
+
+export function getTravelProfile() {
+  return api.get('accounts/me/travel-profile/')
+}
+
+export async function updateTravelProfile(changes) {
+  await initializeCsrf()
+  return api.patch('accounts/me/travel-profile/', changes)
+}
