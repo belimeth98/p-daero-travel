@@ -6,6 +6,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import TravelProfile
+
 from .catalog import CATEGORIES, catalog_queryset, public_place
 from .models import City, Country, Favorite
 
@@ -92,7 +94,6 @@ class FavoriteList(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        query = serializers.Serializer()
         unknown = set(request.query_params) - {"page", "page_size"}
         if unknown:
             raise ValidationError({key: ["지원하지 않는 조회 조건입니다."] for key in sorted(unknown)})
@@ -116,15 +117,25 @@ class DestinationRecommendations(APIView):
         counts = catalog_queryset().filter(favorites__user=request.user, category_code__in=CATEGORIES).order_by().values(
             "category_code").annotate(total=Count("pk"))
         category_counts = {row["category_code"]: row["total"] for row in counts}
-        ranking = Case(*[When(category_code=category, then=Value(count))
-                         for category, count in category_counts.items()], default=Value(0), output_field=IntegerField())
+        preferred = TravelProfile.objects.filter(user=request.user).values_list("preferred_categories", flat=True).first() or []
+        preferred = {category for category in preferred if category in CATEGORIES}
+        scores = {category: category_counts.get(category, 0) + (3 if category in preferred else 0)
+                  for category in CATEGORIES}
+        ranking = Case(*[When(category_code=category, then=Value(score))
+                         for category, score in scores.items()], default=Value(0), output_field=IntegerField())
         places = candidates.annotate(recommendation_score=ranking).order_by("-recommendation_score", "name", "id")[:data["limit"]]
         results = []
         for place in places:
             personalized = place.recommendation_score > 0
             result = public_place(place)
-            result.update(score=place.recommendation_score, reasons=[
-                f"찜한 관광지 중 같은 유형이 {place.recommendation_score}개 있어요." if personalized
-                else "선택한 지역과 검색 조건에 맞는 관광지예요."], personalized=personalized)
+            reasons = []
+            if place.category_code in preferred:
+                reasons.append("여행 설정에서 선택한 선호 관광 유형이에요.")
+            favorite_count = category_counts.get(place.category_code, 0)
+            if favorite_count:
+                reasons.append(f"찜한 관광지 중 같은 유형이 {favorite_count}개 있어요.")
+            result.update(score=place.recommendation_score,
+                          reasons=reasons or ["선택한 지역과 검색 조건에 맞는 관광지예요."],
+                          personalized=personalized)
             results.append(result)
         return Response({"results": results, "count": len(results)})

@@ -142,6 +142,26 @@ class DestinationApiTests(APITestCase):
         self.assertTrue(result["personalized"])
         self.assertIn("1개", result["reasons"][0])
 
+    def test_recommendations_use_only_own_profile_and_combine_favorites(self):
+        from accounts.models import TravelProfile
+        TravelProfile.objects.create(user=self.user, preferred_categories=["CULTURE"])
+        TravelProfile.objects.create(user=self.other, preferred_categories=["ATTRACTION"])
+        Favorite.objects.create(user=self.user, destination=self.place)
+        self.client.force_login(self.user)
+        results = self.client.get("/api/v1/destinations/recommendations/").data["results"]
+        self.assertEqual(results[0]["id"], self.recommend.pk)
+        self.assertEqual(results[0]["score"], 4)
+        self.assertEqual(len(results[0]["reasons"]), 2)
+        self.assertEqual(next(row for row in results if row["id"] == self.nature.pk)["score"], 0)
+
+    def test_other_profile_does_not_personalize_cold_start_or_create_profile(self):
+        from accounts.models import TravelProfile
+        TravelProfile.objects.create(user=self.other, preferred_categories=["CULTURE"])
+        self.client.force_login(self.user)
+        results = self.client.get("/api/v1/destinations/recommendations/").data["results"]
+        self.assertTrue(all(row["score"] == 0 for row in results))
+        self.assertFalse(TravelProfile.objects.filter(user=self.user).exists())
+
     def test_recommendation_cold_start_and_region_filter(self):
         self.client.force_login(self.user)
         response = self.client.get("/api/v1/destinations/recommendations/?country_code=KR")

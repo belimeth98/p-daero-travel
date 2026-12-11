@@ -114,3 +114,40 @@ Python 3.11.9, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.24.0, npm 
 - 변경 사항은 아직 미커밋이며, 새 모델·migration·fixture 파일도 아직 미추적이다. `push`는 작업 파일 자체를 보내지 않으므로 먼저 `git add`와 `git commit`이 필요하다.
 - 현재 브랜치를 유지하고 최초 push는 `git push -u origin feature/destinations-master`. 이후 MR 대상은 `master`다. `master`로 이동해 직접 push하지 않는다.
 - 실제 stage/commit/push/MR/merge는 실행하지 않았다. 이 재점검에서는 README와 진행 기록만 보완했다.
+
+## 2026-12-11 · 12월 12일 B 범위 및 디자인 요청 재점검
+
+### 완료한 코드와 통합
+
+- Destination/Favorite, 검색·상세·찜·기본 추천, TourAPI 수집·검증 명령은 현재 통합된 코드 기준으로 재검증했다. 이미 반영된 `load_tourapi_fixture`는 기존 도시 설정을 보존한다.
+- 이번 변경에서 A의 TravelProfile을 읽어 본인 선호 유형 +3점과 유형별 찜 수를 합산하는 추천을 연결했다. 프로필 없음/다른 회원 취향/찜 결합을 테스트했다. 방문 이력 기반 추천은 아직 없다.
+- 디자인 가이드의 5색, 제목 세방고딕·본문 Pretendard, 단색 배경을 적용했다. `docs/design`의 6개 화면과 모바일 배치를 구현하고 기존 인증 화면을 통합했다. 상세 범위와 미연결 버튼은 [디자인 적용 기록](frontend-design.md)에 정리했다.
+- 기존 `/mypage`와 신규 `/profile`의 중복 이름 때문에 화면이 비는 현상을 발견해 alias로 수정했다. 공통 헤더의 세션 복원/로그아웃을 유지했다. 큰 금액의 소수 정밀도 손실, 서버 목록 첫 페이지만 표시하는 문제도 보완했다.
+
+### 마이그레이션 순서 재검증
+
+현재 그래프는 `destinations.0001`(독립 지역 마스터), `accounts.0001`(User), `accounts.0002`(두 0001에 의존하는 TravelProfile), `destinations.0002`(지역 0001 + swappable User 의존 Favorite/Destination)다. 서로의 0002를 참조하지 않아 순환이 없다. 새 모델/migration 변경은 없다.
+
+- 빈 DB에서 accounts→destinations 및 반대 순서, 전체 migrate, 국가/통화 fixture 2회 로드와 FK 검사를 통과했다.
+- 로컬 개발 DB에 새로 병합된 `accounts.0002_travel_profile`이 미적용된 상태를 발견했다. 적용 완료 후 `migrate --check`가 통과했다. KRW 마스터가 기존에 존재하며 프로필 생성 전에 필요하다.
+- 전체 테스트 124/124, Django check, migration drift 검사, pip check 통과. Vue 빌드와 브라우저의 실제 인증·프로필·찜·추천 연결도 통과했다.
+
+### 실제 관광지 500개는 미완료
+
+`DATA_GO_KR_KEY` 미설정, 실수집 fixture 없음, 개발 DB의 유효 관광지 0개다. `check_destination_data --minimum 500`은 미달 오류를 반환했다. 합성 장소로 수를 채우지 않는다. 키 설정 후 backend에서 다음을 실행한다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py collect_tourapi --minimum 500 --limit 600
+.\.venv\Scripts\python.exe manage.py load_tourapi_fixture fixtures/tourapi_destinations.json
+.\.venv\Scripts\python.exe manage.py check_destination_data --minimum 500
+```
+
+수집 명령은 키·원본 응답·사진·개요를 기록하지 않고 허용 필드와 출처 manifest만 만든다. 실제 응답 필드 호환성/500개 확보/manifest 검토는 키 설정 후 별도 검증해야 한다.
+
+### Git 상태
+
+이번 확인 시 로컬 HEAD와 원격 master는 `e1c7ac3`였다. 작업 브랜치는 `feature/destinations-master`이며 원격 조회에서 해당 기능 브랜치는 반환되지 않았다(기존 upstream 추적 정보는 남아 있음). 이번 디자인/추천 변경은 미커밋이다. 이 작업에서는 commit/push/MR을 실행하지 않았다.
+
+`master`로 이동할 필요는 없다. 변경 검토·작성자 정보 설정·커밋 후 `git push -u origin feature/destinations-master`로 기능 브랜치를 만들 수 있다. 원격 쓰기 권한과 push hook 성공은 아직 검증하지 않았다. 현재 Git 작성자 이름은 로컬 설정이 없고 이메일 설정은 `jingi2`이므로 본인의 표시 이름/이메일을 저장소 단위로 확인해야 한다.
+
+추천 커밋 메시지: `feat(frontend): 디자인 가이드와 와이어프레임 적용`, `feat(destinations): 여행 취향 기반 추천 연동`.

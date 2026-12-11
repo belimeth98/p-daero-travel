@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import TravelPreferences from '../components/TravelPreferences.vue'
+
 import { useAuthStore } from '../stores/auth.js'
 
 const auth = useAuthStore()
@@ -227,6 +229,7 @@ onMounted(loadProfile)
           </button>
         </div>
       </form>
+      <TravelPreferences v-if="auth.account && !loading && !loadError" />
     </section>
   </div>
 </template>

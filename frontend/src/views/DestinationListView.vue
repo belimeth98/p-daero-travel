@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import AppSidebar from '../components/AppSidebar.vue'
+import AppIcon from '../components/AppIcon.vue'
 import { api } from '../api/client'
 import { requestMessage, setFavorite } from '../api/destinations'
 
@@ -9,9 +11,10 @@ const titles = { browse: '어디로 떠나볼까요?', favorites: '다시 가고
 const title = computed(() => titles[props.mode])
 const descriptions = { browse: '지역과 관심 있는 유형으로 다음 여행지를 찾아보세요.',
   favorites: '마음에 든 장소를 모아두고 여행을 준비해 보세요.',
-  recommendations: '찜한 장소의 유형을 바탕으로 새로운 여행지를 제안해요.' }
+  recommendations: '여행 취향과 찜한 장소를 바탕으로 새로운 여행지를 제안해요.' }
 const countries = ref([]), cities = ref([]), places = ref([])
-const country = ref('KR'), city = ref(''), category = ref(''), search = ref('')
+const route = useRoute()
+const country = ref(String(route.query.country_code || 'KR')), city = ref(''), category = ref(''), search = ref(String(route.query.search || ''))
 const loading = ref(false), error = ref(''), filterError = ref(''), actionError = ref('')
 const page = ref(1), total = ref(0), pending = ref(new Set())
 let requestId = 0, cityRequestId = 0
@@ -84,7 +87,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="container py-5">
+  <div class="workspace shell"><AppSidebar section="explore" /><section class="workspace-main">
     <header class="mb-4"><p class="eyebrow">P대로 · 나의 다음 여행</p><h1>{{ title }}</h1><p class="text-secondary mt-3">{{ descriptions[mode] }}</p></header>
     <form v-if="mode !== 'favorites'" class="filter-panel row g-3 mb-4" @submit.prevent="applyFilters">
       <div class="col-md-3"><label for="country" class="form-label">국가</label><select id="country" v-model="country" class="form-select"><option value="">모든 국가</option><option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option></select></div>
@@ -101,12 +104,12 @@ onMounted(async () => {
       <p class="text-secondary small">{{ mode === 'recommendations' ? '추천' : '검색 결과' }} {{ total }}곳</p>
       <div class="row g-4"><div v-for="place in places" :key="place.id" class="col-md-6 col-xl-4"><article class="place-card h-100">
         <div class="d-flex justify-content-between align-items-start gap-2"><span class="badge category-badge">{{ categoryNames[place.category_code] || '관광지' }}</span><button class="btn btn-sm" :class="place.is_favorite ? 'btn-pdaero' : 'btn-outline-secondary'" :disabled="pending.has(place.id)" :aria-pressed="!!place.is_favorite" :aria-label="`${place.name} ${place.is_favorite ? '찜 해제' : '찜하기'}`" @click="toggle(place)">{{ place.is_favorite ? '찜 해제' : '찜하기' }}</button></div>
-        <h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="`/destinations/${place.id}`" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
+        <div class="catalog-art"><AppIcon :name="place.category_code === 'CULTURE' ? 'home' : 'pin'" :size="36" /></div><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="`/destinations/${place.id}`" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
         <p class="text-secondary small mb-2">{{ place.city_name }}</p><p class="small">{{ place.address || '주소 정보가 없어요.' }}</p>
         <p v-for="reason in place.reasons || []" :key="reason" class="recommendation-reason">{{ reason }}</p>
         <p v-if="place.attribution" class="small text-secondary mt-auto mb-0">출처 · {{ place.attribution }}</p>
       </article></div></div>
       <nav v-if="mode !== 'recommendations'" class="d-flex justify-content-center align-items-center gap-3 mt-4" aria-label="검색 결과 페이지"><button class="btn btn-outline-secondary" :disabled="page <= 1" @click="goPage(-1)">이전</button><span>{{ page }} / {{ Math.max(1, Math.ceil(total / pageSize)) }}</span><button class="btn btn-outline-secondary" :disabled="page * pageSize >= total" @click="goPage(1)">다음</button></nav>
     </template>
-  </section>
+  </section></div>
 </template>
