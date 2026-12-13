@@ -2,6 +2,7 @@ import json
 import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -26,8 +27,8 @@ ERROR_MESSAGES = {
 
 
 class AdapterFailure(Exception):
-    def __init__(self, code, *, upstream_code=None, http_status=None, retryable=False):
-        super().__init__(ERROR_MESSAGES[code])
+    def __init__(self, code, *, upstream_code=None, http_status=None, retryable=False, message=None):
+        super().__init__(message or ERROR_MESSAGES[code])
         self.error = ErrorDTO(code=code, message=str(self), upstream_code=upstream_code,
                               http_status=http_status, retryable=retryable)
 
@@ -117,11 +118,14 @@ class DomesticAdapter:
         self.client = client if client is not None else JsonClient()
 
     def fetch(self, query):
+        return self.result(self.fetch_data, query)
+
+    def result(self, operation, query):
         now = datetime.now(UTC)
         try:
             if not self.key:
                 raise AdapterFailure(ErrorCode.AUTH_ERROR)
-            data, warnings = self.fetch_data(query, now)
+            data, warnings = operation(query, now)
             return ApiResultDTO(ok=True, provider=self.provider, data=data, warnings=warnings, fetched_at=now)
         except AdapterFailure as exc:
             error = exc.error
@@ -155,3 +159,7 @@ def krw_cost(amount, cost_type, cost_basis, source, *, amount_status, price_kind
     return CostDTO(amount=amount, currency_code="KRW", cost_type=cost_type, cost_basis=cost_basis,
                    source=source, amount_status=AmountStatus.UNKNOWN if amount is None else amount_status,
                    price_kind=price_kind)
+
+
+def option_id(provider, *parts):
+    return f"{provider}:{sha256(repr(parts).encode()).hexdigest()[:32]}"

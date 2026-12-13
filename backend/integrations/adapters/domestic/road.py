@@ -1,11 +1,10 @@
-from hashlib import sha256
 from urllib.parse import quote, unquote
 
 from common.dto import TransportOptionDTO
 from common.enums import AmountStatus, CostBasis, CostType, ErrorCode, Mode, PriceKind, TimeType, VerificationStatus
 from integrations.policies import ProviderPolicy
 
-from .common import AdapterFailure, DomesticAdapter, krw_cost, nonnegative, whole_number
+from .common import AdapterFailure, DomesticAdapter, krw_cost, nonnegative, option_id, whole_number
 
 
 ROUTE_FIELDS = frozenset({"distance_m", "duration_sec", "mode", "verification_status", "fetched_at"})
@@ -15,10 +14,6 @@ ROAD_POLICIES = {
     "TMAP": ProviderPolicy(display_fields=ROUTE_FIELDS),
     "ODSAY": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs", "transfer_count"}),
 }
-
-
-def option_id(provider, *parts):
-    return f"{provider}:{sha256(repr(parts).encode()).hexdigest()[:32]}"
 
 
 class RoadAdapter(DomesticAdapter):
