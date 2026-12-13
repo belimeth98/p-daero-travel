@@ -5,7 +5,7 @@ import AppSidebar from '../components/AppSidebar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import { allRows, serviceMessage } from '../api/viewHelpers'
-import { tripStatuses } from '../api/trips.js'
+import { tripDestinationQuery, tripLoginTarget, tripStatuses } from '../api/trips.js'
 import { useAuthStore } from '../stores/auth.js'
 const route = useRoute()
 const auth = useAuthStore()
@@ -21,6 +21,7 @@ const tabs = [
   ...Object.entries(tripStatuses),
 ]
 const query = computed(() => search.value.trim().toLocaleLowerCase('ko-KR'))
+const destinationQuery = computed(() => tripDestinationQuery(route.query.destination))
 const filtered = computed(() =>
   trips.value.filter(
     (t) =>
@@ -68,11 +69,12 @@ onMounted(load)
             aria-label="여행 제목 또는 목적지 검색"
             placeholder="여행 제목, 목적지로 검색"
             @input="page = 1"
-          /><RouterLink to="/trips/new" class="btn btn-primary text-nowrap"
+          /><RouterLink :to="{ name: 'trip-create', query: destinationQuery }" class="btn btn-primary text-nowrap"
             ><AppIcon name="plus" />여행 만들기</RouterLink
           >
         </div>
       </header>
+      <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.</p>
       <div class="tabs-row" role="group" aria-label="여행 상태">
         <button
           v-for="[value, label] in tabs"
@@ -88,11 +90,11 @@ onMounted(load)
         </button>
       </div>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
-      <RouterLink v-if="loginRequired" class="btn btn-primary" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>
+      <RouterLink v-if="loginRequired" class="btn btn-primary" :to="tripLoginTarget(route)">로그인</RouterLink>
       <div v-if="!loading && !error && !visible.length" class="state-panel">
         <AppIcon name="calendar" :size="45" />
         <h2 class="h4 mt-3">{{ trips.length ? '조건에 맞는 여행이 없어요' : '아직 등록된 여행이 없어요' }}</h2>
-        <RouterLink v-if="!trips.length" to="/trips/new" class="btn btn-accent"
+        <RouterLink v-if="!trips.length" :to="{ name: 'trip-create', query: destinationQuery }" class="btn btn-accent"
           >첫 여행 만들기</RouterLink
         >
       </div>
@@ -120,9 +122,9 @@ onMounted(load)
             </div>
           </div>
           <RouterLink
-            :to="`/trips/${trip.id}`"
+            :to="{ name: 'trip-detail', params: { id: trip.id }, query: destinationQuery }"
             class="btn btn-outline-secondary"
-            >여행 상세 보기 <AppIcon name="chevron" :size="18"
+            >{{ destinationQuery.destination ? '이 여행에 추가' : '여행 상세 보기' }} <AppIcon name="chevron" :size="18"
           /></RouterLink>
         </article>
       </div>

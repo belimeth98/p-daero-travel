@@ -196,6 +196,12 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 여행 상세의 일정 검증에서 백엔드가 판정한 실제 시각 겹침과 해당 일정 이름을 보여 준다. 시각 미정과 영업시간·이동시간 미확인도 결과에 표시한다.
 - `npm.cmd run build`, `python manage.py test tests.test_itineraries` 6건, `git diff --check`를 통과했다.
 
+## 2026-12-13 · 관광지 일정 추가 프론트엔드 (FR-DST-006)
+
+- 탐색·추천에서 연결된 관광지 상세로 들어가 여행을 선택하면 관광지가 선택된 일정 양식을 연다. 대상 여행에 해당 방문 도시가 필요함을 안내한다.
+- 일정 양식에서도 같은 도시의 기존 관광지 API를 검색해 연결할 수 있다. 같은 관광지를 다시 추가할 때 재방문 여부를 확인한다.
+- `npm.cmd run build`, `python manage.py test tests.test_destination_itinerary` 3건, `git diff --check`를 통과했다.
+
 ## 2026-12-13 · 복수 도시와 방문 순서 프론트엔드 (FR-TRP-010)
 
 - 여행을 만들 때 방문 도시를 여러 곳 담고 순서를 조정할 수 있다. 선택한 출발 도시를 생성·수정에 함께 보낸다.

@@ -16,6 +16,14 @@ export function isProtectedItinerary(item) {
   return !!item && (item.is_fixed || item.status === 'VISITED')
 }
 
+export function tripDestinationQuery(value) {
+  return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) ? { destination: value } : {}
+}
+
+export function tripLoginTarget(route) {
+  return { name: 'login', query: { next: route.path, ...tripDestinationQuery(route.query.destination) } }
+}
+
 export async function writeTrip(method, url, { version, data, params } = {}) {
   await initializeCsrf()
   if (version == null) return api.request({ method, url, data, params })

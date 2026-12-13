@@ -7,7 +7,7 @@ import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import TripItineraryForm from '../components/TripItineraryForm.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
-import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError, tripStatuses, writeTrip } from '../api/trips.js'
+import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { useAuthStore } from '../stores/auth.js'
 const router = useRouter()
 const auth = useAuthStore()
@@ -27,6 +27,9 @@ const route = useRoute(),
 const filterCity = ref('')
 const editingSchedule = ref(false)
 const draftItem = ref(null)
+const incomingPlace = ref(null)
+const selectedPlace = ref(null)
+const placeEntryError = ref('')
 const removingItem = ref(null)
 const confirmedRemoval = ref(false)
 const scheduleError = ref('')
@@ -69,12 +72,32 @@ function browseItem(item) {
   removingItem.value = null
 }
 
-function openSchedule(item = null) {
+function openSchedule(item = null, place = null) {
   if (writingPlan.value || deleting.value || scheduleConflict.value) return
   scheduleError.value = ''
   removingItem.value = null
   draftItem.value = item
+  selectedPlace.value = place
   editingSchedule.value = true
+}
+
+function startFromPlace() {
+  if (incomingPlace.value && trip.value.cities.some(({ city_id }) => city_id === incomingPlace.value.city_id)) {
+    openSchedule(null, incomingPlace.value)
+  }
+}
+
+function clearPlaceEntry() {
+  const { destination, ...query } = route.query
+  incomingPlace.value = null
+  selectedPlace.value = null
+  placeEntryError.value = ''
+  if (destination) router.replace({ name: 'trip-detail', params: { id: route.params.id }, query })
+}
+
+function closeSchedule() {
+  editingSchedule.value = false
+  if (selectedPlace.value) clearPlaceEntry()
 }
 
 function confirmScheduleRemoval(item) {
@@ -98,6 +121,9 @@ async function load() {
   selectedDay.value = 0
   filterCity.value = ''
   editingSchedule.value = false
+  incomingPlace.value = null
+  selectedPlace.value = null
+  placeEntryError.value = ''
   removingItem.value = null
   scheduleError.value = ''
   scheduleConflict.value = false
@@ -112,6 +138,20 @@ async function load() {
     trip.value = a.data
     items.value = b
     selected.value = items.value[0] || null
+    const { destination } = tripDestinationQuery(route.query.destination)
+    if (destination) {
+      try {
+        const { data } = await api.get(`destinations/${destination}/`)
+        if (id !== requestId) return
+        if (!data.city_id) placeEntryError.value = '방문 도시가 등록된 관광지만 일정에 연결할 수 있어요.'
+        else {
+          incomingPlace.value = data
+          startFromPlace()
+        }
+      } catch (e) {
+        if (id === requestId) placeEntryError.value = tripError(e)
+      }
+    }
   } catch (e) {
     if (id === requestId) {
       error.value = serviceMessage(e)
@@ -136,7 +176,7 @@ async function deleteTrip() {
     tripConflict.value = e.response?.status === 409
     if (e.response?.status === 401) {
       auth.account = null
-      await router.replace({ name: 'login', query: { next: route.path } })
+      await router.replace(tripLoginTarget(route))
     }
   } finally {
     deleting.value = false
@@ -153,7 +193,7 @@ function applyCityChange({ removed, visit, version }) {
 }
 async function requireLogin() {
   auth.account = null
-  await router.replace({ name: 'login', query: { next: route.path } })
+  await router.replace(tripLoginTarget(route))
 }
 
 async function changeItinerary(method, item, data) {
@@ -180,7 +220,7 @@ async function changeItinerary(method, item, data) {
       if (selectedDay.value) selectedDay.value = saved.day_index
       if (filterCity.value && saved.city_id !== filterCity.value) filterCity.value = ''
     }
-    editingSchedule.value = false
+    closeSchedule()
     removingItem.value = null
   } catch (e) {
     if (trip.value !== current) return
@@ -211,6 +251,9 @@ async function checkSchedule() {
   }
 }
 watch(() => route.params.id, load, { immediate: true })
+watch(() => route.query.destination, (value) => {
+  if (tripDestinationQuery(value).destination && trip.value) load()
+})
 </script>
 <template>
   <section class="shell py-5">
@@ -234,7 +277,7 @@ watch(() => route.params.id, load, { immediate: true })
       </div>
     </header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
-    <RouterLink v-if="loginRequired" class="btn btn-primary" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>
+    <RouterLink v-if="loginRequired" class="btn btn-primary" :to="tripLoginTarget(route)">로그인</RouterLink>
     <div v-if="confirmingDelete" class="panel mb-3">
       <p>이 여행을 삭제하면 여행에 속한 방문 도시와 일정도 삭제돼요.</p>
       <div class="d-flex flex-wrap gap-2">
@@ -244,6 +287,17 @@ watch(() => route.params.id, load, { immediate: true })
     </div>
     <p v-if="tripActionError" class="alert alert-danger" role="alert">{{ tripActionError }}</p>
     <button v-if="tripConflict" type="button" class="btn btn-outline-secondary mb-3" @click="load">최신 정보 불러오기</button>
+    <p v-if="placeEntryError" class="alert alert-danger" role="alert">{{ placeEntryError }}</p>
+    <div v-if="incomingPlace && !editingSchedule && !loading" class="notice-panel">
+      <p class="mb-0">{{ incomingPlace.name }} 일정 추가</p>
+      <div class="d-flex flex-wrap gap-2">
+        <span v-if="!cities.some(({ city_id }) => city_id === incomingPlace.city_id)">
+          방문 도시에 {{ incomingPlace.city_name }}을(를) 먼저 추가해 주세요.
+        </span>
+        <button v-else type="button" class="btn btn-primary btn-sm" :disabled="writingPlan || deleting" @click="startFromPlace">일정 추가</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" @click="clearPlaceEntry">닫기</button>
+      </div>
+    </div>
     <div v-if="trip && !loading" class="trip-detail-grid">
       <aside class="trip-side">
         <div class="panel">
@@ -357,9 +411,10 @@ watch(() => route.params.id, load, { immediate: true })
       </section>
       <section v-if="editingSchedule" class="panel">
         <TripItineraryForm
-          :key="draftItem?.id ?? 'new'" :trip="trip" :items="items" :item="draftItem" :initial-day="selectedDay || 1"
+          :key="draftItem?.id ?? selectedPlace?.id ?? 'new'" :trip="trip" :items="items" :item="draftItem"
+          :destination="selectedPlace" :initial-day="selectedDay || 1"
           :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
-          @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="editingSchedule = false" @reload="load"
+          @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
         />
       </section>
       <section v-else class="panel">
@@ -384,6 +439,8 @@ watch(() => route.params.id, load, { immediate: true })
             {{ selected.start_date || '날짜 미정' }} ({{ selected.start_timezone }}) ~ {{ selected.end_date || '날짜 미정' }} ({{ selected.end_timezone }})
           </p>
           <p v-if="selected.private_note">{{ selected.private_note }}</p>
+          <RouterLink v-if="selected.destination_id" class="d-inline-block mb-3"
+            :to="{ name: 'destination-detail', params: { id: selected.destination_id } }">연결된 관광지 보기</RouterLink>
           <div v-if="selected.kind !== 'FLIGHT' && !removingItem" class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
               @click="openSchedule(selected)">일정 수정</button>

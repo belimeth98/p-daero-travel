@@ -1,11 +1,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { isProtectedItinerary, itineraryKinds, itineraryStatuses } from '../api/trips.js'
+import { api } from '../api/client.js'
+import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
+import { rows } from '../api/viewHelpers.js'
 
 const props = defineProps({
   trip: { type: Object, required: true },
   items: { type: Array, required: true },
   item: { type: Object, default: null },
+  destination: { type: Object, default: null },
   initialDay: { type: Number, default: 1 },
   saving: Boolean,
   error: String,
@@ -16,7 +19,8 @@ const original = props.item
 const startDay = original?.day_index ?? props.initialDay
 const nextOrder = (day) => Math.max(0, ...props.items.filter((item) => item.day_index === day).map((item) => item.sort_order)) + 1
 const draft = reactive({
-  visit: original ? original.trip_city_id ?? '' : props.trip.cities[0]?.id ?? '',
+  visit: original ? original.trip_city_id ?? ''
+    : props.trip.cities.find(({ city_id }) => city_id === props.destination?.city_id)?.id ?? props.trip.cities[0]?.id ?? '',
   title: original?.title ?? '',
   kind: original?.kind ?? 'VISIT',
   day_index: startDay,
@@ -31,7 +35,19 @@ const draft = reactive({
   private_note: original?.private_note ?? '',
 })
 const confirmed = ref(false)
+const duplicateConfirmed = ref(false)
+const destinationId = ref(props.destination?.id ?? original?.destination_id ?? null)
+const places = ref(props.destination ? [props.destination] : [])
+const placeSearch = ref('')
+const searchingPlaces = ref(false)
+const searchedPlaces = ref(false)
+const placeError = ref('')
+let placeRequest = 0
 const visit = computed(() => props.trip.cities.find(({ id }) => id === draft.visit))
+const cityId = computed(() => visit.value?.city_id ?? original?.city_id)
+const linkedPlace = computed(() => places.value.find(({ id }) => id === destinationId.value))
+const duplicate = computed(() => !!destinationId.value && destinationId.value !== original?.destination_id
+  && props.items.some((item) => item.id !== original?.id && item.destination_id === destinationId.value))
 const zone = computed(() => visit.value?.city_id === original?.city_id
   ? original?.start_timezone : visit.value?.timezone ?? original?.start_timezone)
 const optional = (value) => value === '' ? null : value
@@ -39,8 +55,9 @@ const changes = computed(() => {
   const { visit: visitId, ...values } = draft
   const payload = {
     ...values,
-    title: values.title.trim(),
-    city_id: visit.value?.city_id ?? original?.city_id,
+    ...(values.title.trim() || !destinationId.value ? { title: values.title.trim() } : {}),
+    city_id: cityId.value,
+    destination_id: destinationId.value,
     trip_city_id: optional(visitId),
     private_note: optional(values.private_note),
     local_start_time: optional(values.local_start_time),
@@ -59,9 +76,39 @@ watch(() => draft.day_index, (day, previous) => {
   if (draft.end_day_index === previous) draft.end_day_index = day
   if (!original && draft.sort_order === nextOrder(previous)) draft.sort_order = nextOrder(day)
 })
+watch(cityId, () => {
+  placeRequest++
+  places.value = []
+  destinationId.value = null
+  duplicateConfirmed.value = false
+  searchingPlaces.value = false
+  searchedPlaces.value = false
+  placeError.value = ''
+})
+watch(destinationId, () => { duplicateConfirmed.value = false })
+
+async function findPlaces() {
+  if (!cityId.value || props.saving || searchingPlaces.value) return
+  const request = ++placeRequest
+  searchingPlaces.value = true
+  searchedPlaces.value = false
+  placeError.value = ''
+  try {
+    const { data } = await api.get('destinations/', { params: { city_id: cityId.value, search: placeSearch.value.trim(), page_size: 20 } })
+    if (request !== placeRequest) return
+    const selected = linkedPlace.value
+    places.value = rows(data)
+    searchedPlaces.value = !places.value.length
+    if (selected && !places.value.some(({ id }) => id === selected.id)) places.value.unshift(selected)
+  } catch (e) {
+    if (request === placeRequest) placeError.value = tripError(e)
+  } finally {
+    if (request === placeRequest) searchingPlaces.value = false
+  }
+}
 
 function submit() {
-  if (props.saving || props.conflict || (confirmationNeeded.value && !confirmed.value)) return
+  if (props.saving || props.conflict || (confirmationNeeded.value && !confirmed.value) || (duplicate.value && !duplicateConfirmed.value)) return
   if (original && !Object.keys(changes.value).length) {
     emit('close')
     return
@@ -77,8 +124,29 @@ function submit() {
     <button v-if="conflict" type="button" class="btn btn-outline-secondary" @click="emit('reload')">최신 정보 불러오기</button>
     <fieldset class="d-grid gap-3" :disabled="saving || conflict">
       <label class="d-grid gap-1">일정 이름
-        <input v-model="draft.title" class="form-control" required maxlength="200" />
+        <input v-model="draft.title" class="form-control" :required="!destinationId" maxlength="200"
+          :placeholder="destinationId ? '관광지 이름으로 저장' : undefined" />
       </label>
+      <fieldset class="d-grid gap-2">
+        <legend class="h6 mb-0">관광지 연결</legend>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <input v-model="placeSearch" class="form-control flex-fill w-auto" aria-label="이 도시의 관광지 검색"
+            placeholder="관광지 이름" maxlength="200" @keydown.enter.prevent="findPlaces" />
+          <button type="button" class="btn btn-outline-secondary" :disabled="!cityId || searchingPlaces"
+            @click="findPlaces">{{ searchingPlaces ? '검색 중…' : '검색' }}</button>
+        </div>
+        <p v-if="placeError" class="text-danger small mb-0" role="alert">{{ placeError }}</p>
+        <p v-else-if="searchedPlaces" class="text-secondary small mb-0" role="status">검색 결과가 없어요.</p>
+        <select v-model="destinationId" class="form-select" aria-label="연결할 관광지">
+          <option :value="null">관광지 선택 안 함</option>
+          <option v-if="destinationId && !linkedPlace" :value="destinationId">기존에 연결된 관광지</option>
+          <option v-for="place in places" :key="place.id" :value="place.id">{{ place.name }}</option>
+        </select>
+        <label v-if="duplicate" class="d-flex align-items-center gap-2">
+          <input v-model="duplicateConfirmed" class="form-check-input" type="checkbox" required />
+          같은 관광지를 일정에 다시 추가할게요.
+        </label>
+      </fieldset>
       <label class="d-grid gap-1">일정 도시
         <select v-model="draft.visit" class="form-select">
           <option v-if="item && item.trip_city_id == null" value="">기존 일정 도시</option>
@@ -138,7 +206,7 @@ function submit() {
     </fieldset>
     <div class="d-flex justify-content-end flex-wrap gap-2">
       <button type="button" class="btn btn-outline-secondary" :disabled="saving" @click="emit('close')">취소</button>
-      <button class="btn btn-primary" :disabled="saving || conflict || (confirmationNeeded && !confirmed)">
+      <button class="btn btn-primary" :disabled="saving || conflict || (confirmationNeeded && !confirmed) || (duplicate && !duplicateConfirmed)">
         {{ saving ? '저장 중…' : '일정 저장' }}
       </button>
     </div>

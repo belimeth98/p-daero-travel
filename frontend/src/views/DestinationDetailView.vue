@@ -35,7 +35,11 @@ watch(() => route.params.id, load, { immediate: true })
       <p class="text-secondary mt-3">{{ place.address || '주소 정보가 없어요.' }}</p>
       <dl class="row mt-4"><dt class="col-sm-3">위치 좌표</dt><dd class="col-sm-9">{{ place.latitude && place.longitude ? `${place.latitude}, ${place.longitude}` : '정보 없음' }}</dd><dt class="col-sm-3">자료 출처</dt><dd class="col-sm-9"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ place.attribution }}</a></dd><dt class="col-sm-3">정보 확인일</dt><dd class="col-sm-9">{{ place.fetched_at ? new Date(place.fetched_at).toLocaleDateString('ko-KR') : '확인일 정보 없음' }}</dd></dl>
       <p class="small text-secondary">운영시간과 이용 요금은 방문 전에 해당 시설의 공식 안내를 확인해 주세요.</p>
-      <p v-if="actionError" class="text-danger" role="alert">{{ actionError }}</p><button class="btn btn-pdaero align-self-start" :disabled="pending" :aria-pressed="!!place.is_favorite" @click="toggle">{{ place.is_favorite ? '찜 해제' : '이 장소 찜하기' }}</button>
+      <p v-if="actionError" class="text-danger" role="alert">{{ actionError }}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-pdaero" :disabled="pending" :aria-pressed="!!place.is_favorite" @click="toggle">{{ place.is_favorite ? '찜 해제' : '이 장소 찜하기' }}</button>
+        <RouterLink v-if="place.city_id" class="btn btn-guide-outline" :to="{ name: 'trips', query: { destination: place.id } }">내 여행 일정에 추가</RouterLink>
+      </div>
     </article>
   </section>
 </template>

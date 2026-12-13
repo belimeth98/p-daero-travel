@@ -5,7 +5,7 @@ import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import TripCityPicker from '../components/TripCityPicker.vue'
 import { api } from '../api/client'
-import { tripError, tripStatuses, writeTrip } from '../api/trips.js'
+import { tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { allRows } from '../api/viewHelpers'
 import { useAuthStore } from '../stores/auth.js'
 const route = useRoute()
@@ -34,7 +34,7 @@ const editing = computed(() => route.name === 'trip-edit')
 const needsDates = computed(() => !editing.value || status.value !== 'DRAFT' || !!start.value || !!end.value)
 const back = computed(() => editing.value
   ? { name: 'trip-detail', params: { id: route.params.id } }
-  : { name: 'trips' })
+  : { name: 'trips', query: tripDestinationQuery(route.query.destination) })
 const days = computed(() =>
   start.value && end.value
     ? Math.round((Date.parse(end.value) - Date.parse(start.value)) / 86400000) +
@@ -132,7 +132,7 @@ async function submit() {
       const cityIds = [...visits.value, city.value].filter(Boolean).map(({ id }) => id)
       result = await writeTrip('post', 'trips/', { data: { ...data, city_ids: cityIds } })
     }
-    await router.push({ name: 'trip-detail', params: { id: result.data.id } })
+    await router.push({ name: 'trip-detail', params: { id: result.data.id }, query: tripDestinationQuery(route.query.destination) })
   } catch (e) {
     error.value = tripError(e)
     conflict.value = e.response?.status === 409
@@ -153,7 +153,7 @@ async function submit() {
       </div>
     </header>
     <p v-if="error" class="notice-panel" role="alert">{{ error }}</p>
-    <RouterLink v-if="loginRequired" class="btn btn-primary mb-3" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>
+    <RouterLink v-if="loginRequired" class="btn btn-primary mb-3" :to="tripLoginTarget(route)">로그인</RouterLink>
     <button v-if="conflict" type="button" class="btn btn-outline-secondary mb-3" @click="load">최신 정보 불러오기</button>
     <ApiNotice :loading="loading" :error="loadError" @retry="load" />
     <form v-if="!loading && !loadError" :aria-busy="saving" @submit.prevent="submit">
