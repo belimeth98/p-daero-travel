@@ -1,6 +1,13 @@
 import { api, initializeCsrf } from './client.js'
 
 export const roadModes = { CAR: '자동차', WALK: '도보', TRANSIT: '대중교통' }
+export const fuelTypes = {
+  GASOLINE: '보통휘발유',
+  PREMIUM_GASOLINE: '고급휘발유',
+  DIESEL: '경유',
+  LPG: 'LPG',
+}
+export const defaultFuel = { type: 'GASOLINE', efficiency: '12', unitPrice: '' }
 export const timetableModes = {
   RAIL: { label: '열차', locationType: 'STATION', codeLabel: '역 코드' },
   BUS: { label: '버스', locationType: 'TERMINAL', codeLabel: '터미널 코드' },
@@ -25,6 +32,21 @@ function makeLocation(input, label, timetable) {
     throw new Error(`${label}의 위도와 경도를 확인해 주세요.`)
   }
   return { ...place, location_type: 'COORDINATE', coordinate: { latitude, longitude } }
+}
+
+function fuelConditions({ type, efficiency, unitPrice }) {
+  const positiveDecimal = (value) => /^\d+(?:\.\d+)?$/.test(value) && /[1-9]/.test(value)
+  if (!Object.hasOwn(fuelTypes, type)) throw new Error('유종을 선택해 주세요.')
+  if (!positiveDecimal(efficiency)) throw new Error('연비는 0보다 큰 숫자로 입력해 주세요.')
+  if (unitPrice && !positiveDecimal(unitPrice)) throw new Error('직접 입력하는 유가는 0보다 커야 해요.')
+
+  return {
+    fuel_type: type,
+    efficiency_km_per_l: efficiency,
+    manual_fuel_price: unitPrice
+      ? { provider: 'MANUAL', fuel_type: type, unit_price: unitPrice, currency_code: 'KRW' }
+      : null,
+  }
 }
 
 export function buildTransportQuery(draft) {
@@ -58,6 +80,7 @@ export function buildTransportQuery(draft) {
     allowed_modes: modes,
     budget: budget || null,
     budget_is_hard_limit: !!budget && draft.hardLimit,
+    ...(modes.includes('CAR') ? fuelConditions(draft.fuel) : {}),
   }
 }
 

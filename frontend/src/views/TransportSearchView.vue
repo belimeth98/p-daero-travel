@@ -3,7 +3,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import TransportLocationFields from '../components/TransportLocationFields.vue'
-import { buildTransportQuery, roadModes, searchTransport, timetableModes } from '../api/transport.js'
+import {
+  buildTransportQuery, defaultFuel, fuelTypes, roadModes, searchTransport, timetableModes,
+} from '../api/transport.js'
 import { serviceMessage } from '../api/viewHelpers.js'
 import { useAuthStore } from '../stores/auth.js'
 
@@ -20,8 +22,10 @@ const draft = reactive({
   party: 1,
   budget: '',
   hardLimit: false,
+  fuel: { ...defaultFuel },
 })
 const codeLabel = computed(() => draft.kind === 'timetable' ? timetableModes[draft.timetableMode].codeLabel : '')
+const hasCar = computed(() => draft.kind === 'road' && draft.roadModes.includes('CAR'))
 const pending = ref(false)
 const error = ref('')
 const loginRequired = ref(false)
@@ -121,6 +125,28 @@ async function submit() {
             </label>
           </div>
         </div>
+
+        <fieldset v-if="hasCar" class="border-top pt-3" aria-describedby="transport-fuel-note">
+          <legend class="h6">자동차 비용 조건</legend>
+          <p id="transport-fuel-note" class="small text-secondary mb-3">
+            자동차 비용은 1대 기준이에요. 유가를 비워두면 조회 시 오피넷 평균 유가를 사용해요.
+          </p>
+          <div class="transport-fields">
+            <label class="d-grid gap-1">유종
+              <select v-model="draft.fuel.type" class="form-select">
+                <option v-for="(label, type) in fuelTypes" :key="type" :value="type">{{ label }}</option>
+              </select>
+            </label>
+            <label class="d-grid gap-1">연비 (km/L)
+              <input v-model.trim="draft.fuel.efficiency" class="form-control" inputmode="decimal"
+                pattern="[0-9]+([.][0-9]+)?" required />
+            </label>
+            <label class="d-grid gap-1">유가 직접 입력 (선택, 원/L)
+              <input v-model.trim="draft.fuel.unitPrice" class="form-control" inputmode="decimal"
+                pattern="[0-9]+([.][0-9]+)?" />
+            </label>
+          </div>
+        </fieldset>
       </fieldset>
 
       <div class="d-flex flex-wrap justify-content-end gap-2">
