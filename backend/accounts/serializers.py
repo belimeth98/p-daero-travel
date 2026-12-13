@@ -1,9 +1,14 @@
 from collections.abc import Mapping
+from io import BytesIO
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
+from django.urls import reverse
+from PIL import Image, ImageOps
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
@@ -80,10 +85,18 @@ class RejectDisallowedFieldsMixin:
 
 
 class MyAccountSerializer(RejectDisallowedFieldsMixin, serializers.ModelSerializer):
+    avatar_url = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ("id", "username", "nickname", "email")
+        fields = ("id", "username", "nickname", "email", "avatar_url")
         read_only_fields = ("id", "username")
+
+    def get_avatar_url(self, user):
+        if not user.avatar:
+            return None
+        version = Path(user.avatar.name).stem
+        return f"{reverse('accounts:avatar')}?v={version}"
 
     def update(self, instance, validated_data):
         for field, value in validated_data.items():
@@ -167,3 +180,27 @@ class DeactivationSerializer(RejectDisallowedFieldsMixin, serializers.Serializer
         if value is not True:
             raise serializers.ValidationError("회원 탈퇴를 확인해 주세요.")
         return value
+
+
+class AvatarUploadSerializer(RejectDisallowedFieldsMixin, serializers.Serializer):
+    avatar = serializers.FileField(write_only=True)
+
+    def validate_avatar(self, upload):
+        if upload.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("프로필 사진은 5 MiB 이하여야 해요.")
+
+        try:
+            with Image.open(upload, formats=("JPEG", "PNG", "WEBP")) as source:
+                if source.width * source.height > 16_000_000:
+                    raise serializers.ValidationError("프로필 사진은 1,600만 픽셀 이하여야 해요.")
+                if getattr(source, "is_animated", False):
+                    raise serializers.ValidationError("움직이지 않는 사진을 선택해 주세요.")
+
+                with ImageOps.exif_transpose(source) as oriented:
+                    oriented.thumbnail((512, 512))
+                    with oriented.convert("RGBA") as normalized, BytesIO() as output:
+                        normalized.info.clear()
+                        normalized.save(output, format="PNG")
+                        return ContentFile(output.getvalue())
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+            raise serializers.ValidationError("유효한 JPEG, PNG 또는 WebP 사진을 올려 주세요.") from None

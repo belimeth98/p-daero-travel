@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import TripCityPicker from '../components/TripCityPicker.vue'
-import { getMyTravelProfile } from '../api/accounts.js'
+import { getTravelProfile } from '../api/accounts.js'
 import { api } from '../api/client'
 import { tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { allRows } from '../api/viewHelpers'
@@ -71,7 +71,7 @@ async function load() {
       allRows('countries/'),
       allRows('currencies/'),
       editing.value ? api.get(`trips/${route.params.id}/`) : null,
-      editing.value ? null : getMyTravelProfile(),
+      editing.value ? null : getTravelProfile(),
     ])
     if (request !== loadRequest) return
     countries.value = nextCountries

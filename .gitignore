@@ -26,3 +26,4 @@ external_api_responses/
 raw_responses/
 .postman/
 postman/
+/backend/media/

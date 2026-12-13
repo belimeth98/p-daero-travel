@@ -13,7 +13,8 @@ const loginDestination = computed(() => {
   if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
     return { path: next, query: tripDestinationQuery(route.query.destination) }
   }
-  return { name: next === 'profile' ? 'profile' : 'home' }
+  if (next !== 'profile') return { name: 'home' }
+  return { name: 'profile', hash: route.query.section === 'travel-settings' ? '#travel-settings' : '' }
 })
 
 const fields = [

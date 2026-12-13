@@ -1457,10 +1457,6 @@ summary:focus-visible {
   display: grid;
   gap: 20px;
 }
-.preference-fields > label {
-  display: grid;
-  gap: 8px;
-}
 
 .chart-legend {
   list-style: none;

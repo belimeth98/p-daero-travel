@@ -19,11 +19,28 @@ export function getMyAccount() {
   return api.get('accounts/me/')
 }
 
-export function getMyTravelProfile() {
-  return api.get('accounts/me/travel-profile/')
-}
-
 export async function updateMyAccount(changes) {
   await initializeCsrf()
   return api.patch('accounts/me/', changes)
+}
+
+export async function updateMyAvatar(file) {
+  const form = new FormData()
+  form.append('avatar', file)
+  await initializeCsrf()
+  return api.put('accounts/me/avatar/', form)
+}
+
+export function getTravelProfile() {
+  return api.get('accounts/me/travel-profile/')
+}
+
+export async function updateTravelProfile(changes) {
+  await initializeCsrf()
+  return api.patch('accounts/me/travel-profile/', changes)
+}
+
+export async function deactivateMyAccount(password) {
+  await initializeCsrf()
+  return api.post('accounts/me/deactivation/', { password, confirm: true })
 }

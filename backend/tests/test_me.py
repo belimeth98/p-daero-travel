@@ -52,6 +52,7 @@ class MyAccountTests(TestCase):
                 "username": self.user.username,
                 "nickname": self.user.nickname,
                 "email": self.user.email,
+                "avatar_url": None,
             },
         )
 

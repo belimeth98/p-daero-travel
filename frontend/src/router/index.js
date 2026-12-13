@@ -15,7 +15,10 @@ import FeaturePendingView from '../views/FeaturePendingView.vue'
 export default createRouter({
   history: createWebHistory(),
   scrollBehavior(to) {
-    return to.hash ? { el: to.hash } : { top: 0 }
+    if (!to.hash) return { top: 0 }
+
+    const el = document.getElementById(to.hash.slice(1))
+    return el ? { el } : false
   },
   routes: [
     { path: '/trips', name: 'trips', component: TripListView },
