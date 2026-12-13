@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from common.dto import ApiResultDTO, ErrorDTO
 from common.enums import ErrorCode
 from integrations.adapters.domestic.common import ERROR_MESSAGES
+from integrations.adapters.domestic.kakao_local import KAKAO_LOCAL_POLICY, KakaoLocalAdapter
 from integrations.adapters.domestic.opinet import OPINET_POLICY, OpinetFuelPriceAdapter
 from integrations.adapters.domestic.road import ROAD_POLICIES, KakaoMobilityAdapter, OdsayTransitAdapter, TmapWalkingAdapter
 from integrations.adapters.domestic.tago import (
@@ -38,7 +39,16 @@ class DomesticTransport:
             self.routes.register(provider, adapter_class(env.get(key_name), client=client), ROAD_POLICIES[provider])
         for provider, service in TAGO_ROUTES.items():
             self.routes.register(provider, TagoAdapter(env.get("DATA_GO_KR_KEY"), service, client=client), TAGO_POLICY)
+        self.places = AdapterRegistry()
+        self.places.register(
+            KakaoLocalAdapter.provider, KakaoLocalAdapter(env.get("KAKAO_REST_API_KEY"), client=client),
+            KAKAO_LOCAL_POLICY,
+        )
         self.fuel_prices = OpinetFuelPriceAdapter(env.get("OPINET_API_KEY"), client=client)
+
+    def search_locations(self, query):
+        adapter, _ = self.places.resolve(KakaoLocalAdapter.provider)
+        return adapter.fetch(query)
 
     def lookup(self, provider, query):
         if provider not in TAGO_ROUTES:
