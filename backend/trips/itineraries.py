@@ -4,6 +4,10 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
+from destinations.catalog import TOURAPI_POLICY, catalog_queryset
+from destinations.models import Destination
+from integrations.policies import DataUse
+
 from .models import Itinerary, TripCity
 from .scheduling import TIMING_FIELDS, day_date, resolve_times, validate_schedule
 from .serializers import enabled_cities
@@ -15,6 +19,10 @@ class ItinerarySerializer(serializers.ModelSerializer):
     trip_city_id = serializers.PrimaryKeyRelatedField(
         source="trip_city", queryset=TripCity.objects.none(), required=False, allow_null=True,
     )
+    destination_id = serializers.PrimaryKeyRelatedField(
+        source="destination", queryset=Destination.objects.none(), required=False, allow_null=True,
+    )
+    title = serializers.CharField(max_length=200, required=False)
     end_day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
     start_timezone = serializers.CharField(max_length=64, required=False)
     end_timezone = serializers.CharField(max_length=64, required=False)
@@ -29,7 +37,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Itinerary
         fields = [
-            "id", "city_id", "trip_city_id", "title", "kind", "day_index", "end_day_index", "sort_order",
+            "id", "city_id", "trip_city_id", "destination_id", "title", "kind", "day_index", "end_day_index", "sort_order",
             "start_date", "end_date", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
             "start_utc_offset_minutes", "end_utc_offset_minutes", "start_at", "end_at", "is_fixed", "status",
             "private_note", "confirm",
@@ -45,11 +53,24 @@ class ItinerarySerializer(serializers.ModelSerializer):
         fields = super().get_fields()
         if "trip" in self.context:
             fields["trip_city_id"].queryset = self.context["trip"].cities.all()
+        if "destination_id" in fields:
+            # Evaluate the expiration cutoff once per request, not at module import.
+            fields["destination_id"].queryset = catalog_queryset().filter(city__isnull=False)
         return fields
 
     def validate(self, attrs):
         if attrs.get("kind") == Itinerary.Kind.FLIGHT:
             raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 작성해 주세요."})
+        current = self.instance
+        destination = attrs.get("destination", current.destination if current else None)
+        if destination is not None and (current is None or {"destination", "city"}.intersection(attrs)):
+            city = attrs.get("city", current.city if current else None)
+            if destination.city_id != city.pk:
+                raise serializers.ValidationError({"destination_id": "일정과 같은 도시의 관광지를 선택해 주세요."})
+        if current is None and "title" not in attrs:
+            if destination is None or not TOURAPI_POLICY.allows("name", DataUse.PERSIST):
+                raise serializers.ValidationError({"title": "일정 이름을 입력해 주세요."})
+            attrs["title"] = destination.name
         return self.validate_schedule_fields(attrs)
 
     def validate_schedule_fields(self, attrs, *, arrival_city=None):
