@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
+import TripCityPicker from '../components/TripCityPicker.vue'
 import { api } from '../api/client'
 import { tripError, tripStatuses, writeTrip } from '../api/trips.js'
 import { allRows } from '../api/viewHelpers'
@@ -11,15 +12,15 @@ const route = useRoute()
 const auth = useAuthStore()
 const router = useRouter(),
   title = ref(''),
-  country = ref('KR'),
-  city = ref(''),
+  city = ref(null),
+  visits = ref([]),
+  departure = ref(null),
   start = ref(''),
   end = ref(''),
   party = ref(1),
   budget = ref(''),
   currency = ref('KRW')
 const countries = ref([]),
-  cities = ref([]),
   currencies = ref([]),
   error = ref(''),
   saving = ref(false),
@@ -28,8 +29,7 @@ const countries = ref([]),
   loginRequired = ref(false),
   conflict = ref(false),
   trip = ref(null),
-  status = ref('PLANNED'),
-  citiesLoading = ref(false)
+  status = ref('PLANNED')
 const editing = computed(() => route.name === 'trip-edit')
 const needsDates = computed(() => !editing.value || status.value !== 'DRAFT' || !!start.value || !!end.value)
 const back = computed(() => editing.value
@@ -44,24 +44,17 @@ const days = computed(() =>
 const cityName = computed(
   () =>
     (editing.value && trip.value?.cities.map((visit) => visit.name_ko).join(' → ')) ||
-    cities.value.find((c) => String(c.id) === String(city.value))?.name_ko ||
+    [...visits.value, city.value].filter(Boolean).map((visit) => visit.name_ko).join(' → ') ||
     '-',
 )
-let cityRequest = 0
-async function loadCities() {
-  const id = ++cityRequest
-  city.value = ''
-  cities.value = []
-  error.value = ''
-  citiesLoading.value = true
-  try {
-    const data = await allRows(`countries/${country.value}/cities/`)
-    if (id === cityRequest) cities.value = data
-  } catch (e) {
-    if (id === cityRequest) error.value = tripError(e)
-  } finally {
-    if (id === cityRequest) citiesLoading.value = false
-  }
+function addVisit() {
+  if (!city.value) return
+  visits.value.push(city.value)
+  city.value = null
+}
+function moveVisit(index, offset) {
+  const [visit] = visits.value.splice(index, 1)
+  visits.value.splice(index + offset, 0, visit)
 }
 let loadRequest = 0
 async function load() {
@@ -74,7 +67,7 @@ async function load() {
   trip.value = null
   try {
     const [nextCountries, nextCurrencies, result] = await Promise.all([
-      editing.value ? [] : allRows('countries/'),
+      allRows('countries/'),
       allRows('currencies/'),
       editing.value ? api.get(`trips/${route.params.id}/`) : null,
     ])
@@ -89,10 +82,11 @@ async function load() {
     budget.value = trip.value?.budget ?? ''
     currency.value = trip.value?.base_currency_code ?? 'KRW'
     status.value = trip.value?.status ?? 'PLANNED'
-    if (!editing.value && nextCountries.length) {
-      if (!nextCountries.some(({ code }) => code === country.value)) country.value = nextCountries[0].code
-      await loadCities()
-    }
+    const departureId = trip.value?.departure_city_id
+    const existingCity = trip.value?.cities.find(({ city_id }) => city_id === departureId)
+    departure.value = departureId ? { ...existingCity, id: departureId, name_ko: existingCity?.name_ko ?? '현재 출발 도시' } : null
+    visits.value = []
+    city.value = null
   } catch (e) {
     if (request === loadRequest) {
       loadError.value = tripError(e)
@@ -107,7 +101,7 @@ async function load() {
 }
 watch(() => route.fullPath, load, { immediate: true })
 async function submit() {
-  if (saving.value || conflict.value || loginRequired.value) return
+  if (saving.value || conflict.value || loginRequired.value || (!editing.value && !city.value && !visits.value.length)) return
   error.value = ''
   if (needsDates.value && days.value < 1) {
     error.value = '도착일은 출발일보다 빠를 수 없어요.'
@@ -120,6 +114,7 @@ async function submit() {
       start_date: start.value || null,
       duration_days: days.value || trip.value?.duration_days,
       party_size: Number(party.value),
+      departure_city_id: departure.value?.id ?? null,
       base_currency_code: currency.value,
       budget: budget.value || null,
       status: status.value,
@@ -134,7 +129,8 @@ async function submit() {
       }
       result = await writeTrip('patch', `trips/${previous.id}/`, { version: previous.plan_version, data: changes })
     } else {
-      result = await writeTrip('post', 'trips/', { data: { ...data, city_ids: [Number(city.value)] } })
+      const cityIds = [...visits.value, city.value].filter(Boolean).map(({ id }) => id)
+      result = await writeTrip('post', 'trips/', { data: { ...data, city_ids: cityIds } })
     }
     await router.push({ name: 'trip-detail', params: { id: result.data.id } })
   } catch (e) {
@@ -177,47 +173,32 @@ async function submit() {
             />
           </div>
           <div v-if="!editing" class="form-row">
-            <label for="trip-country" class="field-title"
-              ><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역
-              *</label
-            >
+            <span class="field-title"><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역 *</span>
             <div>
-              <select
-                id="trip-country"
-                v-model="country"
-                class="form-select mb-3"
-                @change="loadCities"
-              >
-                <option
-                  v-for="item in countries"
-                  :key="item.code"
-                  :value="item.code"
-                >
-                  {{ item.name_ko }}
-                </option></select
-              ><select
-                v-model="city"
-                required
-                class="form-select"
-                aria-label="여행 도시"
-                :disabled="!cities.length"
-              >
-                <option value="">
-                  {{
-                    citiesLoading ? '도시를 불러오는 중이에요' : cities.length
-                      ? '도시를 선택해 주세요'
-                      : '선택 가능한 도시가 없어요'
-                  }}
-                </option>
-                <option v-for="item in cities" :key="item.id" :value="item.id">
-                  {{ item.name_ko }}
-                </option>
-              </select>
+              <TripCityPicker v-model="city" :countries="countries" label="여행 도시" :disabled="saving" />
+              <button type="button" class="btn btn-outline-secondary mt-2" :disabled="!city || saving" @click="addVisit">
+                <AppIcon name="plus" :size="18" /> 방문 도시 추가
+              </button>
+              <ol v-if="visits.length" class="d-grid gap-2 mt-3 mb-0">
+                <li v-for="(visit, index) in visits" :key="index">
+                  {{ visit.name_ko }}
+                  <button type="button" class="btn btn-outline-secondary btn-sm ms-2" :disabled="!index || saving"
+                    :aria-label="`${index + 1}번 방문 도시를 앞으로`" @click="moveVisit(index, -1)">앞으로</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm ms-1" :disabled="index === visits.length - 1 || saving"
+                    :aria-label="`${index + 1}번 방문 도시를 뒤로`" @click="moveVisit(index, 1)">뒤로</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm ms-1" :disabled="saving"
+                    :aria-label="`${index + 1}번 방문 도시 제거`" @click="visits.splice(index, 1)">제거</button>
+                </li>
+              </ol>
             </div>
           </div>
           <div v-else class="form-row">
             <span class="field-title"><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역</span>
             <p class="mb-0">{{ cityName }}</p>
+          </div>
+          <div class="form-row">
+            <span class="field-title"><span class="icon-tile"><AppIcon name="plane" /></span>출발 도시 (선택)</span>
+            <TripCityPicker v-model="departure" :countries="countries" label="출발 도시" :disabled="saving" />
           </div>
           <div class="form-row">
             <label for="start-date" class="field-title"
@@ -360,7 +341,7 @@ async function submit() {
       <div class="form-footer">
         <RouterLink :to="back" class="btn btn-outline-secondary"
           >취소</RouterLink
-        ><button class="btn btn-primary" :disabled="saving || conflict || loginRequired || (!editing && (!city || citiesLoading))">
+        ><button class="btn btn-primary" :disabled="saving || conflict || loginRequired || (!editing && !city && !visits.length)">
           {{ saving ? '저장 중…' : editing ? '변경 사항 저장' : '여행 만들기' }}
         </button>
       </div>

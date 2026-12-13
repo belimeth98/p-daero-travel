@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
+import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { tripError, tripStatuses, writeTrip } from '../api/trips.js'
@@ -19,6 +20,7 @@ const route = useRoute(),
   loginRequired = ref(false),
   confirmingDelete = ref(false),
   deleting = ref(false),
+  writingPlan = ref(false),
   tripActionError = ref(''),
   tripConflict = ref(false)
 const days = computed(() =>
@@ -60,7 +62,7 @@ async function load() {
   }
 }
 async function deleteTrip() {
-  if (!trip.value || deleting.value || tripConflict.value) return
+  if (!trip.value || deleting.value || writingPlan.value || tripConflict.value) return
   const current = trip.value
   deleting.value = true
   tripActionError.value = ''
@@ -78,6 +80,18 @@ async function deleteTrip() {
   } finally {
     deleting.value = false
   }
+}
+function applyCityChange({ removed, visit, version }) {
+  const id = removed ?? visit.id
+  const updated = trip.value.cities.filter((item) => item.id !== id)
+  if (visit) updated.push(visit)
+  trip.value.cities = updated.sort((a, b) => a.visit_order - b.visit_order)
+  trip.value.plan_version = version
+  trip.value.routes_need_recalculation = true
+}
+async function requireLogin() {
+  auth.account = null
+  await router.replace({ name: 'login', query: { next: route.path } })
 }
 watch(() => route.params.id, load, { immediate: true })
 </script>
@@ -99,7 +113,7 @@ watch(() => route.params.id, load, { immediate: true })
           <AppIcon name="route" />공유하기</button
         ><RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
           <AppIcon name="edit" />여행 수정</RouterLink
-        ><button type="button" class="btn btn-outline-danger" :disabled="deleting" @click="confirmingDelete = true">여행 삭제</button>
+        ><button type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan" @click="confirmingDelete = true">여행 삭제</button>
       </div>
     </header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
@@ -108,7 +122,7 @@ watch(() => route.params.id, load, { immediate: true })
       <p>이 여행을 삭제하면 여행에 속한 방문 도시와 일정도 삭제돼요.</p>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-secondary" :disabled="deleting" @click="confirmingDelete = false">취소</button>
-        <button type="button" class="btn btn-danger" :disabled="deleting || tripConflict" @click="deleteTrip">여행과 일정 삭제</button>
+        <button type="button" class="btn btn-danger" :disabled="deleting || writingPlan || tripConflict" @click="deleteTrip">여행과 일정 삭제</button>
       </div>
     </div>
     <p v-if="tripActionError" class="alert alert-danger" role="alert">{{ tripActionError }}</p>
@@ -132,6 +146,8 @@ watch(() => route.params.id, load, { immediate: true })
             </dd>
           </dl>
         </div>
+        <TripCitiesPanel :trip="trip" v-model:busy="writingPlan" :disabled="deleting || tripConflict"
+          @updated="applyCityChange" @session-expired="requireLogin" @reload="load" />
         <nav class="app-sidebar" aria-label="여행 메뉴">
           <RouterLink
             class="sidebar-link selected"
