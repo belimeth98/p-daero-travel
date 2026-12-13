@@ -7,7 +7,11 @@ import { useAuthStore } from '../stores/auth.js'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const loginDestination = computed(() => route.query.next === 'profile' ? 'profile' : 'home')
+const loginDestination = computed(() => {
+  const next = route.query.next
+  if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) return next
+  return { name: next === 'profile' ? 'profile' : 'home' }
+})
 
 const fields = [
   { name: 'username', label: '아이디', type: 'text', autocomplete: 'username', maxlength: 150 },
@@ -52,7 +56,7 @@ async function submitLogin() {
   }
 
   form.password = ''
-  if (route.name === 'login') await router.replace({ name: loginDestination.value })
+  if (route.name === 'login') await router.replace(loginDestination.value)
 }
 </script>
 
@@ -66,8 +70,8 @@ async function submitLogin() {
 
       <template v-if="auth.account">
         <p role="status"><strong>{{ auth.account.nickname }}</strong>님으로 로그인되어 있어요.</p>
-        <RouterLink class="btn btn-guide-outline auth-button" :to="{ name: loginDestination }">
-          {{ loginDestination === 'profile' ? '마이페이지로 가기' : '홈으로 가기' }}
+        <RouterLink class="btn btn-guide-outline auth-button" :to="loginDestination">
+          {{ typeof loginDestination === 'string' ? '여행 화면으로 가기' : loginDestination.name === 'profile' ? '마이페이지로 가기' : '홈으로 가기' }}
         </RouterLink>
       </template>
 

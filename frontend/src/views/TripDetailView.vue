@@ -1,17 +1,26 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
+import { tripError, tripStatuses, writeTrip } from '../api/trips.js'
+import { useAuthStore } from '../stores/auth.js'
+const router = useRouter()
+const auth = useAuthStore()
 const route = useRoute(),
   trip = ref(null),
   items = ref([]),
   loading = ref(false),
   error = ref(''),
   selectedDay = ref(0),
-  selected = ref(null)
+  selected = ref(null),
+  loginRequired = ref(false),
+  confirmingDelete = ref(false),
+  deleting = ref(false),
+  tripActionError = ref(''),
+  tripConflict = ref(false)
 const days = computed(() =>
   [...new Set(items.value.map((i) => i.day_index))].sort((a, b) => a - b),
 )
@@ -23,6 +32,10 @@ async function load() {
   const id = ++requestId
   loading.value = true
   error.value = ''
+  loginRequired.value = false
+  confirmingDelete.value = false
+  tripActionError.value = ''
+  tripConflict.value = false
   trip.value = null
   items.value = []
   selected.value = null
@@ -37,9 +50,33 @@ async function load() {
     items.value = b
     selected.value = items.value[0] || null
   } catch (e) {
-    if (id === requestId) error.value = serviceMessage(e)
+    if (id === requestId) {
+      error.value = serviceMessage(e)
+      loginRequired.value = e.response?.status === 401
+      if (loginRequired.value) auth.account = null
+    }
   } finally {
     if (id === requestId) loading.value = false
+  }
+}
+async function deleteTrip() {
+  if (!trip.value || deleting.value || tripConflict.value) return
+  const current = trip.value
+  deleting.value = true
+  tripActionError.value = ''
+  try {
+    await writeTrip('delete', `trips/${current.id}/`, { version: current.plan_version })
+    if (trip.value?.id === current.id) await router.replace({ name: 'trips' })
+  } catch (e) {
+    if (trip.value?.id !== current.id) return
+    tripActionError.value = tripError(e)
+    tripConflict.value = e.response?.status === 409
+    if (e.response?.status === 401) {
+      auth.account = null
+      await router.replace({ name: 'login', query: { next: route.path } })
+    }
+  } finally {
+    deleting.value = false
   }
 }
 watch(() => route.params.id, load, { immediate: true })
@@ -53,23 +90,36 @@ watch(() => route.params.id, load, { immediate: true })
       › 여행 상세
     </p>
     <header class="page-heading">
-      <h1>{{ trip?.title || '여행 일정' }}</h1>
-      <div class="page-heading-actions">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1>{{ trip?.title || '여행 일정' }}</h1>
+        <span v-if="trip" class="status-tag" :class="trip.status">{{ tripStatuses[trip.status] }}</span>
+      </div>
+      <div v-if="trip" class="page-heading-actions flex-wrap">
         <button class="btn btn-outline-secondary" disabled>
           <AppIcon name="route" />공유하기</button
-        ><button class="btn btn-outline-secondary" disabled>
-          <AppIcon name="edit" />여행 수정</button
-        ><button class="btn btn-primary" disabled>일정 저장</button>
+        ><RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
+          <AppIcon name="edit" />여행 수정</RouterLink
+        ><button type="button" class="btn btn-outline-danger" :disabled="deleting" @click="confirmingDelete = true">여행 삭제</button>
       </div>
     </header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
-    <div class="trip-detail-grid">
+    <RouterLink v-if="loginRequired" class="btn btn-primary" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>
+    <div v-if="confirmingDelete" class="panel mb-3">
+      <p>이 여행을 삭제하면 여행에 속한 방문 도시와 일정도 삭제돼요.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary" :disabled="deleting" @click="confirmingDelete = false">취소</button>
+        <button type="button" class="btn btn-danger" :disabled="deleting || tripConflict" @click="deleteTrip">여행과 일정 삭제</button>
+      </div>
+    </div>
+    <p v-if="tripActionError" class="alert alert-danger" role="alert">{{ tripActionError }}</p>
+    <button v-if="tripConflict" type="button" class="btn btn-outline-secondary mb-3" @click="load">최신 정보 불러오기</button>
+    <div v-if="trip && !loading" class="trip-detail-grid">
       <aside class="trip-side">
         <div class="panel">
           <dl>
             <dd>
               <AppIcon name="calendar" />
-              {{ trip?.start_date || '날짜 미정' }} ·
+              {{ trip.start_date ? `${trip.start_date} ~ ${trip.end_date}` : '날짜 미정' }} ·
               {{ trip?.duration_days || '—' }}일
             </dd>
             <dd><AppIcon name="users" /> {{ trip?.party_size || '—' }}명</dd>

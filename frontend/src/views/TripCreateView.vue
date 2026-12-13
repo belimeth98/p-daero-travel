@@ -1,9 +1,14 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
-import { api, initializeCsrf } from '../api/client'
-import { rows, serviceMessage } from '../api/viewHelpers'
+import ApiNotice from '../components/ApiNotice.vue'
+import { api } from '../api/client'
+import { tripError, tripStatuses, writeTrip } from '../api/trips.js'
+import { allRows } from '../api/viewHelpers'
+import { useAuthStore } from '../stores/auth.js'
+const route = useRoute()
+const auth = useAuthStore()
 const router = useRouter(),
   title = ref(''),
   country = ref('KR'),
@@ -17,7 +22,19 @@ const countries = ref([]),
   cities = ref([]),
   currencies = ref([]),
   error = ref(''),
-  saving = ref(false)
+  saving = ref(false),
+  loading = ref(true),
+  loadError = ref(''),
+  loginRequired = ref(false),
+  conflict = ref(false),
+  trip = ref(null),
+  status = ref('PLANNED'),
+  citiesLoading = ref(false)
+const editing = computed(() => route.name === 'trip-edit')
+const needsDates = computed(() => !editing.value || status.value !== 'DRAFT' || !!start.value || !!end.value)
+const back = computed(() => editing.value
+  ? { name: 'trip-detail', params: { id: route.params.id } }
+  : { name: 'trips' })
 const days = computed(() =>
   start.value && end.value
     ? Math.round((Date.parse(end.value) - Date.parse(start.value)) / 86400000) +
@@ -26,6 +43,7 @@ const days = computed(() =>
 )
 const cityName = computed(
   () =>
+    (editing.value && trip.value?.cities.map((visit) => visit.name_ko).join(' → ')) ||
     cities.value.find((c) => String(c.id) === String(city.value))?.name_ko ||
     '-',
 )
@@ -34,54 +52,98 @@ async function loadCities() {
   const id = ++cityRequest
   city.value = ''
   cities.value = []
+  error.value = ''
+  citiesLoading.value = true
   try {
-    const data = rows(
-      (
-        await api.get(`countries/${country.value}/cities/`, {
-          params: { page_size: 100 },
-        })
-      ).data,
-    )
+    const data = await allRows(`countries/${country.value}/cities/`)
     if (id === cityRequest) cities.value = data
   } catch (e) {
-    if (id === cityRequest) error.value = serviceMessage(e)
+    if (id === cityRequest) error.value = tripError(e)
+  } finally {
+    if (id === cityRequest) citiesLoading.value = false
   }
 }
-watch(country, loadCities)
-onMounted(async () => {
-  try {
-    const [a, b] = await Promise.all([
-      api.get('countries/', { params: { page_size: 100 } }),
-      api.get('currencies/', { params: { page_size: 100 } }),
-    ])
-    countries.value = rows(a.data)
-    currencies.value = rows(b.data)
-    await loadCities()
-  } catch (e) {
-    error.value = serviceMessage(e)
-  }
-})
-async function submit() {
+let loadRequest = 0
+async function load() {
+  const request = ++loadRequest
+  loading.value = true
+  loadError.value = ''
   error.value = ''
-  if (days.value < 1) {
+  loginRequired.value = false
+  conflict.value = false
+  trip.value = null
+  try {
+    const [nextCountries, nextCurrencies, result] = await Promise.all([
+      editing.value ? [] : allRows('countries/'),
+      allRows('currencies/'),
+      editing.value ? api.get(`trips/${route.params.id}/`) : null,
+    ])
+    if (request !== loadRequest) return
+    countries.value = nextCountries
+    currencies.value = nextCurrencies
+    trip.value = result?.data ?? null
+    title.value = trip.value?.title ?? ''
+    start.value = trip.value?.start_date ?? ''
+    end.value = trip.value?.end_date ?? ''
+    party.value = trip.value?.party_size ?? 1
+    budget.value = trip.value?.budget ?? ''
+    currency.value = trip.value?.base_currency_code ?? 'KRW'
+    status.value = trip.value?.status ?? 'PLANNED'
+    if (!editing.value && nextCountries.length) {
+      if (!nextCountries.some(({ code }) => code === country.value)) country.value = nextCountries[0].code
+      await loadCities()
+    }
+  } catch (e) {
+    if (request === loadRequest) {
+      loadError.value = tripError(e)
+      if (e.response?.status === 401) {
+        auth.account = null
+        loginRequired.value = true
+      }
+    }
+  } finally {
+    if (request === loadRequest) loading.value = false
+  }
+}
+watch(() => route.fullPath, load, { immediate: true })
+async function submit() {
+  if (saving.value || conflict.value || loginRequired.value) return
+  error.value = ''
+  if (needsDates.value && days.value < 1) {
     error.value = '도착일은 출발일보다 빠를 수 없어요.'
     return
   }
   saving.value = true
   try {
-    await initializeCsrf()
-    const { data } = await api.post('trips/', {
+    const data = {
       title: title.value.trim(),
-      start_date: start.value,
-      duration_days: days.value,
+      start_date: start.value || null,
+      duration_days: days.value || trip.value?.duration_days,
       party_size: Number(party.value),
       base_currency_code: currency.value,
       budget: budget.value || null,
-      city_ids: [Number(city.value)],
-    })
-    router.push(`/trips/${data.id}`)
+      status: status.value,
+    }
+    const previous = trip.value
+    let result
+    if (previous) {
+      const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => value !== previous[key]))
+      if (!Object.keys(changes).length) {
+        await router.push(back.value)
+        return
+      }
+      result = await writeTrip('patch', `trips/${previous.id}/`, { version: previous.plan_version, data: changes })
+    } else {
+      result = await writeTrip('post', 'trips/', { data: { ...data, city_ids: [Number(city.value)] } })
+    }
+    await router.push({ name: 'trip-detail', params: { id: result.data.id } })
   } catch (e) {
-    error.value = serviceMessage(e)
+    error.value = tripError(e)
+    conflict.value = e.response?.status === 409
+    if (e.response?.status === 401) {
+      auth.account = null
+      loginRequired.value = true
+    }
   } finally {
     saving.value = false
   }
@@ -91,12 +153,14 @@ async function submit() {
   <section class="shell py-5">
     <header class="page-heading">
       <div>
-        <h1>여행 만들기</h1>
-        <p>새로운 여행을 계획해보세요!</p>
+        <h1>{{ editing ? '여행 수정' : '여행 만들기' }}</h1>
       </div>
     </header>
     <p v-if="error" class="notice-panel" role="alert">{{ error }}</p>
-    <form @submit.prevent="submit">
+    <RouterLink v-if="loginRequired" class="btn btn-primary mb-3" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>
+    <button v-if="conflict" type="button" class="btn btn-outline-secondary mb-3" @click="load">최신 정보 불러오기</button>
+    <ApiNotice :loading="loading" :error="loadError" @retry="load" />
+    <form v-if="!loading && !loadError" :aria-busy="saving" @submit.prevent="submit">
       <div class="form-summary-grid">
         <div class="panel">
           <div class="form-row">
@@ -112,7 +176,7 @@ async function submit() {
               placeholder="나만의 여행 이름을 지어주세요"
             />
           </div>
-          <div class="form-row">
+          <div v-if="!editing" class="form-row">
             <label for="trip-country" class="field-title"
               ><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역
               *</label
@@ -122,6 +186,7 @@ async function submit() {
                 id="trip-country"
                 v-model="country"
                 class="form-select mb-3"
+                @change="loadCities"
               >
                 <option
                   v-for="item in countries"
@@ -139,7 +204,7 @@ async function submit() {
               >
                 <option value="">
                   {{
-                    cities.length
+                    citiesLoading ? '도시를 불러오는 중이에요' : cities.length
                       ? '도시를 선택해 주세요'
                       : '선택 가능한 도시가 없어요'
                   }}
@@ -149,6 +214,10 @@ async function submit() {
                 </option>
               </select>
             </div>
+          </div>
+          <div v-else class="form-row">
+            <span class="field-title"><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역</span>
+            <p class="mb-0">{{ cityName }}</p>
           </div>
           <div class="form-row">
             <label for="start-date" class="field-title"
@@ -160,18 +229,25 @@ async function submit() {
                 id="start-date"
                 v-model="start"
                 type="date"
-                required
+                :required="needsDates"
                 class="form-control"
+                aria-label="출발일"
               /><span>~</span
               ><input
                 v-model="end"
                 type="date"
                 :min="start"
-                required
+                :required="needsDates"
                 class="form-control"
                 aria-label="도착일"
               />
             </div>
+          </div>
+          <div v-if="editing" class="form-row">
+            <label for="trip-status" class="field-title"><span class="icon-tile"><AppIcon name="calendar" /></span>여행 상태</label>
+            <select id="trip-status" v-model="status" class="form-select">
+              <option v-for="(label, code) in tripStatuses" :key="code" :value="code">{{ label }}</option>
+            </select>
           </div>
           <div class="form-row">
             <label for="party-size" class="field-title"
@@ -191,14 +267,14 @@ async function submit() {
                 v-model="party"
                 type="number"
                 min="1"
-                max="100"
+                max="2147483647"
                 required
                 class="form-control"
               /><span>명</span
               ><button
                 type="button"
                 class="btn btn-outline-secondary"
-                :disabled="party >= 100"
+                :disabled="party >= 2147483647"
                 @click="party++"
               >
                 +
@@ -239,31 +315,17 @@ async function submit() {
               *</label
             >
             <div>
-              <select id="trip-currency" v-model="currency" class="form-select">
+              <select id="trip-currency" v-model="currency" class="form-select" required>
+                <option v-if="trip && !currencies.some(({ code }) => code === trip.base_currency_code)" :value="trip.base_currency_code">{{ trip.base_currency_code }}</option>
                 <option
                   v-for="item in currencies"
                   :key="item.code"
                   :value="item.code"
                 >
                   {{ item.code }} ({{ item.name }})
-                </option></select
-              ><small class="d-flex gap-2 mt-3"
-                ><AppIcon name="info" :size="18" />실제 지출 발생 후에는 기준
-                통화 변경이 제한됩니다.</small
-              >
+                </option>
+              </select>
             </div>
-          </div>
-          <div class="form-row">
-            <label class="field-title" for="trip-memo"
-              ><span class="icon-tile"><AppIcon name="note" /></span>여행
-              메모</label
-            ><textarea
-              id="trip-memo"
-              class="form-control"
-              rows="3"
-              disabled
-              placeholder="메모 기능을 준비하고 있어요."
-            ></textarea>
           </div>
         </div>
         <aside class="panel">
@@ -271,7 +333,7 @@ async function submit() {
             <AppIcon name="calendar" :size="45" />
             <div>
               <h2>여행 정보 요약</h2>
-              <p>입력한 정보로 여행이 생성됩니다.</p>
+              <p>{{ editing ? '입력한 정보로 여행을 수정해요.' : '입력한 정보로 여행을 만들어요.' }}</p>
             </div>
           </div>
           <dl class="summary-rows">
@@ -296,10 +358,10 @@ async function submit() {
         </aside>
       </div>
       <div class="form-footer">
-        <RouterLink to="/trips" class="btn btn-outline-secondary"
+        <RouterLink :to="back" class="btn btn-outline-secondary"
           >취소</RouterLink
-        ><button class="btn btn-primary" :disabled="saving || !city">
-          {{ saving ? '만드는 중…' : '여행 만들기' }}
+        ><button class="btn btn-primary" :disabled="saving || conflict || loginRequired || (!editing && (!city || citiesLoading))">
+          {{ saving ? '저장 중…' : editing ? '변경 사항 저장' : '여행 만들기' }}
         </button>
       </div>
     </form>
