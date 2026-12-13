@@ -1,4 +1,4 @@
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.generics import ListCreateAPIView
@@ -52,10 +52,21 @@ class TripDetailView(OwnedTripView):
             changes_route = any(getattr(trip, field) != value
                                 for field, value in serializer.validated_data.items() if field in self.ROUTE_FIELDS)
             old_period = trip.start_date, trip.duration_days
+            if "departure_city" in serializer.validated_data:
+                self.check_departure_usage(trip, serializer.validated_data["departure_city"])
             serializer.save(routes_need_recalculation=trip.routes_need_recalculation or changes_route)
             if old_period != (trip.start_date, trip.duration_days):
                 self.update_itinerary_dates(trip)
         return Response(serializer.data)
+
+    def check_departure_usage(self, trip, new_city):
+        previous_id = trip.departure_city_id
+        if previous_id is None or (new_city is not None and new_city.pk == previous_id):
+            return
+        if not trip.cities.filter(city_id=previous_id).exists() and trip.itineraries.filter(
+            Q(city_id=previous_id) | Q(flight__arrival_city_id=previous_id), kind=Itinerary.Kind.FLIGHT,
+        ).exists():
+            raise serializers.ValidationError({"departure_city_id": "출발 도시에 연결된 항공 일정을 먼저 변경해 주세요."})
 
     def update_itinerary_dates(self, trip):
         items = []
@@ -122,8 +133,11 @@ class TripCityDetailView(OwnedTripView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def check_city_usage(self, trip, visit):
-        if visit.itineraries.exists() or (
-            not trip.cities.filter(city_id=visit.city_id).exclude(pk=visit.pk).exists()
-            and trip.itineraries.filter(city_id=visit.city_id).exists()
-        ):
+        if visit.itineraries.exists():
             raise serializers.ValidationError({"city_id": "이 도시에 연결된 일정을 먼저 변경해 주세요."})
+        if not trip.cities.filter(city_id=visit.city_id).exclude(pk=visit.pk).exists():
+            dependencies = trip.itineraries.filter(Q(city_id=visit.city_id) | Q(flight__arrival_city_id=visit.city_id))
+            if visit.city_id == trip.departure_city_id:
+                dependencies = dependencies.exclude(kind=Itinerary.Kind.FLIGHT)
+            if dependencies.exists():
+                raise serializers.ValidationError({"city_id": "이 도시에 연결된 일정을 먼저 변경해 주세요."})

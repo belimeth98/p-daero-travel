@@ -11,7 +11,7 @@ from integrations.policies import DataUse
 from .models import Itinerary, TripCity
 from .scheduling import TIMING_FIELDS, day_date, resolve_times, validate_schedule
 from .serializers import enabled_cities
-from .versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
+from .versioning import MAX_VERSION, OwnedTripView, change_plan, expected_version
 
 
 class ItinerarySerializer(serializers.ModelSerializer):
@@ -22,6 +22,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
     destination_id = serializers.PrimaryKeyRelatedField(
         source="destination", queryset=Destination.objects.none(), required=False, allow_null=True,
     )
+    flight_id = serializers.IntegerField(source="flight.pk", read_only=True, allow_null=True)
     title = serializers.CharField(max_length=200, required=False)
     end_day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
     start_timezone = serializers.CharField(max_length=64, required=False)
@@ -37,7 +38,8 @@ class ItinerarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Itinerary
         fields = [
-            "id", "city_id", "trip_city_id", "destination_id", "title", "kind", "day_index", "end_day_index", "sort_order",
+            "id", "city_id", "trip_city_id", "destination_id", "flight_id", "title", "kind", "day_index",
+            "end_day_index", "sort_order",
             "start_date", "end_date", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
             "start_utc_offset_minutes", "end_utc_offset_minutes", "start_at", "end_at", "is_fixed", "status",
             "private_note", "confirm",
@@ -95,7 +97,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
 
         end_city = arrival_city or city
         for field, zone_city in (("start_timezone", city), ("end_timezone", end_city)):
-            allowed_zone = self.timezone_for(field, zone_city, arrival_city=arrival_city)
+            allowed_zone = self.timezone_for(field, zone_city)
             if field in attrs and attrs[field] != allowed_zone:
                 raise serializers.ValidationError({field: "일정 도시의 IANA 시간대를 사용해 주세요."})
             fields[field] = allowed_zone
@@ -109,8 +111,8 @@ class ItinerarySerializer(serializers.ModelSerializer):
 
         return {**attrs, **fields, **resolve_times(trip, fields, flight=arrival_city is not None)}
 
-    def timezone_for(self, field, city, *, arrival_city):
-        if self.instance is not None and arrival_city is None and city.pk == self.instance.city_id:
+    def timezone_for(self, field, city):
+        if self.instance is not None and city.pk == self.instance.city_id:
             return getattr(self.instance, field)
         return city.timezone
 
@@ -123,7 +125,7 @@ class ItineraryView(OwnedTripView):
     serializer_class = ItinerarySerializer
 
     def get_itinerary(self, trip, pk):
-        return get_object_or_404(trip.itineraries.select_related("trip", "city", "trip_city"), pk=pk)
+        return get_object_or_404(trip.itineraries.select_related("trip", "flight"), pk=pk)
 
     def respond_to_change(self, serializer, trip, *, response_status=status.HTTP_200_OK):
         return Response({**serializer.data, "plan_version": trip.plan_version}, status=response_status)
@@ -134,7 +136,7 @@ class ItineraryCollectionView(ItineraryView):
         trip = self.get_trip()
         filters = DayFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
-        items = trip.itineraries.select_related("trip", "city")
+        items = trip.itineraries.select_related("trip", "flight")
         if "day_index" in filters.validated_data:
             items = items.filter(day_index=filters.validated_data["day_index"])
         return self.get_paginated_response(self.get_serializer(self.paginate_queryset(items), many=True).data)
@@ -163,7 +165,7 @@ class ItineraryDetailView(ItineraryView):
         with change_plan(trip, expected_version(request), recalculate=True):
             item = self.get_itinerary(trip, pk)
             if item.kind == Itinerary.Kind.FLIGHT:
-                raise PlanConflict()
+                raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 수정해 주세요."})
             serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
             serializer.save()
@@ -174,7 +176,7 @@ class ItineraryDetailView(ItineraryView):
         with change_plan(trip, expected_version(request), recalculate=True):
             item = self.get_itinerary(trip, pk)
             if item.kind == Itinerary.Kind.FLIGHT:
-                raise PlanConflict()
+                raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 삭제해 주세요."})
             require_deletion_confirmation(request, item)
             item.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

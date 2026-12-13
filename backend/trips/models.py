@@ -129,3 +129,26 @@ class Itinerary(models.Model):
                 name="itinerary_utc_pair_in_order",
             ),
         ]
+
+
+class FlightSchedule(models.Model):
+    itinerary = models.OneToOneField(Itinerary, on_delete=models.CASCADE, related_name="flight")
+    arrival_city = models.ForeignKey("destinations.City", on_delete=models.PROTECT, related_name="flight_arrivals")
+    departure_airport = models.CharField(max_length=150)
+    arrival_airport = models.CharField(max_length=150)
+    flight_number = models.CharField(max_length=20, null=True, blank=True)
+    estimated_amount = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True,
+                                           validators=[MinValueValidator(Decimal("0"))])
+    currency = models.ForeignKey("destinations.Currency", on_delete=models.PROTECT, null=True, blank=True,
+                                 db_column="currency_code")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "flight_schedule"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(estimated_amount__isnull=True) | Q(estimated_amount__gte=0, currency__isnull=False),
+                name="flight_amount_nonnegative_with_currency",
+            ),
+        ]
