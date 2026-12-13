@@ -1,10 +1,11 @@
 from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.response import Response
 
 from .models import Trip, TripCity
-from .serializers import TripSerializer
+from .serializers import TripCitySerializer, TripSerializer
 from .versioning import OwnedTripView, change_plan, expected_version
 
 
@@ -56,4 +57,44 @@ class TripDetailView(OwnedTripView):
         trip = self.get_trip()
         with change_plan(trip, expected_version(request)):
             trip.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TripCityCollectionView(OwnedTripView):
+    serializer_class = TripCitySerializer
+
+    def get(self, request, tid):
+        visits = self.get_trip().cities.select_related("city")
+        return self.get_paginated_response(self.get_serializer(self.paginate_queryset(visits), many=True).data)
+
+    def post(self, request, tid):
+        trip = self.get_trip()
+        with change_plan(trip, expected_version(request), recalculate=True):
+            serializer = self.get_serializer(data=request.data, context={"trip": trip})
+            serializer.is_valid(raise_exception=True)
+            serializer.save(trip=trip)
+            data = {**serializer.data, "plan_version": trip.plan_version}
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class TripCityDetailView(OwnedTripView):
+    serializer_class = TripCitySerializer
+
+    def patch(self, request, tid, pk):
+        trip = self.get_trip()
+        with change_plan(trip, expected_version(request), recalculate=True):
+            visit = get_object_or_404(trip.cities.select_related("city"), pk=pk)
+            serializer = self.get_serializer(visit, data=request.data, partial=True, context={"trip": trip})
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            data = {**serializer.data, "plan_version": trip.plan_version}
+        return Response(data)
+
+    def delete(self, request, tid, pk):
+        trip = self.get_trip()
+        with change_plan(trip, expected_version(request), recalculate=True):
+            visit = get_object_or_404(trip.cities, pk=pk)
+            if not trip.cities.exclude(pk=pk).exists():
+                raise serializers.ValidationError({"city_id": "여행에는 방문 도시가 한 곳 이상 필요해요."})
+            visit.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

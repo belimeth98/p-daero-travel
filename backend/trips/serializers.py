@@ -15,6 +15,7 @@ def enabled_cities():
 
 
 class TripCitySerializer(serializers.ModelSerializer):
+    city_id = serializers.PrimaryKeyRelatedField(source="city", queryset=enabled_cities())
     name_ko = serializers.CharField(source="city.name_ko", read_only=True)
     country_code = serializers.CharField(source="city.country_id", read_only=True)
     timezone = serializers.CharField(source="city.timezone", read_only=True)
@@ -22,6 +23,19 @@ class TripCitySerializer(serializers.ModelSerializer):
     class Meta:
         model = TripCity
         fields = ["id", "city_id", "visit_order", "name_ko", "country_code", "timezone"]
+
+    def validate_visit_order(self, order):
+        existing = self.context["trip"].cities.filter(visit_order=order)
+        if self.instance is not None:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise serializers.ValidationError("이미 사용 중인 방문 순서예요.")
+        return order
+
+    def validate(self, attrs):
+        if self.instance is not None and not attrs:
+            raise serializers.ValidationError("수정할 방문 도시 정보를 보내 주세요.")
+        return attrs
 
 
 class TripSerializer(serializers.ModelSerializer):

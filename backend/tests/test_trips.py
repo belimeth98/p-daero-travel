@@ -118,3 +118,53 @@ class TripCrudTests(TripApiTestCase):
         token = client.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
         response = client.post(self.list_url, self.trip_payload(), format="json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(response.status_code, 201, response.data)
+
+
+class TripCityTests(TripApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.trip = self.create_trip()
+        self.list_cities = reverse("trip-city-list", args=[self.trip["id"]])
+
+    def city_detail(self, visit_id):
+        return reverse("trip-city-detail", args=[self.trip["id"], visit_id])
+
+    def add_visit(self, **overrides):
+        data = {"city_id": self.tokyo.pk, "visit_order": 2, "expected_plan_version": 1, **overrides}
+        return self.client.post(self.list_cities, data, format="json")
+
+    def test_add_revisit_reorder_and_delete(self):
+        new_visit = self.add_visit(city_id=self.seoul.pk)
+        self.assertEqual(new_visit.status_code, 201, new_visit.data)
+        self.assertEqual(new_visit.data["plan_version"], 2)
+        url = self.city_detail(new_visit.data["id"])
+        response = self.client.patch(url, {"visit_order": 4, "city_id": self.tokyo.pk,
+                                           "expected_plan_version": 2}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["plan_version"], 3)
+        data = self.client.get(self.list_cities).data["results"]
+        self.assertEqual([(row["city_id"], row["visit_order"]) for row in data],
+                         [(self.seoul.pk, 1), (self.tokyo.pk, 4)])
+        self.assertEqual(self.client.delete(url, HTTP_IF_MATCH='"3"').status_code, 204)
+        trip = self.client.get(self.trip_url(self.trip)).data
+        self.assertEqual(trip["city_ids"], [self.seoul.pk])
+        self.assertTrue(trip["routes_need_recalculation"])
+
+    def test_rejects_duplicates_last_city_and_stale_updates(self):
+        response = self.add_visit(visit_order=1)
+        self.assertEqual(response.status_code, 400, response.data)
+        url = self.city_detail(self.trip["cities"][0]["id"])
+        self.assertEqual(self.client.delete(url, HTTP_IF_MATCH='"1"').status_code, 400)
+        self.assertEqual(self.add_visit().status_code, 201)
+        self.assertEqual(self.add_visit(visit_order=3).status_code, 409)
+        self.assertEqual(self.client.delete(url, HTTP_IF_MATCH='"1"').status_code, 409)
+
+    def test_rejects_city_from_other_trip_and_non_owner(self):
+        another = self.create_trip()
+        url = self.city_detail(another["cities"][0]["id"])
+        self.assertEqual(self.client.patch(url, {"visit_order": 4, "expected_plan_version": 1},
+                                           format="json").status_code, 404)
+        self.assertEqual(self.client.delete(url, HTTP_IF_MATCH='"1"').status_code, 404)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.list_cities).status_code, 404)
+        self.assertEqual(self.add_visit().status_code, 404)
