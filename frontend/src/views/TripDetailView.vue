@@ -4,9 +4,10 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import TripCitiesPanel from '../components/TripCitiesPanel.vue'
+import TripItineraryForm from '../components/TripItineraryForm.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
-import { tripError, tripStatuses, writeTrip } from '../api/trips.js'
+import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError, tripStatuses, writeTrip } from '../api/trips.js'
 import { useAuthStore } from '../stores/auth.js'
 const router = useRouter()
 const auth = useAuthStore()
@@ -23,12 +24,53 @@ const route = useRoute(),
   writingPlan = ref(false),
   tripActionError = ref(''),
   tripConflict = ref(false)
-const days = computed(() =>
-  [...new Set(items.value.map((i) => i.day_index))].sort((a, b) => a - b),
-)
-const visibleDays = computed(() =>
-  selectedDay.value ? [selectedDay.value] : days.value,
-)
+const filterCity = ref('')
+const editingSchedule = ref(false)
+const draftItem = ref(null)
+const removingItem = ref(null)
+const confirmedRemoval = ref(false)
+const scheduleError = ref('')
+const scheduleConflict = ref(false)
+const filteredItems = computed(() => items.value.filter((item) => !filterCity.value || item.city_id === filterCity.value))
+const cities = computed(() => [...new Map(trip.value?.cities.map((city) => [city.city_id, city])).values()])
+const dayTabs = computed(() => trip.value && trip.value.duration_days <= 14
+  ? Array.from({ length: trip.value.duration_days }, (_, index) => index + 1)
+  : [])
+const visibleDays = computed(() => selectedDay.value
+  ? [selectedDay.value]
+  : [...new Set(filteredItems.value.map((item) => item.day_index))].sort((a, b) => a - b))
+
+function setDay(day) {
+  selectedDay.value = day
+  if (day && selected.value?.day_index !== day) {
+    selected.value = filteredItems.value.find((item) => item.day_index === day) || null
+  }
+}
+
+function cityName(cityId) {
+  return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
+}
+
+function browseItem(item) {
+  selected.value = item
+  editingSchedule.value = false
+  removingItem.value = null
+}
+
+function openSchedule(item = null) {
+  if (writingPlan.value || deleting.value || scheduleConflict.value) return
+  scheduleError.value = ''
+  removingItem.value = null
+  draftItem.value = item
+  editingSchedule.value = true
+}
+
+function confirmScheduleRemoval(item) {
+  scheduleError.value = ''
+  editingSchedule.value = false
+  removingItem.value = item
+  confirmedRemoval.value = false
+}
 let requestId = 0
 async function load() {
   const id = ++requestId
@@ -42,6 +84,11 @@ async function load() {
   items.value = []
   selected.value = null
   selectedDay.value = 0
+  filterCity.value = ''
+  editingSchedule.value = false
+  removingItem.value = null
+  scheduleError.value = ''
+  scheduleConflict.value = false
   try {
     const [a, b] = await Promise.all([
       api.get(`trips/${route.params.id}/`),
@@ -93,6 +140,41 @@ async function requireLogin() {
   auth.account = null
   await router.replace({ name: 'login', query: { next: route.path } })
 }
+
+async function changeItinerary(method, item, data) {
+  if (!trip.value || writingPlan.value || deleting.value || scheduleConflict.value || tripConflict.value) return
+  const current = trip.value
+  const version = current.plan_version
+  const url = `trips/${current.id}/itineraries/${item ? `${item.id}/` : ''}`
+  const params = method === 'delete' && confirmedRemoval.value ? { confirm: true } : undefined
+  writingPlan.value = true
+  scheduleError.value = ''
+  try {
+    const { data: saved } = await writeTrip(method, url, { data, version, params })
+    if (trip.value !== current) return
+    const updated = items.value.filter((entry) => entry.id !== item?.id)
+    if (method !== 'delete') updated.push(saved)
+    items.value = updated.sort((a, b) => a.day_index - b.day_index || a.sort_order - b.sort_order)
+    current.plan_version = method === 'delete' ? version + 1 : saved.plan_version
+    current.routes_need_recalculation = true
+    if (method === 'delete') {
+      if (selected.value?.id === item.id) selected.value = null
+    } else {
+      selected.value = saved
+      if (selectedDay.value) selectedDay.value = saved.day_index
+      if (filterCity.value && saved.city_id !== filterCity.value) filterCity.value = ''
+    }
+    editingSchedule.value = false
+    removingItem.value = null
+  } catch (e) {
+    if (trip.value !== current) return
+    scheduleError.value = tripError(e)
+    scheduleConflict.value = e.response?.status === 409
+    if (e.response?.status === 401) await requireLogin()
+  } finally {
+    writingPlan.value = false
+  }
+}
 watch(() => route.params.id, load, { immediate: true })
 </script>
 <template>
@@ -113,7 +195,7 @@ watch(() => route.params.id, load, { immediate: true })
           <AppIcon name="route" />공유하기</button
         ><RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
           <AppIcon name="edit" />여행 수정</RouterLink
-        ><button type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan" @click="confirmingDelete = true">여행 삭제</button>
+        ><button type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan || scheduleConflict" @click="confirmingDelete = true">여행 삭제</button>
       </div>
     </header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
@@ -122,7 +204,7 @@ watch(() => route.params.id, load, { immediate: true })
       <p>이 여행을 삭제하면 여행에 속한 방문 도시와 일정도 삭제돼요.</p>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-secondary" :disabled="deleting" @click="confirmingDelete = false">취소</button>
-        <button type="button" class="btn btn-danger" :disabled="deleting || writingPlan || tripConflict" @click="deleteTrip">여행과 일정 삭제</button>
+        <button type="button" class="btn btn-danger" :disabled="deleting || writingPlan || tripConflict || scheduleConflict" @click="deleteTrip">여행과 일정 삭제</button>
       </div>
     </div>
     <p v-if="tripActionError" class="alert alert-danger" role="alert">{{ tripActionError }}</p>
@@ -146,7 +228,7 @@ watch(() => route.params.id, load, { immediate: true })
             </dd>
           </dl>
         </div>
-        <TripCitiesPanel :trip="trip" v-model:busy="writingPlan" :disabled="deleting || tripConflict"
+        <TripCitiesPanel :trip="trip" v-model:busy="writingPlan" :disabled="deleting || tripConflict || scheduleConflict"
           @updated="applyCityChange" @session-expired="requireLogin" @reload="load" />
         <nav class="app-sidebar" aria-label="여행 메뉴">
           <RouterLink
@@ -167,45 +249,66 @@ watch(() => route.params.id, load, { immediate: true })
       <section class="panel">
         <div class="section-heading">
           <h2>여행 일정</h2>
-          <span class="status-tag">일정 보기</span>
+          <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+            @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
         </div>
-        <div class="tabs-row">
+        <div class="tabs-row" role="group" aria-label="여행 일차">
           <button
             :class="{ selected: selectedDay === 0 }"
-            @click="selectedDay = 0"
+            :aria-pressed="selectedDay === 0"
+            @click="setDay(0)"
           >
             전체</button
           ><button
-            v-for="day in days"
+            v-for="day in dayTabs"
             :key="day"
             :class="{ selected: selectedDay === day }"
-            @click="selectedDay = day"
+            :aria-pressed="selectedDay === day"
+            @click="setDay(day)"
           >
             {{ day }}일차
           </button>
         </div>
-        <p v-if="!items.length" class="text-secondary py-5 text-center">
-          표시할 일정이 없어요.
-        </p>
+        <div class="d-flex flex-wrap gap-2 my-3">
+          <label v-if="!dayTabs.length" class="flex-fill">일차 선택
+            <input :value="selectedDay || ''" class="form-control" type="number" min="1" :max="trip.duration_days"
+              placeholder="전체" @change="setDay(Math.max(0, Math.min(trip.duration_days, Math.trunc(Number($event.target.value)))))" />
+          </label>
+          <label v-if="cities.length > 1" class="flex-fill">도시별 일정
+            <select v-model="filterCity" class="form-select">
+              <option value="">모든 도시</option>
+              <option v-for="city in cities" :key="city.city_id" :value="city.city_id">{{ city.name_ko }}</option>
+            </select>
+          </label>
+        </div>
+        <p v-if="trip.routes_need_recalculation" class="small text-secondary">이동 경로와 예상 비용을 다시 계산해야 해요.</p>
+        <p v-if="!visibleDays.length" class="text-secondary py-4 text-center">표시할 일정이 없어요.</p>
         <div v-for="day in visibleDays" :key="day" class="day-group">
           <div class="day-title">{{ day }}일차</div>
           <button
-            v-for="item in items.filter((i) => i.day_index === day)"
+            v-for="item in filteredItems.filter((i) => i.day_index === day)"
             :key="item.id"
             class="itinerary-row w-100 border-0 bg-white text-start"
-            @click="selected = item"
+            :aria-pressed="selected?.id === item.id"
+            @click="browseItem(item)"
           >
             <span class="time-chip">{{
               item.local_start_time?.slice(0, 5) || '미정'
             }}</span
-            ><AppIcon name="pin" :size="20" /><strong>{{ item.title }}</strong>
+            ><AppIcon :name="item.kind === 'FLIGHT' ? 'plane' : 'pin'" :size="20" />
+            <span><strong>{{ item.title }}</strong><small class="d-block text-secondary">{{ cityName(item.city_id) }} · {{ itineraryStatuses[item.status] }}{{ item.is_fixed ? ' · 고정' : '' }}</small></span>
           </button>
+          <p v-if="!filteredItems.some((item) => item.day_index === day)" class="text-secondary mt-3 mb-0">등록된 일정이 없어요.</p>
         </div>
-        <button class="btn btn-outline-secondary mt-4 w-100" disabled>
-          <AppIcon name="plus" />일정 추가 준비 중
-        </button>
       </section>
-      <section class="panel">
+      <section v-if="editingSchedule" class="panel">
+        <TripItineraryForm
+          :key="draftItem?.id ?? 'new'" :trip="trip" :items="items" :item="draftItem" :initial-day="selectedDay || 1"
+          :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
+          @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="editingSchedule = false" @reload="load"
+        />
+      </section>
+      <section v-else class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
         <div class="map-placeholder">
           <AppIcon name="pin" :size="44" /><span
@@ -219,6 +322,36 @@ watch(() => route.params.id, load, { immediate: true })
           {{ selected?.local_start_time?.slice(0, 5) || '—' }} ~
           {{ selected?.local_end_time?.slice(0, 5) || '—' }}
         </p>
+        <template v-if="selected">
+          <p class="small text-secondary">
+            {{ itineraryKinds[selected.kind] || '항공' }} · {{ cityName(selected.city_id) }} · {{ itineraryStatuses[selected.status] }}
+          </p>
+          <p class="small text-secondary">
+            {{ selected.start_date || '날짜 미정' }} ({{ selected.start_timezone }}) ~ {{ selected.end_date || '날짜 미정' }} ({{ selected.end_timezone }})
+          </p>
+          <p v-if="selected.private_note">{{ selected.private_note }}</p>
+          <div v-if="selected.kind !== 'FLIGHT' && !removingItem" class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
+              @click="openSchedule(selected)">일정 수정</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
+              @click="confirmScheduleRemoval(selected)">일정 삭제</button>
+          </div>
+        </template>
+        <div v-if="removingItem" class="mt-3">
+          <p>{{ removingItem.title }} 일정을 삭제할까요?</p>
+          <label v-if="isProtectedItinerary(removingItem)" class="d-flex align-items-center gap-2 mb-2">
+            <input v-model="confirmedRemoval" class="form-check-input" type="checkbox" :disabled="writingPlan" />
+            고정 또는 방문 완료 일정의 삭제를 확인했어요.
+          </label>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan" @click="removingItem = null">취소</button>
+            <button type="button" class="btn btn-danger btn-sm"
+              :disabled="writingPlan || scheduleConflict || (isProtectedItinerary(removingItem) && !confirmedRemoval)"
+              @click="changeItinerary('delete', removingItem)">삭제 확인</button>
+          </div>
+        </div>
+        <p v-if="scheduleError && !editingSchedule" class="alert alert-danger mt-3" role="alert">{{ scheduleError }}</p>
+        <button v-if="scheduleConflict" type="button" class="btn btn-outline-secondary" @click="load">최신 정보 불러오기</button>
         <hr />
         <h3>연계 정보</h3>
         <div class="d-flex gap-2 flex-wrap mt-3">
