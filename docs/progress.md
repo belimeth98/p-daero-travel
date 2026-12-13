@@ -191,6 +191,11 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 고정·방문 완료 일정의 보호 조건을 확인해 추가 동의를 받고, 저장·삭제 후 일정과 계획 버전, 이동 경로 재계산 상태를 갱신한다.
 - `npm.cmd run build`, `python manage.py test tests.test_itineraries` 6건, `git diff --check`를 통과했다.
 
+## 2026-12-13 · 일정 검증 결과 표시 (FR-TRP-009)
+
+- 여행 상세의 일정 검증에서 백엔드가 판정한 실제 시각 겹침과 해당 일정 이름을 보여 준다. 시각 미정과 영업시간·이동시간 미확인도 결과에 표시한다.
+- `npm.cmd run build`, `python manage.py test tests.test_itineraries` 6건, `git diff --check`를 통과했다.
+
 ## 2026-12-13 · 복수 도시와 방문 순서 프론트엔드 (FR-TRP-010)
 
 - 여행을 만들 때 방문 도시를 여러 곳 담고 순서를 조정할 수 있다. 선택한 출발 도시를 생성·수정에 함께 보낸다.

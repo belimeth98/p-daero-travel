@@ -31,6 +31,14 @@ const removingItem = ref(null)
 const confirmedRemoval = ref(false)
 const scheduleError = ref('')
 const scheduleConflict = ref(false)
+const checkingSchedule = ref(false)
+const scheduleReport = ref(null)
+const validationError = ref('')
+const warningLabels = {
+  TIME_UNVERIFIED: '시각 미정',
+  OPENING_HOURS_UNVERIFIED: '영업시간 미확인',
+  TRAVEL_TIME_UNVERIFIED: '이동시간 미확인',
+}
 const filteredItems = computed(() => items.value.filter((item) => !filterCity.value || item.city_id === filterCity.value))
 const cities = computed(() => [...new Map(trip.value?.cities.map((city) => [city.city_id, city])).values()])
 const dayTabs = computed(() => trip.value && trip.value.duration_days <= 14
@@ -49,6 +57,10 @@ function setDay(day) {
 
 function cityName(cityId) {
   return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
+}
+
+function itineraryName(id) {
+  return items.value.find((item) => item.id === id)?.title ?? `일정 ${id}`
 }
 
 function browseItem(item) {
@@ -89,6 +101,8 @@ async function load() {
   removingItem.value = null
   scheduleError.value = ''
   scheduleConflict.value = false
+  scheduleReport.value = null
+  validationError.value = ''
   try {
     const [a, b] = await Promise.all([
       api.get(`trips/${route.params.id}/`),
@@ -135,6 +149,7 @@ function applyCityChange({ removed, visit, version }) {
   trip.value.cities = updated.sort((a, b) => a.visit_order - b.visit_order)
   trip.value.plan_version = version
   trip.value.routes_need_recalculation = true
+  scheduleReport.value = null
 }
 async function requireLogin() {
   auth.account = null
@@ -157,6 +172,7 @@ async function changeItinerary(method, item, data) {
     items.value = updated.sort((a, b) => a.day_index - b.day_index || a.sort_order - b.sort_order)
     current.plan_version = method === 'delete' ? version + 1 : saved.plan_version
     current.routes_need_recalculation = true
+    scheduleReport.value = null
     if (method === 'delete') {
       if (selected.value?.id === item.id) selected.value = null
     } else {
@@ -173,6 +189,25 @@ async function changeItinerary(method, item, data) {
     if (e.response?.status === 401) await requireLogin()
   } finally {
     writingPlan.value = false
+  }
+}
+
+async function checkSchedule() {
+  if (!trip.value || checkingSchedule.value || writingPlan.value || deleting.value) return
+  const current = trip.value
+  const version = current.plan_version
+  checkingSchedule.value = true
+  validationError.value = ''
+  scheduleReport.value = null
+  try {
+    const { data } = await writeTrip('post', `trips/${current.id}/itinerary-validation/`, { data: {} })
+    if (trip.value === current && current.plan_version === version) scheduleReport.value = data
+  } catch (e) {
+    if (trip.value !== current) return
+    validationError.value = tripError(e)
+    if (e.response?.status === 401) await requireLogin()
+  } finally {
+    checkingSchedule.value = false
   }
 }
 watch(() => route.params.id, load, { immediate: true })
@@ -249,8 +284,12 @@ watch(() => route.params.id, load, { immediate: true })
       <section class="panel">
         <div class="section-heading">
           <h2>여행 일정</h2>
-          <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
-            @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="checkingSchedule || writingPlan || deleting || !items.length"
+              @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+              @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
+          </div>
         </div>
         <div class="tabs-row" role="group" aria-label="여행 일차">
           <button
@@ -282,6 +321,21 @@ watch(() => route.params.id, load, { immediate: true })
           </label>
         </div>
         <p v-if="trip.routes_need_recalculation" class="small text-secondary">이동 경로와 예상 비용을 다시 계산해야 해요.</p>
+        <p v-if="validationError" class="alert alert-danger" role="alert">{{ validationError }}</p>
+        <div v-if="scheduleReport" class="mb-3 p-3 border rounded" role="status">
+          <h3 class="h6">전체 일정 검증</h3>
+          <p v-if="!scheduleReport.conflicts.length" class="small mb-2">확인 가능한 시간 겹침이 없어요.</p>
+          <ul v-else class="small text-danger mb-2">
+            <li v-for="conflict in scheduleReport.conflicts" :key="conflict.itinerary_ids.join('-')">
+              시간 겹침 · {{ conflict.itinerary_ids.map(itineraryName).join(' / ') }}
+            </li>
+          </ul>
+          <ul v-if="scheduleReport.warnings.length" class="small mb-0">
+            <li v-for="warning in scheduleReport.warnings" :key="`${warning.code}-${warning.itinerary_id ?? ''}`">
+              {{ warningLabels[warning.code] ?? warning.code }}<template v-if="warning.itinerary_id"> · {{ itineraryName(warning.itinerary_id) }}</template>
+            </li>
+          </ul>
+        </div>
         <p v-if="!visibleDays.length" class="text-secondary py-4 text-center">표시할 일정이 없어요.</p>
         <div v-for="day in visibleDays" :key="day" class="day-group">
           <div class="day-title">{{ day }}일차</div>
