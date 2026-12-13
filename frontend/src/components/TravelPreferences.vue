@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ApiNotice from './ApiNotice.vue'
+import { getMyTravelProfile } from '../api/accounts.js'
 import { api, initializeCsrf } from '../api/client'
 import { rows, serviceMessage } from '../api/viewHelpers'
 const loading = ref(false),
@@ -26,7 +27,7 @@ async function load() {
   ready.value = false
   try {
     const [a, b, c] = await Promise.all([
-      api.get('accounts/me/travel-profile/'),
+      getMyTravelProfile(),
       api.get('currencies/', { params: { page_size: 100 } }),
       api.get('countries/', { params: { page_size: 100 } }),
     ])

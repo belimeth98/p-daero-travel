@@ -19,6 +19,10 @@ export function getMyAccount() {
   return api.get('accounts/me/')
 }
 
+export function getMyTravelProfile() {
+  return api.get('accounts/me/travel-profile/')
+}
+
 export async function updateMyAccount(changes) {
   await initializeCsrf()
   return api.patch('accounts/me/', changes)
