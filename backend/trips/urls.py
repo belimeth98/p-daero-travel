@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .itineraries import ItineraryCollectionView, ItineraryDetailView, ItineraryValidationView
 from .views import TripCityCollectionView, TripCityDetailView, TripDetailView, TripListView
 
 urlpatterns = [
@@ -7,4 +8,7 @@ urlpatterns = [
     path("trips/<int:tid>/", TripDetailView.as_view(), name="trip-detail"),
     path("trips/<int:tid>/cities/", TripCityCollectionView.as_view(), name="trip-city-list"),
     path("trips/<int:tid>/cities/<int:pk>/", TripCityDetailView.as_view(), name="trip-city-detail"),
+    path("trips/<int:tid>/itineraries/", ItineraryCollectionView.as_view(), name="itinerary-list"),
+    path("trips/<int:tid>/itineraries/<int:pk>/", ItineraryDetailView.as_view(), name="itinerary-detail"),
+    path("trips/<int:tid>/itinerary-validation/", ItineraryValidationView.as_view(), name="itinerary-validation"),
 ]

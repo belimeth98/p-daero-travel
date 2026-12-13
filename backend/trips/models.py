@@ -77,3 +77,53 @@ class TripCity(models.Model):
             models.UniqueConstraint(fields=["trip", "visit_order"], name="trip_city_unique_visit_order"),
             models.CheckConstraint(condition=Q(visit_order__gt=0), name="trip_city_positive_visit_order"),
         ]
+
+
+class Itinerary(models.Model):
+    class Kind(models.TextChoices):
+        VISIT = "VISIT", "방문"
+        ACTIVITY = "ACTIVITY", "활동"
+        MOVE = "MOVE", "이동"
+        FLIGHT = "FLIGHT", "항공"
+
+    class Status(models.TextChoices):
+        PLANNED = "PLANNED", "방문 예정"
+        VISITED = "VISITED", "방문 완료"
+        CANCELLED = "CANCELLED", "취소"
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="itineraries")
+    trip_city = models.ForeignKey(TripCity, on_delete=models.RESTRICT, null=True, blank=True,
+                                  related_name="itineraries")
+    city = models.ForeignKey("destinations.City", on_delete=models.PROTECT, related_name="itineraries")
+    title = models.CharField(max_length=200)
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.VISIT)
+    day_index = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    end_day_index = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    sort_order = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    local_start_time = models.TimeField(null=True, blank=True)
+    local_end_time = models.TimeField(null=True, blank=True)
+    start_timezone = models.CharField(max_length=64)
+    end_timezone = models.CharField(max_length=64)
+    start_utc_offset_minutes = models.SmallIntegerField(null=True, blank=True)
+    end_utc_offset_minutes = models.SmallIntegerField(null=True, blank=True)
+    start_at = models.DateTimeField(null=True, blank=True)
+    end_at = models.DateTimeField(null=True, blank=True)
+    is_fixed = models.BooleanField(default=False)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
+    private_note = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "itinerary"
+        ordering = ["day_index", "sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["trip", "day_index", "sort_order"], name="itinerary_unique_day_order"),
+            models.CheckConstraint(condition=Q(day_index__gt=0, end_day_index__gt=0, sort_order__gt=0),
+                                   name="itinerary_positive_order"),
+            models.CheckConstraint(
+                condition=(Q(start_at__isnull=True, end_at__isnull=True)
+                           | Q(start_at__isnull=False, end_at__isnull=False, end_at__gte=models.F("start_at"))),
+                name="itinerary_utc_pair_in_order",
+            ),
+        ]

@@ -4,7 +4,8 @@ from rest_framework import serializers, status
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.response import Response
 
-from .models import Trip, TripCity
+from .models import Itinerary, Trip, TripCity
+from .scheduling import TIMING_FIELDS, resolve_times
 from .serializers import TripCitySerializer, TripSerializer
 from .versioning import OwnedTripView, change_plan, expected_version
 
@@ -50,8 +51,25 @@ class TripDetailView(OwnedTripView):
             serializer.is_valid(raise_exception=True)
             changes_route = any(getattr(trip, field) != value
                                 for field, value in serializer.validated_data.items() if field in self.ROUTE_FIELDS)
+            old_period = trip.start_date, trip.duration_days
             serializer.save(routes_need_recalculation=trip.routes_need_recalculation or changes_route)
+            if old_period != (trip.start_date, trip.duration_days):
+                self.update_itinerary_dates(trip)
         return Response(serializer.data)
+
+    def update_itinerary_dates(self, trip):
+        items = []
+        for item in trip.itineraries.all():
+            try:
+                times = resolve_times(trip, {field: getattr(item, field) for field in TIMING_FIELDS},
+                                      flight=item.kind == Itinerary.Kind.FLIGHT)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({
+                    "itineraries": {item.pk: exc.detail},
+                }) from exc
+            item.start_at, item.end_at = times["start_at"], times["end_at"]
+            items.append(item)
+        Itinerary.objects.bulk_update(items, ["start_at", "end_at"])
 
     def delete(self, request, tid):
         trip = self.get_trip()
@@ -86,6 +104,9 @@ class TripCityDetailView(OwnedTripView):
             visit = get_object_or_404(trip.cities.select_related("city"), pk=pk)
             serializer = self.get_serializer(visit, data=request.data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
+            new_city = serializer.validated_data.get("city")
+            if new_city is not None and new_city.pk != visit.city_id:
+                self.check_city_usage(trip, visit)
             serializer.save()
             data = {**serializer.data, "plan_version": trip.plan_version}
         return Response(data)
@@ -96,5 +117,13 @@ class TripCityDetailView(OwnedTripView):
             visit = get_object_or_404(trip.cities, pk=pk)
             if not trip.cities.exclude(pk=pk).exists():
                 raise serializers.ValidationError({"city_id": "여행에는 방문 도시가 한 곳 이상 필요해요."})
+            self.check_city_usage(trip, visit)
             visit.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def check_city_usage(self, trip, visit):
+        if visit.itineraries.exists() or (
+            not trip.cities.filter(city_id=visit.city_id).exclude(pk=visit.pk).exists()
+            and trip.itineraries.filter(city_id=visit.city_id).exists()
+        ):
+            raise serializers.ValidationError({"city_id": "이 도시에 연결된 일정을 먼저 변경해 주세요."})

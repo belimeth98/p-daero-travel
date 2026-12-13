@@ -1,0 +1,187 @@
+from datetime import UTC
+
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers, status
+from rest_framework.response import Response
+
+from .models import Itinerary, TripCity
+from .scheduling import TIMING_FIELDS, day_date, resolve_times, validate_schedule
+from .serializers import enabled_cities
+from .versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
+
+
+class ItinerarySerializer(serializers.ModelSerializer):
+    city_id = serializers.PrimaryKeyRelatedField(source="city", queryset=enabled_cities())
+    trip_city_id = serializers.PrimaryKeyRelatedField(
+        source="trip_city", queryset=TripCity.objects.none(), required=False, allow_null=True,
+    )
+    end_day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
+    start_timezone = serializers.CharField(max_length=64, required=False)
+    end_timezone = serializers.CharField(max_length=64, required=False)
+    start_utc_offset_minutes = serializers.IntegerField(min_value=-840, max_value=840, required=False, allow_null=True)
+    end_utc_offset_minutes = serializers.IntegerField(min_value=-840, max_value=840, required=False, allow_null=True)
+    start_date = serializers.SerializerMethodField()
+    end_date = serializers.SerializerMethodField()
+    start_at = serializers.DateTimeField(read_only=True, default_timezone=UTC)
+    end_at = serializers.DateTimeField(read_only=True, default_timezone=UTC)
+    confirm = serializers.BooleanField(write_only=True, required=False)
+
+    class Meta:
+        model = Itinerary
+        fields = [
+            "id", "city_id", "trip_city_id", "title", "kind", "day_index", "end_day_index", "sort_order",
+            "start_date", "end_date", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
+            "start_utc_offset_minutes", "end_utc_offset_minutes", "start_at", "end_at", "is_fixed", "status",
+            "private_note", "confirm",
+        ]
+
+    def get_start_date(self, item):
+        return day_date(item.trip, item.day_index)
+
+    def get_end_date(self, item):
+        return day_date(item.trip, item.end_day_index)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if "trip" in self.context:
+            fields["trip_city_id"].queryset = self.context["trip"].cities.all()
+        return fields
+
+    def validate(self, attrs):
+        if attrs.get("kind") == Itinerary.Kind.FLIGHT:
+            raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 작성해 주세요."})
+        return self.validate_schedule_fields(attrs)
+
+    def validate_schedule_fields(self, attrs, *, arrival_city=None):
+        trip, current = self.context["trip"], self.instance
+        confirm = attrs.pop("confirm", False)
+        if current is not None and not attrs:
+            raise serializers.ValidationError("수정할 일정 정보를 보내 주세요.")
+        if current is not None and (current.is_fixed or current.status == Itinerary.Status.VISITED):
+            if not confirm and set(attrs) - {"is_fixed", "status"}:
+                raise serializers.ValidationError({"confirm": "고정 또는 방문 완료 일정을 수정하려면 확인이 필요해요."})
+
+        city = attrs.get("city", current.city if current else None)
+        trip_city = attrs.get("trip_city", current.trip_city if current else None)
+        is_visit_city = trip.cities.filter(city=city).exists()
+        if not is_visit_city and not (arrival_city and city.pk == trip.departure_city_id):
+            raise serializers.ValidationError({"city_id": "여행의 방문 도시를 선택해 주세요."})
+        if trip_city and (trip_city.trip_id != trip.pk or trip_city.city_id != city.pk):
+            raise serializers.ValidationError({"trip_city_id": "여행과 일정 도시에 일치하는 방문 도시를 선택해 주세요."})
+        fields = {name: attrs.get(name, getattr(current, name, None)) for name in TIMING_FIELDS}
+        if fields["end_day_index"] is None:
+            fields["end_day_index"] = fields["day_index"]
+
+        end_city = arrival_city or city
+        for field, zone_city in (("start_timezone", city), ("end_timezone", end_city)):
+            allowed_zone = self.timezone_for(field, zone_city, arrival_city=arrival_city)
+            if field in attrs and attrs[field] != allowed_zone:
+                raise serializers.ValidationError({field: "일정 도시의 IANA 시간대를 사용해 주세요."})
+            fields[field] = allowed_zone
+
+        slot = trip.itineraries.filter(day_index=fields["day_index"],
+                                       sort_order=attrs.get("sort_order", current.sort_order if current else None))
+        if current is not None:
+            slot = slot.exclude(pk=current.pk)
+        if slot.exists():
+            raise serializers.ValidationError({"sort_order": "같은 일차에 이미 사용 중인 일정 순서예요."})
+
+        return {**attrs, **fields, **resolve_times(trip, fields, flight=arrival_city is not None)}
+
+    def timezone_for(self, field, city, *, arrival_city):
+        if self.instance is not None and arrival_city is None and city.pk == self.instance.city_id:
+            return getattr(self.instance, field)
+        return city.timezone
+
+
+class DayFilterSerializer(serializers.Serializer):
+    day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
+
+
+class ItineraryView(OwnedTripView):
+    serializer_class = ItinerarySerializer
+
+    def get_itinerary(self, trip, pk):
+        return get_object_or_404(trip.itineraries.select_related("trip", "city", "trip_city"), pk=pk)
+
+    def respond_to_change(self, serializer, trip, *, response_status=status.HTTP_200_OK):
+        return Response({**serializer.data, "plan_version": trip.plan_version}, status=response_status)
+
+
+class ItineraryCollectionView(ItineraryView):
+    def get(self, request, tid):
+        trip = self.get_trip()
+        filters = DayFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        items = trip.itineraries.select_related("trip", "city")
+        if "day_index" in filters.validated_data:
+            items = items.filter(day_index=filters.validated_data["day_index"])
+        return self.get_paginated_response(self.get_serializer(self.paginate_queryset(items), many=True).data)
+
+    def post(self, request, tid):
+        trip = self.get_trip()
+        with change_plan(trip, expected_version(request), recalculate=True):
+            serializer = self.get_serializer(data=request.data, context={"trip": trip})
+            serializer.is_valid(raise_exception=True)
+            serializer.save(trip=trip)
+            return self.respond_to_change(serializer, trip, response_status=status.HTTP_201_CREATED)
+
+
+def require_deletion_confirmation(request, item):
+    if (item.is_fixed or item.status == Itinerary.Status.VISITED) and request.query_params.get("confirm") != "true":
+        raise serializers.ValidationError({"confirm": "고정 또는 방문 완료 일정을 삭제하려면 확인이 필요해요."})
+
+
+class ItineraryDetailView(ItineraryView):
+    def get(self, request, tid, pk):
+        trip = self.get_trip()
+        return Response(self.get_serializer(self.get_itinerary(trip, pk)).data)
+
+    def patch(self, request, tid, pk):
+        trip = self.get_trip()
+        with change_plan(trip, expected_version(request), recalculate=True):
+            item = self.get_itinerary(trip, pk)
+            if item.kind == Itinerary.Kind.FLIGHT:
+                raise PlanConflict()
+            serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return self.respond_to_change(serializer, trip)
+
+    def delete(self, request, tid, pk):
+        trip = self.get_trip()
+        with change_plan(trip, expected_version(request), recalculate=True):
+            item = self.get_itinerary(trip, pk)
+            if item.kind == Itinerary.Kind.FLIGHT:
+                raise PlanConflict()
+            require_deletion_confirmation(request, item)
+            item.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ValidationSerializer(DayFilterSerializer):
+    itinerary_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=MAX_VERSION),
+                                          allow_empty=False, required=False)
+
+
+class ItineraryValidationView(OwnedTripView):
+    serializer_class = ValidationSerializer
+
+    def post(self, request, tid):
+        trip = self.get_trip()
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        items = trip.itineraries.all()
+        if "day_index" in serializer.validated_data:
+            day_index = serializer.validated_data["day_index"]
+            if day_index > trip.duration_days:
+                raise serializers.ValidationError({"day_index": "여행 기간 안의 일차를 선택해 주세요."})
+            items = items.filter(day_index__lte=day_index, end_day_index__gte=day_index) | items.filter(
+                day_index__gte=day_index, end_day_index__lte=day_index,
+            )
+        if "itinerary_ids" in serializer.validated_data:
+            selected = set(serializer.validated_data["itinerary_ids"])
+            items = list(items.filter(pk__in=selected))
+            if {item.pk for item in items} != selected:
+                raise serializers.ValidationError({"itinerary_ids": "조건에 맞는 이 여행의 일정만 선택해 주세요."})
+        return Response(validate_schedule(items))
