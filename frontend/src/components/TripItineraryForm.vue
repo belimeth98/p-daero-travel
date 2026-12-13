@@ -1,0 +1,309 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { api } from '../api/client.js'
+import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
+import { allRows, rows } from '../api/viewHelpers.js'
+
+const props = defineProps({
+  trip: { type: Object, required: true },
+  items: { type: Array, required: true },
+  item: { type: Object, default: null },
+  destination: { type: Object, default: null },
+  flight: Boolean,
+  initialDay: { type: Number, default: 1 },
+  saving: Boolean,
+  error: String,
+  conflict: Boolean,
+})
+const emit = defineEmits(['save', 'close', 'reload'])
+const original = props.item
+const startDay = original?.day_index ?? props.initialDay
+const nextOrder = (day) => Math.max(0, ...props.items.filter((item) => item.day_index === day).map((item) => item.sort_order)) + 1
+const standAloneDeparture = computed(() => props.trip.departure_city_id && !props.trip.cities.some(
+  ({ city_id }) => city_id === props.trip.departure_city_id,
+))
+const draft = reactive({
+  visit: original ? original.trip_city_id ?? ''
+    : props.flight && standAloneDeparture.value ? 'departure'
+    : props.trip.cities.find(({ city_id }) => city_id === props.destination?.city_id)?.id ?? props.trip.cities[0]?.id ?? '',
+  title: original?.title ?? '',
+  kind: original?.kind ?? (props.flight ? 'FLIGHT' : 'VISIT'),
+  day_index: startDay,
+  end_day_index: original?.end_day_index ?? startDay,
+  sort_order: original?.sort_order ?? nextOrder(startDay),
+  local_start_time: original?.local_start_time ?? '',
+  local_end_time: original?.local_end_time ?? '',
+  start_utc_offset_minutes: original?.start_utc_offset_minutes ?? '',
+  end_utc_offset_minutes: original?.end_utc_offset_minutes ?? '',
+  status: original?.status ?? 'PLANNED',
+  is_fixed: original?.is_fixed ?? props.flight,
+  private_note: original?.private_note ?? '',
+})
+const flightFields = reactive({
+  arrival_city_id: original?.arrival_city_id ?? '',
+  departure_airport: original?.departure_airport ?? '',
+  arrival_airport: original?.arrival_airport ?? '',
+  flight_number: original?.flight_number ?? '',
+  estimated_amount: original?.estimated_amount ?? '',
+  currency_code: original?.currency_code ?? '',
+})
+const confirmed = ref(false)
+const duplicateConfirmed = ref(false)
+const destinationId = ref(props.destination?.id ?? original?.destination_id ?? null)
+const places = ref(props.destination ? [props.destination] : [])
+const placeSearch = ref('')
+const searchingPlaces = ref(false)
+const searchedPlaces = ref(false)
+const placeError = ref('')
+let placeRequest = 0
+const visit = computed(() => props.trip.cities.find(({ id }) => id === draft.visit))
+const cityId = computed(() => draft.visit === 'departure' ? props.trip.departure_city_id : visit.value?.city_id ?? original?.city_id)
+const flightCities = computed(() => {
+  const cities = new Map(props.trip.cities.map(({ city_id, name_ko, country_code, timezone }) => [
+    city_id, { id: city_id, name_ko, country_code, timezone },
+  ]))
+  const departureId = props.trip.departure_city_id
+  if (standAloneDeparture.value) cities.set(departureId, { id: departureId, name_ko: '여행 출발 도시' })
+  const country = cities.get(cityId.value)?.country_code
+  return [...cities.values()].filter((city) => city.id !== cityId.value && (!country || city.country_code !== country))
+})
+const departureZone = computed(() => visit.value?.timezone ?? (cityId.value === original?.city_id ? original?.start_timezone : ''))
+const arrivalZone = computed(() => flightCities.value.find(({ id }) => id === flightFields.arrival_city_id)?.timezone
+  ?? (flightFields.arrival_city_id === original?.arrival_city_id ? original?.end_timezone : ''))
+const currencies = ref([])
+const currencyError = ref('')
+const loadingCurrencies = ref(false)
+const linkedPlace = computed(() => places.value.find(({ id }) => id === destinationId.value))
+const duplicate = computed(() => !!destinationId.value && destinationId.value !== original?.destination_id
+  && props.items.some((item) => item.id !== original?.id && item.destination_id === destinationId.value))
+const zone = computed(() => visit.value?.city_id === original?.city_id
+  ? original?.start_timezone : visit.value?.timezone ?? original?.start_timezone)
+const optional = (value) => value === '' ? null : value
+const changes = computed(() => {
+  const { visit: visitId, title, ...values } = draft
+  const normalizedTitle = title.trim()
+  const payload = {
+    ...values,
+    ...(normalizedTitle || (!destinationId.value && !props.flight) ? { title: normalizedTitle } : {}),
+    city_id: cityId.value,
+    ...(props.flight ? {
+      ...flightFields,
+      departure_airport: flightFields.departure_airport.trim(),
+      arrival_airport: flightFields.arrival_airport.trim(),
+      flight_number: optional(flightFields.flight_number.trim()),
+      estimated_amount: optional(flightFields.estimated_amount),
+      currency_code: optional(flightFields.currency_code),
+    } : { destination_id: destinationId.value }),
+    trip_city_id: typeof visitId === 'number' ? visitId : null,
+    private_note: optional(values.private_note),
+    local_start_time: optional(values.local_start_time),
+    local_end_time: optional(values.local_end_time),
+    start_utc_offset_minutes: optional(values.start_utc_offset_minutes),
+    end_utc_offset_minutes: optional(values.end_utc_offset_minutes),
+  }
+  return original
+    ? Object.fromEntries(Object.entries(payload).filter(([key, value]) => value !== original[key]))
+    : payload
+})
+const confirmationNeeded = computed(() => isProtectedItinerary(original) &&
+  Object.keys(changes.value).some((key) => key !== 'is_fixed' && key !== 'status'))
+
+watch(() => draft.day_index, (day, previous) => {
+  if (draft.end_day_index === previous) draft.end_day_index = day
+  if (!original && draft.sort_order === nextOrder(previous)) draft.sort_order = nextOrder(day)
+})
+watch(cityId, () => {
+  if (props.flight) {
+    if (!flightCities.value.some(({ id }) => id === flightFields.arrival_city_id)) flightFields.arrival_city_id = ''
+    return
+  }
+  placeRequest++
+  places.value = []
+  destinationId.value = null
+  duplicateConfirmed.value = false
+  searchingPlaces.value = false
+  searchedPlaces.value = false
+  placeError.value = ''
+})
+watch(destinationId, () => { duplicateConfirmed.value = false })
+
+async function loadCurrencies() {
+  if (!props.flight || loadingCurrencies.value) return
+  loadingCurrencies.value = true
+  currencyError.value = ''
+  try {
+    currencies.value = await allRows('currencies/')
+  } catch (e) {
+    currencyError.value = tripError(e)
+  } finally {
+    loadingCurrencies.value = false
+  }
+}
+onMounted(loadCurrencies)
+
+async function findPlaces() {
+  if (!cityId.value || props.saving || searchingPlaces.value) return
+  const request = ++placeRequest
+  searchingPlaces.value = true
+  searchedPlaces.value = false
+  placeError.value = ''
+  try {
+    const { data } = await api.get('destinations/', { params: { city_id: cityId.value, search: placeSearch.value.trim(), page_size: 20 } })
+    if (request !== placeRequest) return
+    const selected = linkedPlace.value
+    places.value = rows(data)
+    searchedPlaces.value = !places.value.length
+    if (selected && !places.value.some(({ id }) => id === selected.id)) places.value.unshift(selected)
+  } catch (e) {
+    if (request === placeRequest) placeError.value = tripError(e)
+  } finally {
+    if (request === placeRequest) searchingPlaces.value = false
+  }
+}
+
+function submit() {
+  if (props.saving || props.conflict || (confirmationNeeded.value && !confirmed.value) || (duplicate.value && !duplicateConfirmed.value)) return
+  if (original && !Object.keys(changes.value).length) {
+    emit('close')
+    return
+  }
+  emit('save', { ...changes.value, ...(confirmationNeeded.value ? { confirm: true } : {}) })
+}
+</script>
+
+<template>
+  <form class="d-grid gap-3" :aria-busy="saving" @submit.prevent="submit">
+    <h3 class="mb-0">{{ flight ? (item ? '국제선 일정 수정' : '수동 국제선 추가') : (item ? '일정 수정' : '일정 추가') }}</h3>
+    <p v-if="error" class="alert alert-danger mb-0" role="alert">{{ error }}</p>
+    <button v-if="conflict" type="button" class="btn btn-outline-secondary" @click="emit('reload')">최신 정보 불러오기</button>
+    <fieldset class="d-grid gap-3" :disabled="saving || conflict">
+      <label class="d-grid gap-1">일정 이름
+        <input v-model="draft.title" class="form-control" :required="!destinationId && !flight" maxlength="200"
+          :placeholder="flight ? '공항 이름으로 자동 생성' : destinationId ? '관광지 이름으로 저장' : undefined" />
+      </label>
+      <fieldset v-if="!flight" class="d-grid gap-2">
+        <legend class="h6 mb-0">관광지 연결</legend>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <input v-model="placeSearch" class="form-control flex-fill w-auto" aria-label="이 도시의 관광지 검색"
+            placeholder="관광지 이름" maxlength="200" @keydown.enter.prevent="findPlaces" />
+          <button type="button" class="btn btn-outline-secondary" :disabled="!cityId || searchingPlaces"
+            @click="findPlaces">{{ searchingPlaces ? '검색 중…' : '검색' }}</button>
+        </div>
+        <p v-if="placeError" class="text-danger small mb-0" role="alert">{{ placeError }}</p>
+        <p v-else-if="searchedPlaces" class="text-secondary small mb-0" role="status">검색 결과가 없어요.</p>
+        <select v-model="destinationId" class="form-select" aria-label="연결할 관광지">
+          <option :value="null">관광지 선택 안 함</option>
+          <option v-if="destinationId && !linkedPlace" :value="destinationId">기존에 연결된 관광지</option>
+          <option v-for="place in places" :key="place.id" :value="place.id">{{ place.name }}</option>
+        </select>
+        <label v-if="duplicate" class="d-flex align-items-center gap-2">
+          <input v-model="duplicateConfirmed" class="form-check-input" type="checkbox" required />
+          같은 관광지를 일정에 다시 추가할게요.
+        </label>
+      </fieldset>
+      <label class="d-grid gap-1">{{ flight ? '출발 도시' : '일정 도시' }}
+        <select v-model="draft.visit" class="form-select">
+          <option v-if="item && item.trip_city_id == null" value="">기존 일정 도시</option>
+          <option v-if="flight && standAloneDeparture" value="departure">여행 출발 도시</option>
+          <option v-for="city in trip.cities" :key="city.id" :value="city.id">
+            {{ city.visit_order }}. {{ city.name_ko }} ({{ city.timezone }})
+          </option>
+        </select>
+      </label>
+      <template v-if="flight">
+        <label class="d-grid gap-1">도착 도시
+          <select v-model="flightFields.arrival_city_id" class="form-select" required>
+            <option value="">도착 도시 선택</option>
+            <option v-for="city in flightCities" :key="city.id" :value="city.id">{{ city.name_ko }}</option>
+          </select>
+        </label>
+        <p v-if="!flightCities.length" class="small text-secondary mb-0">여행 수정이나 방문 도시 관리에서 다른 국가의 도시를 추가해 주세요.</p>
+        <div class="row g-2">
+          <label class="col-6">출발 공항
+            <input v-model.trim="flightFields.departure_airport" class="form-control" maxlength="150" required />
+          </label>
+          <label class="col-6">도착 공항
+            <input v-model.trim="flightFields.arrival_airport" class="form-control" maxlength="150" required />
+          </label>
+        </div>
+        <label class="d-grid gap-1">항공편명 (선택)
+          <input v-model.trim="flightFields.flight_number" class="form-control" maxlength="20" />
+        </label>
+      </template>
+      <label v-else class="d-grid gap-1">유형
+        <select v-model="draft.kind" class="form-select">
+          <option v-for="(label, code) in itineraryKinds" :key="code" :value="code">{{ label }}</option>
+        </select>
+      </label>
+      <div class="row g-2">
+        <label class="col-6">{{ flight ? '출발 일차' : '시작 일차' }}
+          <input v-model="draft.day_index" class="form-control" type="number" min="1" :max="trip.duration_days" required />
+        </label>
+        <label class="col-6">{{ flight ? '도착 일차' : '종료 일차' }}
+          <input v-model="draft.end_day_index" class="form-control" type="number" :min="flight ? 1 : draft.day_index || 1" :max="trip.duration_days" required />
+        </label>
+        <label class="col-6">{{ flight ? '현지 출발 시각' : '현지 시작 시각' }}
+          <input v-model="draft.local_start_time" class="form-control" type="time" step="any" />
+        </label>
+        <label class="col-6">{{ flight ? '현지 도착 시각' : '현지 종료 시각' }}
+          <input v-model="draft.local_end_time" class="form-control" type="time" step="any" />
+        </label>
+      </div>
+      <p v-if="flight" class="small text-secondary mb-0">
+        출발 시간대 {{ departureZone || '출발 도시 기준' }} · 도착 시간대 {{ arrivalZone || '도착 도시 기준' }}
+      </p>
+      <p v-else-if="zone" class="small text-secondary mb-0">시간대 {{ zone }}</p>
+      <details>
+        <summary>UTC 오프셋 설정 (분)</summary>
+        <div class="row g-2 mt-1">
+          <label class="col-6">시작 오프셋
+            <input v-model="draft.start_utc_offset_minutes" class="form-control" type="number" min="-840" max="840" />
+          </label>
+          <label class="col-6">종료 오프셋
+            <input v-model="draft.end_utc_offset_minutes" class="form-control" type="number" min="-840" max="840" />
+          </label>
+        </div>
+      </details>
+      <div v-if="flight" class="row g-2">
+        <label class="col-6">예상 비용 (선택)
+          <input v-model.trim="flightFields.estimated_amount" class="form-control" inputmode="decimal"
+            pattern="[0-9]+([.][0-9]{1,4})?" />
+        </label>
+        <label class="col-6">비용 통화
+          <select v-model="flightFields.currency_code" class="form-select" :required="!!flightFields.estimated_amount">
+            <option value="">{{ loadingCurrencies ? '불러오는 중…' : '선택 안 함' }}</option>
+            <option v-if="flightFields.currency_code && !currencies.some(({ code }) => code === flightFields.currency_code)"
+              :value="flightFields.currency_code">{{ flightFields.currency_code }}</option>
+            <option v-for="currency in currencies" :key="currency.code" :value="currency.code">{{ currency.code }}</option>
+          </select>
+        </label>
+        <p v-if="currencyError" class="small text-danger mb-0" role="alert">{{ currencyError }}
+          <button class="btn btn-outline-secondary btn-sm" type="button" @click="loadCurrencies">다시 시도</button>
+        </p>
+      </div>
+      <div class="row g-2">
+        <label class="col-6">일차 내 순서
+          <input v-model="draft.sort_order" class="form-control" type="number" min="1" max="2147483647" required />
+        </label>
+        <label class="col-6">방문 상태
+          <select v-model="draft.status" class="form-select">
+            <option v-for="(label, code) in itineraryStatuses" :key="code" :value="code">{{ label }}</option>
+          </select>
+        </label>
+      </div>
+      <label class="d-grid gap-1">메모 (선택)
+        <textarea v-model="draft.private_note" class="form-control" rows="2"></textarea>
+      </label>
+      <label class="d-flex align-items-center gap-2"><input v-model="draft.is_fixed" class="form-check-input" type="checkbox" /> 일정 고정</label>
+      <label v-if="confirmationNeeded" class="d-flex align-items-center gap-2">
+        <input v-model="confirmed" class="form-check-input" type="checkbox" required /> 고정 또는 방문 완료 일정의 변경을 확인했어요.
+      </label>
+    </fieldset>
+    <div class="d-flex justify-content-end flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-secondary" :disabled="saving" @click="emit('close')">취소</button>
+      <button class="btn btn-primary" :disabled="saving || conflict || (confirmationNeeded && !confirmed) || (duplicate && !duplicateConfirmed)">
+        {{ saving ? '저장 중…' : '일정 저장' }}
+      </button>
+    </div>
+  </form>
+</template>

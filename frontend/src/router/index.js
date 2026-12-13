@@ -24,6 +24,11 @@ export default createRouter({
     { path: '/trips', name: 'trips', component: TripListView },
     { path: '/trips/new', name: 'trip-create', component: TripCreateView },
     {
+      path: '/trips/:id(\\d+)/edit',
+      name: 'trip-edit',
+      component: TripCreateView,
+    },
+    {
       path: '/trips/:id(\\d+)',
       name: 'trip-detail',
       component: TripDetailView,

@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api } from './client.js'
 
 export function serviceMessage(error) {
   if (error.response?.status === 401) return '로그인 후 이용할 수 있어요.'

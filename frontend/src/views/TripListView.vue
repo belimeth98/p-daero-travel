@@ -1,34 +1,33 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import { allRows, serviceMessage } from '../api/viewHelpers'
+import { tripDestinationQuery, tripLoginTarget, tripStatuses } from '../api/trips.js'
+import { useAuthStore } from '../stores/auth.js'
+const route = useRoute()
+const auth = useAuthStore()
 const trips = ref([]),
   loading = ref(false),
   error = ref(''),
   status = ref('ALL'),
   search = ref(''),
-  page = ref(1)
-const labels = {
-  DRAFT: '초안',
-  PLANNED: '예정',
-  IN_PROGRESS: '진행 중',
-  COMPLETED: '완료',
-  CANCELLED: '취소',
-}
+  page = ref(1),
+  loginRequired = ref(false)
 const tabs = [
   ['ALL', '전체'],
-  ['PLANNED', '예정'],
-  ['IN_PROGRESS', '진행 중'],
-  ['COMPLETED', '완료'],
+  ...Object.entries(tripStatuses),
 ]
+const query = computed(() => search.value.trim().toLocaleLowerCase('ko-KR'))
+const destinationQuery = computed(() => tripDestinationQuery(route.query.destination))
 const filtered = computed(() =>
   trips.value.filter(
     (t) =>
       (status.value === 'ALL' || t.status === status.value) &&
-      t.title?.includes(search.value.trim()),
+      [t.title, ...t.cities.map((visit) => visit.name_ko)].some((name) =>
+        name.toLocaleLowerCase('ko-KR').includes(query.value)),
   ),
 )
 const visible = computed(() =>
@@ -37,10 +36,13 @@ const visible = computed(() =>
 async function load() {
   loading.value = true
   error.value = ''
+  loginRequired.value = false
   try {
     trips.value = await allRows('trips/')
   } catch (e) {
     error.value = serviceMessage(e)
+    loginRequired.value = e.response?.status === 401
+    if (loginRequired.value) auth.account = null
   } finally {
     loading.value = false
   }
@@ -64,14 +66,15 @@ onMounted(load)
           <input
             v-model="search"
             class="form-control"
-            aria-label="여행 제목 검색"
-            placeholder="여행 제목으로 검색"
+            aria-label="여행 제목 또는 목적지 검색"
+            placeholder="여행 제목, 목적지로 검색"
             @input="page = 1"
-          /><RouterLink to="/trips/new" class="btn btn-primary text-nowrap"
+          /><RouterLink :to="{ name: 'trip-create', query: destinationQuery }" class="btn btn-primary text-nowrap"
             ><AppIcon name="plus" />여행 만들기</RouterLink
           >
         </div>
       </header>
+      <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.</p>
       <div class="tabs-row" role="group" aria-label="여행 상태">
         <button
           v-for="[value, label] in tabs"
@@ -87,28 +90,29 @@ onMounted(load)
         </button>
       </div>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
+      <RouterLink v-if="loginRequired" class="btn btn-primary" :to="tripLoginTarget(route)">로그인</RouterLink>
       <div v-if="!loading && !error && !visible.length" class="state-panel">
         <AppIcon name="calendar" :size="45" />
-        <h2 class="h4 mt-3">아직 등록된 여행이 없어요</h2>
-        <p class="text-secondary">가고 싶은 곳부터 가볍게 계획해 보세요.</p>
-        <RouterLink to="/trips/new" class="btn btn-accent"
+        <h2 class="h4 mt-3">{{ trips.length ? '조건에 맞는 여행이 없어요' : '아직 등록된 여행이 없어요' }}</h2>
+        <RouterLink v-if="!trips.length" :to="{ name: 'trip-create', query: destinationQuery }" class="btn btn-accent"
           >첫 여행 만들기</RouterLink
         >
       </div>
       <div v-if="!loading && !error" class="trip-grid">
         <article v-for="trip in visible" :key="trip.id" class="panel trip-card">
           <span class="status-tag" :class="trip.status">{{
-            labels[trip.status] || trip.status
+            tripStatuses[trip.status] || trip.status
           }}</span>
           <div class="trip-card-body">
             <span class="icon-tile secondary-tint"
-              ><AppIcon name="calendar" :size="36"
+              ><AppIcon :name="trip.trip_type === 'INTERNATIONAL' ? 'plane' : 'pin'" :size="36"
             /></span>
             <div>
               <h2>{{ trip.title }}</h2>
+              <p class="trip-meta">{{ trip.cities.map((visit) => visit.name_ko).join(' → ') }}</p>
               <p class="trip-meta">
                 <AppIcon name="calendar" :size="18" />{{
-                  trip.start_date || '날짜 미정'
+                  trip.start_date ? `${trip.start_date} ~ ${trip.end_date}` : '날짜 미정'
                 }}
                 · {{ trip.duration_days }}일
               </p>
@@ -118,9 +122,9 @@ onMounted(load)
             </div>
           </div>
           <RouterLink
-            :to="`/trips/${trip.id}`"
+            :to="{ name: 'trip-detail', params: { id: trip.id }, query: destinationQuery }"
             class="btn btn-outline-secondary"
-            >여행 상세 보기 <AppIcon name="chevron" :size="18"
+            >{{ destinationQuery.destination ? '이 여행에 추가' : '여행 상세 보기' }} <AppIcon name="chevron" :size="18"
           /></RouterLink>
         </article>
       </div>

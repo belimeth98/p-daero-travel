@@ -8,7 +8,7 @@ defineEmits(['retry'])
   </div>
   <div v-else-if="error" class="notice-panel" role="alert">
     <span>{{ error }}</span
-    ><button class="btn btn-outline-secondary btn-sm" @click="$emit('retry')">
+    ><button type="button" class="btn btn-outline-secondary btn-sm" @click="$emit('retry')">
       다시 시도
     </button>
   </div>

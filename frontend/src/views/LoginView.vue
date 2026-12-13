@@ -3,12 +3,17 @@ import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth.js'
+import { tripDestinationQuery } from '../api/trips.js'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const loginDestination = computed(() => {
-  if (route.query.next !== 'profile') return { name: 'home' }
+  const next = route.query.next
+  if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
+    return { path: next, query: tripDestinationQuery(route.query.destination) }
+  }
+  if (next !== 'profile') return { name: 'home' }
   return { name: 'profile', hash: route.query.section === 'travel-settings' ? '#travel-settings' : '' }
 })
 
@@ -70,7 +75,7 @@ async function submitLogin() {
       <template v-if="auth.account">
         <p role="status"><strong>{{ auth.account.nickname }}</strong>님으로 로그인되어 있어요.</p>
         <RouterLink class="btn btn-guide-outline auth-button" :to="loginDestination">
-          {{ loginDestination.name === 'profile' ? '마이페이지로 가기' : '홈으로 가기' }}
+          {{ loginDestination.path ? '여행 화면으로 가기' : loginDestination.name === 'profile' ? '마이페이지로 가기' : '홈으로 가기' }}
         </RouterLink>
       </template>
 

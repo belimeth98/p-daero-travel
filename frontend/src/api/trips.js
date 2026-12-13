@@ -1,0 +1,47 @@
+import { api, initializeCsrf } from './client.js'
+import { serviceMessage } from './viewHelpers.js'
+
+export const tripStatuses = {
+  DRAFT: '초안',
+  PLANNED: '예정',
+  IN_PROGRESS: '진행 중',
+  COMPLETED: '완료',
+  CANCELLED: '취소',
+}
+
+export const itineraryKinds = { VISIT: '방문', ACTIVITY: '활동', MOVE: '이동' }
+export const itineraryStatuses = { PLANNED: '방문 예정', VISITED: '방문 완료', CANCELLED: '취소' }
+
+export function isProtectedItinerary(item) {
+  return !!item && (item.is_fixed || item.status === 'VISITED')
+}
+
+export function tripDestinationQuery(value) {
+  return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) ? { destination: value } : {}
+}
+
+export function tripLoginTarget(route) {
+  return { name: 'login', query: { next: route.path, ...tripDestinationQuery(route.query.destination) } }
+}
+
+export async function writeTrip(method, url, { version, data, params } = {}) {
+  await initializeCsrf()
+  if (version == null) return api.request({ method, url, data, params })
+
+  if (method === 'delete') {
+    return api.delete(url, { params, headers: { 'If-Match': String(version) } })
+  }
+  return api.request({ method, url, params, data: { ...data, expected_plan_version: version } })
+}
+
+function validationMessages(fields) {
+  if (fields == null) return []
+  if (typeof fields === 'object') return Object.values(fields).flatMap(validationMessages)
+  return [String(fields)]
+}
+
+export function tripError(error) {
+  if (error.response?.status === 409) return '다른 곳에서 여행 계획이 변경됐어요. 최신 정보를 불러온 뒤 다시 시도해 주세요.'
+  const fields = error.response?.data?.error?.fields
+  return validationMessages(fields).join(' ') || serviceMessage(error)
+}
