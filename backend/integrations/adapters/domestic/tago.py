@@ -19,7 +19,13 @@ BASE_URL = "https://apis.data.go.kr/1613000"
 PAGE_SIZE = 100
 MAX_PAGES = 5
 TAGO_POLICY = ProviderPolicy(
-    persist_fields=frozenset({"schedule", "costs", "fetched_at"}),
+    persist_fields=frozenset({
+        "fetched_at", "schedule.route_ref", "schedule.service_number", "schedule.service_class",
+        "schedule.operator", "schedule.departure_at", "schedule.arrival_at",
+        "schedule.departure_location.external_id", "schedule.arrival_location.external_id",
+        "costs.amount", "costs.currency_code", "costs.cost_type", "costs.cost_basis", "costs.price_kind",
+        "costs.amount_status",
+    }),
     display_fields=frozenset({"schedule", "costs", "duration_sec", "verification_status", "fetched_at"}),
     calculation_fields=frozenset({"costs", "duration_sec"}),
 )
