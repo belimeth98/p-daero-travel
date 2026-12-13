@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import TransportLocationFields from '../components/TransportLocationFields.vue'
+import TransportResults from '../components/TransportResults.vue'
 import {
   buildTransportQuery, defaultFuel, fuelTypes, roadModes, searchTransport, timetableModes,
 } from '../api/transport.js'
@@ -54,8 +55,12 @@ async function submit() {
     if (status === 401) {
       auth.account = null
       loginRequired.value = true
-    } else if (status === 404) {
+    } else if (status === 404 && e.config?.url === 'transport/search/') {
       error.value = '교통편 조회 서버 연결을 준비하고 있어요.'
+    } else if (status === 429) {
+      error.value = '조회 요청이 많아요. 잠시 후 다시 시도해 주세요.'
+    } else if (status === 504 || e.response?.data?.error?.code === 'UPSTREAM_TIMEOUT') {
+      error.value = '교통편 조회 응답이 지연됐어요. 잠시 후 다시 시도해 주세요.'
     } else {
       error.value = e.response || e.request ? serviceMessage(e) : e.message
     }
@@ -161,16 +166,7 @@ async function submit() {
       </div>
     </form>
 
-    <section v-if="result" class="panel mt-4" aria-labelledby="transport-results">
-      <h2 id="transport-results">교통편 조회 결과</h2>
-      <p v-if="!result.options.length" class="mb-0" role="status">조건에 맞는 교통편이 없어요.</p>
-      <ul v-else class="mb-0">
-        <li v-for="option in result.options" :key="option.option_id">
-          {{ option.origin?.name }} → {{ option.destination?.name }} ·
-          {{ roadModes[option.mode] ?? timetableModes[option.mode]?.label ?? option.mode }}
-        </li>
-      </ul>
-    </section>
+    <TransportResults v-if="result" :result="result" />
   </section>
 </template>
 
