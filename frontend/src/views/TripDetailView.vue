@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -26,7 +26,12 @@ const route = useRoute(),
   tripConflict = ref(false)
 const filterCity = ref('')
 const editingSchedule = ref(false)
+const schedulePanel = ref(null)
+const editingFlight = ref(false)
 const draftItem = ref(null)
+const flightDetail = ref(null)
+const flightError = ref('')
+const flightLoading = ref(false)
 const incomingPlace = ref(null)
 const selectedPlace = ref(null)
 const placeEntryError = ref('')
@@ -42,6 +47,14 @@ const warningLabels = {
   OPENING_HOURS_UNVERIFIED: '영업시간 미확인',
   TRAVEL_TIME_UNVERIFIED: '이동시간 미확인',
 }
+const flightDuration = computed(() => {
+  const seconds = flightDetail.value?.duration_seconds
+  if (seconds == null) return '미확인'
+  const minutes = Math.floor(seconds / 60)
+  const rest = Math.floor(seconds % 60)
+  return [minutes >= 60 ? `${Math.floor(minutes / 60)}시간` : '', minutes ? `${minutes % 60}분` : '', rest ? `${rest}초` : '']
+    .filter(Boolean).join(' ') || '1초 미만'
+})
 const filteredItems = computed(() => items.value.filter((item) => !filterCity.value || item.city_id === filterCity.value))
 const cities = computed(() => [...new Map(trip.value?.cities.map((city) => [city.city_id, city])).values()])
 const dayTabs = computed(() => trip.value && trip.value.duration_days <= 14
@@ -72,13 +85,17 @@ function browseItem(item) {
   removingItem.value = null
 }
 
-function openSchedule(item = null, place = null) {
+async function openSchedule(item = null, place = null, flight = false) {
   if (writingPlan.value || deleting.value || scheduleConflict.value) return
   scheduleError.value = ''
   removingItem.value = null
   draftItem.value = item
   selectedPlace.value = place
+  editingFlight.value = flight
   editingSchedule.value = true
+  await nextTick()
+  schedulePanel.value?.focus({ preventScroll: true })
+  schedulePanel.value?.scrollIntoView({ block: 'nearest' })
 }
 
 function startFromPlace() {
@@ -130,13 +147,15 @@ async function load() {
   scheduleReport.value = null
   validationError.value = ''
   try {
-    const [a, b] = await Promise.all([
-      api.get(`trips/${route.params.id}/`),
-      allRows(`trips/${route.params.id}/itineraries/`),
-    ])
+    // Capture the plan version before its itinerary so a concurrent edit
+    // cannot pair old rows with a newer version that would accept a write.
+    const path = `trips/${route.params.id}/`
+    const { data } = await api.get(path)
     if (id !== requestId) return
-    trip.value = a.data
-    items.value = b
+    const schedule = await allRows(`${path}itineraries/`)
+    if (id !== requestId) return
+    trip.value = data
+    items.value = schedule
     selected.value = items.value[0] || null
     const { destination } = tripDestinationQuery(route.query.destination)
     if (destination) {
@@ -159,7 +178,13 @@ async function load() {
       if (loginRequired.value) auth.account = null
     }
   } finally {
-    if (id === requestId) loading.value = false
+    if (id === requestId) {
+      loading.value = false
+      if (editingSchedule.value) {
+        await nextTick()
+        schedulePanel.value?.scrollIntoView({ block: 'nearest' })
+      }
+    }
   }
 }
 async function deleteTrip() {
@@ -192,6 +217,7 @@ function applyCityChange({ removed, visit, version }) {
   scheduleReport.value = null
 }
 async function requireLogin() {
+  if (route.name !== 'trip-detail') return
   auth.account = null
   await router.replace(tripLoginTarget(route))
 }
@@ -200,21 +226,28 @@ async function changeItinerary(method, item, data) {
   if (!trip.value || writingPlan.value || deleting.value || scheduleConflict.value || tripConflict.value) return
   const current = trip.value
   const version = current.plan_version
-  const url = `trips/${current.id}/itineraries/${item ? `${item.id}/` : ''}`
+  const flight = method === 'delete' ? item.kind === 'FLIGHT' : editingFlight.value
+  const entryId = flight && method === 'delete' ? item.flight_id : item?.id
+  const calendarId = item?.itinerary_id ?? item?.id
+  const path = flight ? 'flights' : 'itineraries'
+  const url = `trips/${current.id}/${path}/${entryId ? `${entryId}/` : ''}`
   const params = method === 'delete' && confirmedRemoval.value ? { confirm: true } : undefined
   writingPlan.value = true
   scheduleError.value = ''
   try {
-    const { data: saved } = await writeTrip(method, url, { data, version, params })
+    const { data: response } = await writeTrip(method, url, { data, version, params })
     if (trip.value !== current) return
-    const updated = items.value.filter((entry) => entry.id !== item?.id)
+    const saved = flight && method !== 'delete'
+      ? { ...response, id: response.itinerary_id, flight_id: response.id }
+      : response
+    const updated = items.value.filter((entry) => entry.id !== calendarId)
     if (method !== 'delete') updated.push(saved)
     items.value = updated.sort((a, b) => a.day_index - b.day_index || a.sort_order - b.sort_order)
     current.plan_version = method === 'delete' ? version + 1 : saved.plan_version
     current.routes_need_recalculation = true
     scheduleReport.value = null
     if (method === 'delete') {
-      if (selected.value?.id === item.id) selected.value = null
+      if (selected.value?.id === calendarId) selected.value = null
     } else {
       selected.value = saved
       if (selectedDay.value) selectedDay.value = saved.day_index
@@ -229,6 +262,24 @@ async function changeItinerary(method, item, data) {
     if (e.response?.status === 401) await requireLogin()
   } finally {
     writingPlan.value = false
+  }
+}
+
+async function loadFlight() {
+  flightDetail.value = null
+  flightError.value = ''
+  const item = selected.value
+  flightLoading.value = !!item?.flight_id
+  if (!item?.flight_id || !trip.value) return
+  try {
+    const { data } = await api.get(`trips/${trip.value.id}/flights/${item.flight_id}/`)
+    if (selected.value === item) flightDetail.value = data
+  } catch (e) {
+    if (selected.value !== item) return
+    flightError.value = tripError(e)
+    if (e.response?.status === 401) await requireLogin()
+  } finally {
+    if (selected.value === item) flightLoading.value = false
   }
 }
 
@@ -254,6 +305,7 @@ watch(() => route.params.id, load, { immediate: true })
 watch(() => route.query.destination, (value) => {
   if (tripDestinationQuery(value).destination && trip.value) load()
 })
+watch(selected, loadFlight)
 </script>
 <template>
   <section class="shell py-5">
@@ -343,6 +395,8 @@ watch(() => route.query.destination, (value) => {
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+              @click="openSchedule(null, null, true)"><AppIcon name="plane" :size="18" /> 수동 국제선 추가</button>
           </div>
         </div>
         <div class="tabs-row" role="group" aria-label="여행 일차">
@@ -398,6 +452,7 @@ watch(() => route.query.destination, (value) => {
             :key="item.id"
             class="itinerary-row w-100 border-0 bg-white text-start"
             :aria-pressed="selected?.id === item.id"
+            :disabled="writingPlan"
             @click="browseItem(item)"
           >
             <span class="time-chip">{{
@@ -409,10 +464,11 @@ watch(() => route.query.destination, (value) => {
           <p v-if="!filteredItems.some((item) => item.day_index === day)" class="text-secondary mt-3 mb-0">등록된 일정이 없어요.</p>
         </div>
       </section>
-      <section v-if="editingSchedule" class="panel">
+      <section v-if="editingSchedule" ref="schedulePanel" class="panel" tabindex="-1">
         <TripItineraryForm
-          :key="draftItem?.id ?? selectedPlace?.id ?? 'new'" :trip="trip" :items="items" :item="draftItem"
-          :destination="selectedPlace" :initial-day="selectedDay || 1"
+          :key="`${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? selectedPlace?.id ?? 'new'}`"
+          :trip="trip" :items="items" :item="draftItem"
+          :destination="selectedPlace" :flight="editingFlight" :initial-day="selectedDay || 1"
           :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
           @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
         />
@@ -439,11 +495,25 @@ watch(() => route.query.destination, (value) => {
             {{ selected.start_date || '날짜 미정' }} ({{ selected.start_timezone }}) ~ {{ selected.end_date || '날짜 미정' }} ({{ selected.end_timezone }})
           </p>
           <p v-if="selected.private_note">{{ selected.private_note }}</p>
+          <ApiNotice v-if="selected.kind === 'FLIGHT'" :loading="flightLoading" :error="flightError" @retry="loadFlight" />
+          <dl v-if="flightDetail" class="small">
+            <dt>출발 공항 → 도착 공항</dt>
+            <dd>{{ flightDetail.departure_airport }} → {{ flightDetail.arrival_airport }}</dd>
+            <template v-if="flightDetail.flight_number">
+              <dt>항공편명</dt><dd>{{ flightDetail.flight_number }}</dd>
+            </template>
+            <dt>실제 이동시간</dt><dd>{{ flightDuration }}</dd>
+            <template v-if="flightDetail.estimated_amount != null">
+              <dt>예상 비용</dt><dd>{{ amount(flightDetail.estimated_amount, flightDetail.currency_code) }}</dd>
+            </template>
+          </dl>
           <RouterLink v-if="selected.destination_id" class="d-inline-block mb-3"
             :to="{ name: 'destination-detail', params: { id: selected.destination_id } }">연결된 관광지 보기</RouterLink>
-          <div v-if="selected.kind !== 'FLIGHT' && !removingItem" class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
+          <div v-if="!removingItem" class="d-flex flex-wrap gap-2">
+            <button v-if="selected.kind !== 'FLIGHT'" type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
               @click="openSchedule(selected)">일정 수정</button>
+            <button v-else type="button" class="btn btn-outline-secondary btn-sm" :disabled="!flightDetail || writingPlan || deleting || scheduleConflict"
+              @click="openSchedule(flightDetail, null, true)">항공 일정 수정</button>
             <button type="button" class="btn btn-outline-danger btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
               @click="confirmScheduleRemoval(selected)">일정 삭제</button>
           </div>
