@@ -148,3 +148,10 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 여행 설정 API를 연결하고 본인 선호 관광 유형을 B 추천 점수에 반영했다. 전체 Django 테스트 124개, Vue 빌드, 빈 DB 양방향 migration 순서, 실계정 API를 사용하는 격리 브라우저 시나리오를 검증했다.
 - 개발 DB의 누락된 accounts.0002를 적용했다. 실제 관광지 500개는 키 미설정으로 미완료이며, 여행/일정/지출 백엔드와 지도/공유 등은 연동 대기다.
 - [화면별 구현·검증·미완료 범위](frontend-design.md), [B 상세 재점검과 push 준비](progress-b.md)를 참조한다. 이번 변경의 commit/push는 실행하지 않았다.
+
+## 2026-12-13 · 여행 CRUD (12/12 계획 W1-04)
+
+- A 담당 `Trip`·`TripCity`를 추가하고 B의 도시·통화 마스터를 참조한다. 새 여행에 방문 도시를 순서대로 저장한다. 출발 도시를 생략한 경우 한국을 기준으로 국내/해외를 구분한다. 공개 코스 출처 FK는 공유 코스 모델 도입 시 적용한다.
+- `GET/POST /api/v1/trips/`와 `GET/PATCH/DELETE /api/v1/trips/{tid}/`를 구현했다. 세션 및 CSRF를 적용하고 타인 여행은 404를 반환한다. 수정·삭제는 버전이 일치할 때만 트랜잭션 안에서 실행한다.
+- `city_ids`는 생성 입력 및 조회 응답에 사용한다. 생성 후 방문 도시 수정은 중첩 도시 API를 사용한다. 경로에 영향을 주는 여행 정보는 `routes_need_recalculation`을 표시한다.
+- Django `check`, `makemigrations --check --dry-run`, 여행 CRUD 테스트 6건을 통과했다.
