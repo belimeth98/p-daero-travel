@@ -4,6 +4,8 @@ from rest_framework import serializers, status
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.response import Response
 
+from transport.segments import invalidate_segments
+
 from .models import Itinerary, Trip, TripCity
 from .scheduling import TIMING_FIELDS, resolve_times
 from .serializers import TripCitySerializer, TripSerializer
@@ -57,6 +59,8 @@ class TripDetailView(OwnedTripView):
             serializer.save(routes_need_recalculation=trip.routes_need_recalculation or changes_route)
             if old_period != (trip.start_date, trip.duration_days):
                 self.update_itinerary_dates(trip)
+            if changes_route:
+                invalidate_segments(trip, all_routes=True)
         return Response(serializer.data)
 
     def check_departure_usage(self, trip, new_city):

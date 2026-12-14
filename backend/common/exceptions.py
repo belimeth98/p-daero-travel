@@ -45,7 +45,7 @@ def api_exception_handler(exc, context):
 
     if isinstance(exc, (NotAuthenticated, AuthenticationFailed)):
         response.status_code = 401
-    error = CSRF_ERROR if isinstance(exc, CsrfRejected) else None
+    error = CSRF_ERROR if isinstance(exc, CsrfRejected) else getattr(exc, "api_error", None)
     fields = None
     if isinstance(exc, ValidationError):
         fields = exc.detail if isinstance(exc.detail, dict) else {"non_field_errors": exc.detail}

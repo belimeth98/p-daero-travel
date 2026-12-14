@@ -55,8 +55,6 @@ async function submit() {
     if (status === 401) {
       auth.account = null
       loginRequired.value = true
-    } else if (status === 404 && e.config?.url === 'transport/search/') {
-      error.value = '교통편 조회 서버 연결을 준비하고 있어요.'
     } else if (status === 429) {
       error.value = '조회 요청이 많아요. 잠시 후 다시 시도해 주세요.'
     } else if (status === 504 || e.response?.data?.error?.code === 'UPSTREAM_TIMEOUT') {

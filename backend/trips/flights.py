@@ -5,6 +5,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from destinations.models import Currency
+from transport.segments import invalidate_segments
 
 from .itineraries import ItinerarySerializer, ItineraryView, require_deletion_confirmation
 from .models import FlightSchedule, Itinerary
@@ -96,6 +97,7 @@ class FlightCollectionView(ItineraryView):
             serializer = self.get_serializer(data=request.data, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
             serializer.save(trip=trip)
+            invalidate_segments(trip)
             return self.respond_to_change(serializer, trip, response_status=status.HTTP_201_CREATED)
 
 
@@ -118,6 +120,7 @@ class FlightDetailView(ItineraryView):
             serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
             serializer.save()
+            invalidate_segments(trip, itinerary_id=item.pk)
             return self.respond_to_change(serializer, trip)
 
     def delete(self, request, tid, pk):
@@ -126,4 +129,5 @@ class FlightDetailView(ItineraryView):
             item = self.get_flight_itinerary(trip, pk)
             require_deletion_confirmation(request, item)
             item.delete()
+            invalidate_segments(trip)
         return Response(status=status.HTTP_204_NO_CONTENT)
