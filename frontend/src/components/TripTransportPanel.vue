@@ -3,16 +3,21 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import TransportLocationFields from './TransportLocationFields.vue'
 import TransportResults from './TransportResults.vue'
-import { roadModes, timetableModes } from '../api/transport.js'
-import { buildSegmentOverrides, searchTripRoutes, tripRouteError } from '../api/tripTransport.js'
+import { roadModes, timetableModes, transportCost, transportDistance, transportDuration, transportMode } from '../api/transport.js'
+import {
+  buildSegmentOverrides, routePlanConflict, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
+} from '../api/tripTransport.js'
 
 const props = defineProps({
   trip: { type: Object, required: true },
   from: { type: Object, required: true },
   to: { type: Object, required: true },
+  segment: { type: Object, default: null },
+  loadingSegment: Boolean,
+  readError: { type: String, default: '' },
   disabled: Boolean,
 })
-const emit = defineEmits(['session-expired', 'plan-conflict'])
+const emit = defineEmits(['session-expired', 'plan-conflict', 'saving', 'saved', 'retry'])
 
 const emptyLocation = (name) => ({ name, latitude: '', longitude: '', externalId: '' })
 const draft = reactive({
@@ -25,37 +30,82 @@ const expanded = ref(false)
 const pending = ref(false)
 const error = ref('')
 const result = ref(null)
+const selectedId = ref('')
+const saving = ref(false)
+const saveNotice = ref('')
 const allowedModes = computed(() => props.trip.allowed_modes ?? [])
 const allows = (mode) => !allowedModes.value.length || allowedModes.value.includes(mode)
 const hasRoadModes = computed(() => Object.keys(roadModes).some(allows))
 const allowedTimetables = computed(() => Object.entries(timetableModes).filter(([mode]) => allows(mode)))
 const timetable = computed(() => timetableModes[draft.mode])
 let disposed = false
-onBeforeUnmount(() => { disposed = true })
+let searched
+onBeforeUnmount(() => {
+  disposed = true
+  if (saving.value) emit('saving', false)
+})
+
+function clearComparison() {
+  searched = null
+  result.value = null
+  selectedId.value = ''
+}
 
 watch([draft, () => props.trip.plan_version], () => {
-  result.value = null
+  clearComparison()
   error.value = ''
 })
 
 async function compare() {
-  if (pending.value || props.disabled) return
+  if (pending.value || saving.value || props.disabled) return
   pending.value = true
   error.value = ''
-  result.value = null
+  saveNotice.value = ''
+  clearComparison()
   const version = props.trip.plan_version
   try {
     const query = buildSegmentOverrides(draft, props.from, allowedModes.value)
     const data = { from_itinerary_id: props.from.id, to_itinerary_id: props.to.id, ...(query && { query }) }
     const response = await searchTripRoutes(props.trip.id, version, data)
-    if (!disposed && props.trip.plan_version === version) result.value = response
+    if (disposed || props.trip.plan_version !== version) return
+    verifyRouteVersion(response, version)
+    searched = { version, data }
+    result.value = response
   } catch (e) {
     if (disposed || props.trip.plan_version !== version) return
     if (e.response?.status === 401) emit('session-expired')
-    if (e.response?.status === 409) emit('plan-conflict')
+    if (routePlanConflict(e)) emit('plan-conflict')
     error.value = tripRouteError(e)
   } finally {
     pending.value = false
+  }
+}
+
+async function save() {
+  if (pending.value || saving.value || props.disabled || searched?.version !== props.trip.plan_version) return
+  const option = result.value?.options.find((item) => item.option_id === selectedId.value)
+  if (option?.selection_allowed !== true) return
+  const { version, data } = searched
+  const tripId = props.trip.id
+  saving.value = true
+  error.value = ''
+  saveNotice.value = ''
+  emit('saving', true)
+  try {
+    const segment = await saveTripRoute(tripId, version, data, option.option_id)
+    if (disposed || props.trip.plan_version !== version) return
+    clearComparison()
+    saveNotice.value = '이동 구간을 여행 일정에 저장했어요.'
+    emit('saved', { tripId, version, segment })
+  } catch (e) {
+    if (disposed || props.trip.plan_version !== version) return
+    if (e.response?.status === 401) emit('session-expired')
+    if (e.response?.status === 409) clearComparison()
+    if (routePlanConflict(e)) emit('plan-conflict')
+    error.value = tripRouteError(e)
+  } finally {
+    saving.value = false
+    if (!disposed) emit('saving', false)
   }
 }
 </script>
@@ -66,14 +116,32 @@ async function compare() {
     <span class="segment-icon"><AppIcon name="train" :size="23" /></span>
     <span class="flex-fill">
       <strong class="d-block">이전 일정 → 현재 일정 이동</strong>
-      <small class="text-secondary">{{ from.title }} → {{ to.title }}</small>
+      <small class="d-block text-secondary">{{ from.title }} → {{ to.title }}</small>
+      <small v-if="segment?.status === 'STALE'" class="d-block text-secondary">
+        {{ transportMode(segment) }} · 재조회 필요
+      </small>
+      <small v-else-if="segment" class="d-block text-secondary">
+        {{ transportMode(segment) }} · 소요 {{ transportDuration(segment.duration_sec) }}
+        <template v-if="segment.distance_m != null"> ({{ transportDistance(segment.distance_m) }})</template>
+        · 비용 {{ transportCost(segment, segment.mode) }}
+      </small>
+      <small v-else-if="loadingSegment" class="d-block text-secondary">저장된 교통편 확인 중…</small>
+      <small v-else-if="!readError" class="d-block text-secondary">교통편 미선택</small>
     </span>
     <span class="segment-chevron" aria-hidden="true">{{ expanded ? '⌄' : '›' }}</span>
   </button>
+  <p v-if="saveNotice" class="small mt-2 mb-0" role="status">{{ saveNotice }}</p>
+  <div v-if="readError" class="mt-2 small" role="alert">
+    {{ readError }}
+    <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="disabled" @click="emit('retry')">다시 불러오기</button>
+  </div>
 
   <div v-show="expanded" id="trip-segment-compare" class="mt-3">
+    <p v-if="segment && segment.status === 'UNVERIFIED'" class="small text-secondary">
+      교통편은 저장됐어요. 공급원에서 저장할 수 있는 정보만 표시돼요.
+    </p>
     <form :aria-busy="pending" @submit.prevent="compare">
-      <fieldset class="d-grid gap-3" :disabled="pending || disabled">
+      <fieldset class="d-grid gap-3" :disabled="pending || saving || disabled">
         <label class="d-grid gap-1">조회할 위치
           <select v-model="draft.mode" class="form-select">
             <option value="">일정에 등록된 위치</option>
@@ -97,7 +165,21 @@ async function compare() {
       </fieldset>
     </form>
     <p v-if="error" class="alert alert-danger mt-3 mb-0" role="alert">{{ error }}</p>
-    <TransportResults v-if="result" :result="result" embedded />
+    <form v-if="result" :aria-busy="saving" @submit.prevent="save">
+      <fieldset :disabled="saving || disabled" aria-label="일정에 저장할 교통편">
+        <TransportResults :result="result" embedded>
+          <template #action="{ option }">
+            <label v-if="option.selection_allowed === true" class="d-flex align-items-center gap-2 mt-2 small">
+              <input v-model="selectedId" type="radio" name="trip-route-option" :value="option.option_id" class="form-check-input mt-0" />
+              {{ transportMode(option) }} 선택
+            </label>
+            <p v-else class="small text-secondary mt-2 mb-0">이 후보는 저장할 수 없어요.</p>
+          </template>
+        </TransportResults>
+        <button v-if="result.options.some((option) => option.selection_allowed === true)" type="submit" class="btn btn-primary btn-sm"
+          :disabled="!selectedId || saving || disabled">{{ saving ? '저장 중…' : '선택한 교통편 저장' }}</button>
+      </fieldset>
+    </form>
   </div>
 </template>
 

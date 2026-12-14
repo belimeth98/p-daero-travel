@@ -1,4 +1,5 @@
 import { api, initializeCsrf } from './client.js'
+import { amount } from './viewHelpers.js'
 
 export const roadModes = { CAR: '자동차', WALK: '도보', TRANSIT: '대중교통' }
 export const fuelTypes = {
@@ -12,6 +13,40 @@ export const timetableModes = {
   RAIL: { label: '열차', locationType: 'STATION', codeLabel: '역 코드' },
   BUS: { label: '버스', locationType: 'TERMINAL', codeLabel: '터미널 코드' },
   FLIGHT: { label: '국내항공', locationType: 'AIRPORT', codeLabel: '공항 코드' },
+}
+
+const serviceLabels = { EXPRESS_BUS: '고속버스', INTERCITY_BUS: '시외버스', CITY_BUS: '시내버스' }
+const priceLabels = { REFERENCE: '참고', ESTIMATE: '예상' }
+const koreanClock = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+})
+const distance = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 })
+
+export function transportTime(value) {
+  const timestamp = value ? Date.parse(value) : NaN
+  return Number.isFinite(timestamp) ? koreanClock.format(timestamp) : '미확인'
+}
+
+export function transportDuration(seconds) {
+  if (seconds == null) return '미확인'
+  const minutes = Math.ceil(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  return hours ? `${hours}시간 ${minutes % 60}분` : `${minutes}분`
+}
+
+export function transportDistance(meters) {
+  return meters == null ? '미확인' : `${distance.format(meters / 1000)} km`
+}
+
+export function transportMode(option) {
+  return serviceLabels[option.transport_service_type] ?? roadModes[option.mode] ?? timetableModes[option.mode]?.label ?? '기타 교통편'
+}
+
+export function transportCost(cost, mode) {
+  if (cost?.amount == null || !cost.currency_code) return '미확인'
+  const scope = cost.cost_basis === 'PER_PERSON' ? '1인 기준'
+    : cost.cost_basis === 'GROUP' ? (mode === 'CAR' ? '1대 기준' : '일행 전체') : null
+  return [amount(cost.amount, cost.currency_code), scope, priceLabels[cost.price_kind]].filter(Boolean).join(' · ')
 }
 
 function makeLocation(input, label, timetable) {
