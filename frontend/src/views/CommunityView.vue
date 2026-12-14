@@ -1,0 +1,258 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { boards, dateLabel, issue, posts } from '../api/community'
+import { useAuthStore } from '../stores/auth'
+import AppIcon from '../components/AppIcon.vue'
+import ApiNotice from '../components/ApiNotice.vue'
+
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const page = computed(() => Math.max(1, Number.parseInt(route.query.page) || 1))
+const search = ref('')
+const data = ref(null)
+const loading = ref(false)
+const error = ref('')
+let request = 0
+function filter(update) {
+  router.push({
+    name: 'community',
+    query: { ...route.query, page: undefined, ...update },
+  })
+}
+async function load() {
+  const id = ++request
+  loading.value = true
+  error.value = ''
+  data.value = null
+  search.value = String(route.query.search || '')
+  try {
+    const result = await posts({
+      ...route.query,
+      page: page.value,
+      page_size: 10,
+    })
+    if (id === request) data.value = result.data
+  } catch (e) {
+    if (id === request) error.value = issue(e)
+  } finally {
+    if (id === request) loading.value = false
+  }
+}
+watch(() => route.fullPath, load, { immediate: true })
+</script>
+<template>
+  <div class="workspace shell">
+    <aside class="app-sidebar">
+      <nav aria-label="게시판">
+        <button
+          v-for="(label, key) in { '': '전체 글', ...boards }"
+          :key="key"
+          class="sidebar-link"
+          :class="{
+            selected:
+              !route.query.mine && (route.query.board_type || '') === key,
+          }"
+          @click="filter({ board_type: key || undefined, mine: undefined })"
+        >
+          <AppIcon
+            :name="
+              { REVIEW: 'pin', KNOWHOW: 'compass', FREE: 'users' }[key] ||
+              'note'
+            "
+          />{{ label }}
+        </button>
+        <button
+          v-if="auth.account"
+          class="sidebar-link"
+          :class="{ selected: route.query.mine }"
+          @click="filter({ mine: 'true', board_type: undefined })"
+        >
+          <AppIcon name="user" />내가 쓴 글
+        </button>
+      </nav>
+    </aside>
+    <section class="workspace-main">
+      <header class="page-heading">
+        <div>
+          <h1>커뮤니티</h1>
+          <p>여행 후기와 나만의 노하우를 나눠 보세요.</p>
+        </div>
+        <RouterLink
+          class="btn btn-primary"
+          :to="
+            auth.account
+              ? '/community/new'
+              : { name: 'login', query: { next: '/community/new' } }
+          "
+          ><AppIcon name="edit" />글쓰기</RouterLink
+        >
+      </header>
+      <form
+        class="toolbar"
+        role="search"
+        @submit.prevent="filter({ search: search.trim() || undefined })"
+      >
+        <div class="input-group">
+          <input
+            v-model="search"
+            class="form-control"
+            aria-label="게시글 검색"
+            placeholder="제목 또는 내용 검색"
+            maxlength="200"
+            type="search"
+          /><button class="btn btn-secondary">
+            <AppIcon name="search" :size="20" />검색
+          </button>
+        </div>
+        <select
+          class="form-select"
+          aria-label="게시글 정렬"
+          :value="route.query.ordering || 'recent'"
+          @change="filter({ ordering: $event.target.value })"
+        >
+          <option value="recent">최신순</option>
+          <option value="oldest">오래된순</option>
+        </select>
+      </form>
+      <ApiNotice :loading="loading" :error="error" @retry="load" />
+      <div v-if="data" class="panel">
+        <p class="text-secondary mb-2" role="status">
+          {{
+            route.query.mine
+              ? '내가 쓴 글'
+              : boards[route.query.board_type] || '전체 글'
+          }}
+          {{ data.count }}개
+        </p>
+        <RouterLink
+          v-for="item in data.results"
+          :key="item.id"
+          :to="'/community/' + item.id"
+          class="post-row"
+        >
+          <span class="status-tag">{{ boards[item.board_type] }}</span>
+          <strong
+            ><AppIcon
+              v-if="item.visibility === 'PRIVATE'"
+              name="lock"
+              :size="16"
+            />
+            {{ item.title }}</strong
+          >
+          <small
+            >{{ item.author_nickname }} ·
+            {{ dateLabel(item.created_at) }}</small
+          >
+          <span class="count">댓글 {{ item.comment_count }}</span>
+        </RouterLink>
+        <div v-if="!data.count" class="text-center py-5">
+          <AppIcon name="note" :size="42" />
+          <h2 class="h4 mt-3">
+            {{
+              route.query.search ? '검색 결과가 없어요' : '아직 게시글이 없어요'
+            }}
+          </h2>
+          <p>
+            {{
+              route.query.search
+                ? '다른 검색어를 입력해 보세요.'
+                : '첫 여행 이야기를 들려주세요.'
+            }}
+          </p>
+        </div>
+        <nav
+          v-if="data.previous || data.next"
+          class="d-flex align-items-center justify-content-center gap-3 mt-4"
+          aria-label="게시글 페이지"
+        >
+          <button
+            class="btn btn-outline-secondary"
+            :disabled="!data.previous"
+            @click="filter({ page: page - 1 })"
+          >
+            이전</button
+          >{{ page }} / {{ Math.ceil(data.count / 10) }}
+          <button
+            class="btn btn-outline-secondary"
+            :disabled="!data.next"
+            @click="filter({ page: page + 1 })"
+          >
+            다음
+          </button>
+        </nav>
+      </div>
+      <RouterLink
+        v-if="error || route.query.search"
+        class="d-inline-block mt-3"
+        to="/community"
+        >전체 글 보기</RouterLink
+      >
+    </section>
+  </div>
+</template>
+<style scoped>
+.sidebar-link {
+  border: 0;
+  background-color: transparent;
+  width: 100%;
+}
+.sidebar-link.selected,
+.sidebar-link:hover {
+  background: var(--accent);
+}
+.toolbar {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.toolbar .input-group {
+  max-width: 480px;
+  flex: 1 1 250px;
+}
+.toolbar select {
+  width: auto;
+}
+.post-row {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr) minmax(0, auto) 70px;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.post-row:hover strong {
+  text-decoration: underline;
+}
+.post-row small,
+.count {
+  color: var(--muted);
+  font-size: 14px;
+}
+.status-tag {
+  justify-self: start;
+}
+@media (max-width: 960px) {
+  .sidebar-link {
+    width: auto;
+  }
+  .post-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .post-row strong {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .count {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+</style>

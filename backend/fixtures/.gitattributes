@@ -1,0 +1,3 @@
+# Keep fixture bytes consistent with the SHA-256 recorded in its manifest on Windows.
+kr_destinations.json text eol=lf
+kr_destinations.manifest.json text eol=lf
