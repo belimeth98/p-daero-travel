@@ -4,11 +4,12 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from integrations.adapters.domestic.road import ROAD_POLICIES
 from transport.models import RouteSegment
-from trips.models import Itinerary, Trip
+from trips.models import FlightSchedule, Itinerary, Trip
 
 from .test_route_search import NOW, route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
@@ -19,9 +20,11 @@ class TripRouteApiTestCase(TripApiTestCase):
         super().setUp()
         self.trip = self.create_trip()
         self.start = Itinerary.objects.create(trip_id=self.trip["id"], city=self.seoul, title="출발",
-                                              day_index=1, end_day_index=1, sort_order=1)
+                                              day_index=1, end_day_index=1, sort_order=1,
+                                              start_timezone=self.seoul.timezone, end_timezone=self.seoul.timezone)
         self.end = Itinerary.objects.create(trip_id=self.trip["id"], city=self.seoul, title="도착",
-                                            day_index=1, end_day_index=1, sort_order=2)
+                                            day_index=1, end_day_index=1, sort_order=2,
+                                            start_timezone=self.seoul.timezone, end_timezone=self.seoul.timezone)
         self.search_url = reverse("trip-route-search", args=[self.trip["id"]])
         self.selection_url = reverse("trip-route-selection", args=[self.trip["id"]])
 
@@ -62,6 +65,11 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
         self.assertEqual(response.data["schedule_snapshot"]["departure_location"], {"external_id": "A"})
         self.assertEqual(adapter.search.call_count, 2)
         self.assertFalse(Trip.objects.get(pk=self.trip["id"]).routes_need_recalculation)
+        routes = self.client.get(reverse("trip-route-list", args=[self.trip["id"]]))
+        self.assertEqual(routes.data["results"][0]["id"], response.data["id"])
+        summary = self.client.get(reverse("trip-route-summary", args=[self.trip["id"]]))
+        self.assertEqual(summary.data["cost"]["subtotal"], "0.0000")
+        self.assertEqual(summary.data["missing_count"], 0)
         self.assertEqual(self.client.put(self.selection_url, {**body, "option_id": token}, format="json").status_code, 409)
 
     def test_changed_expired_or_tampered_candidate_never_persists(self):
@@ -162,3 +170,102 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
         response = self.client.post(self.search_url, body, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("arrival_deadline", response.data["error"]["fields"])
+
+
+class TripRouteReadTests(TripRouteApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.list_url = reverse("trip-route-list", args=[self.trip["id"]])
+        self.summary_url = reverse("trip-route-summary", args=[self.trip["id"]])
+
+    def add_item(self, *, day_index=2, sort_order=1, **updates):
+        params = {"day_index": day_index, "end_day_index": day_index, "sort_order": sort_order,
+                  "city": self.seoul, "title": "추가 일정", "start_timezone": self.seoul.timezone,
+                  "end_timezone": self.seoul.timezone, **updates}
+        return Itinerary.objects.create(trip_id=self.trip["id"], **params)
+
+    def save_segment(self, start, end, **updates):
+        data = {"mode": "RAIL", "provider": "TAGO", "party_size_snapshot": 1, "query_fingerprint": "test",
+                "status": "VALID", **updates}
+        return RouteSegment.objects.create(from_itinerary=start, to_itinerary=end, **data)
+
+    def test_summary_partial_totals_zero_stale_missing_and_group_currency(self):
+        Trip.objects.filter(pk=self.trip["id"]).update(party_size=2)
+        onward = self.add_item()
+        evening = self.add_item(sort_order=2)
+        final = self.add_item(sort_order=3)
+        self.save_segment(self.start, self.end, distance_m=500, duration_sec=70, amount=0,
+                          currency=self.krw, cost_status="PROVIDED", cost_basis="PER_PERSON", party_size_snapshot=2)
+        self.save_segment(self.end, onward, distance_m=700, duration_sec=90, amount=200,
+                          currency=self.krw, cost_status="PROVIDED", cost_basis="PER_PERSON", party_size_snapshot=2)
+        self.save_segment(onward, evening, distance_m=9000, duration_sec=400, amount=1200, currency=self.krw,
+                          cost_status="PROVIDED", cost_basis="GROUP", party_size_snapshot=2, status="STALE")
+        response = self.client.get(self.summary_url)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["segment_count"], 4)
+        self.assertEqual((response.data["selected_count"], response.data["missing_count"],
+                          response.data["stale_count"]), (3, 1, 1))
+        self.assertEqual(response.data["distance_m"], {"subtotal": 1200, "known_count": 2, "unknown_count": 2})
+        self.assertEqual(response.data["duration_sec"]["subtotal"], 160)
+        self.assertEqual(response.data["cost"]["subtotal"], "400.0000")
+        self.save_segment(evening, final, amount=150, currency=self.jpy, cost_status="PROVIDED",
+                          cost_basis="PER_PERSON", party_size_snapshot=2)
+        second_day = self.client.get(self.summary_url, {"day_index": 2}).data
+        self.assertIsNone(second_day["cost"]["subtotal"])
+        self.assertEqual(second_day["cost"]["unknown_count"], 2)
+        first_day = self.client.get(self.list_url, {"day_index": 1}).data
+        self.assertEqual(first_day["count"], 2)
+        self.assertEqual(first_day["results"][0]["amount"], "0.0000")
+        self.assertEqual(self.client.get(self.summary_url, {"day_index": 9}).status_code, 400)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.list_url).status_code, 404)
+        self.assertEqual(self.client.get(self.summary_url).status_code, 404)
+
+    def test_changed_itinerary_only_stales_adjacent_selections_and_new_item_displaces_pair(self):
+        middle = self.add_item(day_index=1, sort_order=4)
+        last = self.add_item()
+        first_segment = self.save_segment(self.start, self.end)
+        affected_segment = self.save_segment(self.end, middle)
+        onward_segment = self.save_segment(middle, last)
+        url = reverse("itinerary-detail", args=[self.trip["id"], self.start.pk])
+        response = self.client.patch(url, {"private_note": "개인 메모", "expected_plan_version": 1}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        first_segment.refresh_from_db()
+        self.assertEqual(first_segment.status, "VALID")
+        url = reverse("itinerary-detail", args=[self.trip["id"], self.end.pk])
+        response = self.client.patch(url, {
+            "local_start_time": "12:00", "local_end_time": "13:00", "expected_plan_version": 2,
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        for obj, expected in ((first_segment, "STALE"), (affected_segment, "STALE"), (onward_segment, "VALID")):
+            obj.refresh_from_db()
+            self.assertEqual(obj.status, expected)
+        create_url = reverse("itinerary-list", args=[self.trip["id"]])
+        response = self.client.post(create_url, {
+            "city_id": self.seoul.pk, "title": "중간 추가", "day_index": 1, "sort_order": 3, "expected_plan_version": 3,
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertFalse(RouteSegment.objects.filter(pk=affected_segment.pk).exists())
+        response = self.client.patch(self.trip_url(self.trip), {"party_size": 3, "expected_plan_version": 4},
+                                     format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["routes_need_recalculation"])
+        onward_segment.refresh_from_db()
+        self.assertEqual(onward_segment.status, "STALE")
+
+    def test_summary_uses_flight_arrival_day_and_omits_flight_cost_and_expired_routes(self):
+        flight = self.add_item(day_index=1, sort_order=3, end_day_index=2, kind="FLIGHT")
+        FlightSchedule.objects.create(itinerary=flight, arrival_city=self.tokyo, departure_airport="ICN",
+                                      arrival_airport="HND", estimated_amount=50000, currency=self.krw)
+        last = self.add_item()
+        self.save_segment(flight, last, duration_sec=100, amount=0, currency=self.krw,
+                          cost_status="PROVIDED", cost_basis="GROUP")
+        self.save_segment(self.start, self.end, expires_at=timezone.now() - timedelta(seconds=1))
+        whole = self.client.get(self.summary_url).data
+        self.assertEqual(whole["cost"]["subtotal"], "0.0000")
+        self.assertEqual(whole["stale_count"], 1)
+        first = self.client.get(self.list_url, {"day_index": 1}).data
+        self.assertEqual(first["results"][0]["status"], "STALE")
+        second = self.client.get(self.summary_url, {"day_index": 2}).data
+        self.assertEqual(second["segment_count"], 1)
+        self.assertEqual(second["duration_sec"]["subtotal"], 100)

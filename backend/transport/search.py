@@ -78,10 +78,18 @@ def route_cost(option):
 def same_currency_group_cost(cost, currency, party_size):
     if cost is None or cost.amount is None or cost.currency_code != currency:
         return None
-    if cost.cost_basis == CostBasis.PER_PERSON:
-        return cost.amount * party_size
-    if cost.cost_basis == CostBasis.GROUP and cost.party_size in {None, party_size}:
-        return cost.amount
+    if cost.cost_basis == CostBasis.GROUP and cost.party_size not in {None, party_size}:
+        return None
+    return group_amount(cost.amount, cost.cost_basis, party_size)
+
+
+def group_amount(amount, cost_basis, party_size):
+    if amount is None:
+        return None
+    if cost_basis == CostBasis.PER_PERSON:
+        return amount * party_size
+    if cost_basis == CostBasis.GROUP:
+        return amount
     return None
 
 

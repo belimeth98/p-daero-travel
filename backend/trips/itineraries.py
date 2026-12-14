@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from destinations.catalog import TOURAPI_POLICY, catalog_queryset
 from destinations.models import Destination
 from integrations.policies import DataUse
+from transport.segments import invalidate_segments
 
 from .models import Itinerary, TripCity
 from .scheduling import TIMING_FIELDS, day_date, resolve_times, validate_schedule
@@ -147,6 +148,7 @@ class ItineraryCollectionView(ItineraryView):
             serializer = self.get_serializer(data=request.data, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
             serializer.save(trip=trip)
+            invalidate_segments(trip)
             return self.respond_to_change(serializer, trip, response_status=status.HTTP_201_CREATED)
 
 
@@ -162,13 +164,20 @@ class ItineraryDetailView(ItineraryView):
 
     def patch(self, request, tid, pk):
         trip = self.get_trip()
-        with change_plan(trip, expected_version(request), recalculate=True):
+        with change_plan(trip, expected_version(request)):
             item = self.get_itinerary(trip, pk)
             if item.kind == Itinerary.Kind.FLIGHT:
                 raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 수정해 주세요."})
             serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
+            route_fields = {*TIMING_FIELDS, "city", "trip_city", "destination", "kind", "is_fixed", "status", "sort_order"}
+            changes_route = any(getattr(item, field) != value
+                                for field, value in serializer.validated_data.items() if field in route_fields)
             serializer.save()
+            if changes_route:
+                invalidate_segments(trip, itinerary_id=item.pk)
+                trip.routes_need_recalculation = True
+                trip.save(update_fields=["routes_need_recalculation"])
             return self.respond_to_change(serializer, trip)
 
     def delete(self, request, tid, pk):
@@ -179,6 +188,7 @@ class ItineraryDetailView(ItineraryView):
                 raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 삭제해 주세요."})
             require_deletion_confirmation(request, item)
             item.delete()
+            invalidate_segments(trip)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

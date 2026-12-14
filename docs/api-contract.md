@@ -36,6 +36,7 @@
 - 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
 - `POST /api/v1/transport/search/`는 세션·CSRF 및 `RouteQueryDTO`로 공급원 후보를 조회한다. 응답에 `recommended`, `alternatives`, `options`, `unranked`, `warnings`, `provider_errors`가 있다. 비용은 동일 통화의 일행 전체 비용으로 비교하고, 대기 포함 기준이 같고 계산이 허용된 경우에만 시간 50%, 비용 35%, 환승 15%를 적용한다. 요건 위반 후보는 제외하고 미확인 후보에는 사유와 선택 가능 여부를 표시한다.
 - 여행 구간의 `route-search/`와 `route-segments/selection/`은 `from_itinerary_id`, `to_itinerary_id`, `expected_plan_version`과 선택적인 `query` 변경값을 받는다. 선택할 때 같은 조회 조건과 `route-search/`가 발급한 `option_id`를 전송한다. ID의 유효 기간은 5분이며 공급원 재조회에서 조건이나 후보가 바뀌면 409 `OPTION_CHANGED`를 반환한다. 성공 응답에는 저장한 구간과 새 `plan_version`이 포함된다.
+- `GET /api/v1/trips/{tid}/route-segments/`는 저장한 구간을 페이지로 반환한다. `route-summary/`는 활성 인접 구간의 선택·미선택·갱신 필요 개수와 거리·시간·일행 전체 비용 각각의 부분합 및 확인·미확인 개수를 반환한다. 두 경로의 `day_index`는 출발 일정이 끝난 현지 일차를 기준으로 한다. 갱신이 필요한 구간은 합계에서 제외하며, 전부 미확인인 항목의 부분합은 `null`이다.
 
 ## B 지역·관광지 REST 연결
 

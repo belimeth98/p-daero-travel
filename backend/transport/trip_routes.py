@@ -3,6 +3,7 @@ from decimal import Decimal
 from itertools import pairwise
 
 from django.core import signing
+from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
@@ -15,11 +16,13 @@ from common.enums import AmountStatus, CostBasis, SegmentStatus, TimeType
 from destinations.catalog import catalog_queryset
 from destinations.models import Currency
 from integrations.policies import DataUse
+from trips.itineraries import DayFilterSerializer
 from trips.models import Itinerary, Trip
 from trips.versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
 
 from .models import RouteSegment
-from .search import route_cost, search_routes
+from .search import group_amount, route_cost, search_routes
+from .segments import active_itineraries, active_pairs, effective_status, trip_segments, update_recalculation_flag
 from .views import check_upstream, route_query
 
 
@@ -44,6 +47,7 @@ class SelectionSerializer(PairSerializer):
 class SegmentSerializer(serializers.ModelSerializer):
     amount = serializers.DecimalField(max_digits=18, decimal_places=4, allow_null=True, read_only=True)
     currency_code = serializers.CharField(source="currency_id", allow_null=True, read_only=True)
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = RouteSegment
@@ -54,13 +58,8 @@ class SegmentSerializer(serializers.ModelSerializer):
             "cost_basis", "party_size_snapshot", "includes_waiting", "fetched_at", "expires_at", "status",
         ]
 
-
-def active_itineraries(trip):
-    return trip.itineraries.exclude(status=Itinerary.Status.CANCELLED).order_by("day_index", "sort_order", "id")
-
-
-def trip_segments(trip):
-    return RouteSegment.objects.filter(from_itinerary__trip=trip, to_itinerary__trip=trip)
+    def get_status(self, segment):
+        return effective_status(segment, self.context.get("now") or timezone.now())
 
 
 def itinerary_pair(trip, data):
@@ -219,15 +218,6 @@ def segment_values(candidate, query):
     }
 
 
-def update_recalculation_flag(trip):
-    active_pairs = set(pairwise(active_itineraries(trip).values_list("pk", flat=True)))
-    fresh_pairs = set(trip_segments(trip).exclude(status=SegmentStatus.STALE).values_list(
-        "from_itinerary_id", "to_itinerary_id",
-    ))
-    trip.routes_need_recalculation = not active_pairs.issubset(fresh_pairs)
-    trip.save(update_fields=["routes_need_recalculation"])
-
-
 class TripRouteView(OwnedTripView):
     serializer_class = PairSerializer
 
@@ -273,3 +263,76 @@ class TripRouteSelectionView(TripRouteView):
             )
             update_recalculation_flag(trip)
         return Response({**SegmentSerializer(segment).data, "plan_version": trip.plan_version})
+
+
+class TripRouteReadView(TripRouteView):
+    serializer_class = SegmentSerializer
+
+    def get_day(self, trip, request):
+        filters = DayFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        day = filters.validated_data.get("day_index")
+        if day is not None and day > trip.duration_days:
+            raise serializers.ValidationError({"day_index": "여행 기간 안의 일차를 선택해 주세요."})
+        return day
+
+    def segments(self, trip, day):
+        queryset = trip_segments(trip).exclude(from_itinerary__status=Itinerary.Status.CANCELLED).exclude(
+            to_itinerary__status=Itinerary.Status.CANCELLED,
+        ).order_by("from_itinerary__day_index", "from_itinerary__sort_order", "pk")
+        if day is not None:
+            queryset = queryset.filter(from_itinerary__end_day_index=day)
+        return queryset
+
+
+class TripRouteListView(TripRouteReadView):
+    @transaction.atomic
+    def get(self, request, tid):
+        trip = self.get_trip()
+        day = self.get_day(trip, request)
+        segments = self.paginate_queryset(self.segments(trip, day))
+        data = self.get_serializer(segments, many=True, context={"now": timezone.now()}).data
+        response = self.get_paginated_response(data)
+        response.data["plan_version"] = trip.plan_version
+        return response
+
+
+def subtotal(values, segment_count, *, money=False):
+    known = [value for value in values if value is not None]
+    amount = sum(known) if known else None
+    return {
+        "subtotal": str(amount) if money and amount is not None else amount,
+        "known_count": len(known), "unknown_count": segment_count - len(known),
+    }
+
+
+def segment_group_cost(segment, currency, party_size):
+    if segment.party_size_snapshot != party_size or segment.currency_id != currency:
+        return None
+    return group_amount(segment.amount, segment.cost_basis, party_size)
+
+
+class TripRouteSummaryView(TripRouteReadView):
+    @transaction.atomic
+    def get(self, request, tid):
+        trip = self.get_trip()
+        day = self.get_day(trip, request)
+        pairs = active_pairs(trip, day)
+        count = len(pairs)
+        now = timezone.now()
+        # Current itinerary adjacency is the boundary for totals.
+        selected = [segment for segment in self.segments(trip, day)
+                    if (segment.from_itinerary_id, segment.to_itinerary_id) in pairs]
+        fresh = [segment for segment in selected if effective_status(segment, now) != SegmentStatus.STALE]
+        return Response({
+            "plan_version": trip.plan_version, "day_index": day, "segment_count": count,
+            "selected_count": len(selected), "missing_count": count - len(selected),
+            "stale_count": len(selected) - len(fresh),
+            "distance_m": subtotal((segment.distance_m for segment in fresh), count),
+            "duration_sec": subtotal((segment.duration_sec for segment in fresh), count),
+            "cost": {
+                **subtotal((segment_group_cost(segment, trip.base_currency_id, trip.party_size)
+                            for segment in fresh), count, money=True),
+                "currency_code": trip.base_currency_id, "cost_basis": CostBasis.GROUP,
+            },
+        })
