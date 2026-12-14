@@ -26,8 +26,11 @@ TAGO_POLICY = ProviderPolicy(
         "costs.amount", "costs.currency_code", "costs.cost_type", "costs.cost_basis", "costs.price_kind",
         "costs.amount_status",
     }),
-    display_fields=frozenset({"schedule", "costs", "duration_sec", "verification_status", "fetched_at"}),
-    calculation_fields=frozenset({"costs", "duration_sec"}),
+    display_fields=frozenset({
+        "schedule", "costs", "duration_sec", "transfer_count", "includes_waiting",
+        "time_type", "verification_status", "fetched_at",
+    }),
+    calculation_fields=frozenset({"costs", "duration_sec", "transfer_count", "schedule.arrival_at"}),
 )
 
 
@@ -197,6 +200,7 @@ class TagoAdapter(DomesticAdapter):
             provider=self.provider, mode=self.service.mode, requested_mode=self.service.mode,
             transport_service_type=self.service.service_type, origin=query.origin, destination=query.destination,
             duration_sec=int((arrive - depart).total_seconds()), time_type=TimeType.SCHEDULED, schedule=schedule,
+            includes_waiting=False, transfer_count=0,
             costs=[fare], verification_status=(VerificationStatus.VERIFIED if amount is not None
                                               else VerificationStatus.PARTIAL), fetched_at=now,
         )

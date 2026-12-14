@@ -34,7 +34,7 @@
 - `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
 - `search_locations(LocalSearchQuery)`는 Kakao Local 키워드 또는 주소 검색을 교통 경로 입력의 `LocationDTO` 목록으로 반환한다. 공급원 ID와 좌표는 요청 중 사용하며, 영구 보관이나 캐시에 사용하지 않는다.
 - 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
-- 이 서비스는 공급원별 조회와 비용 계산을 제공한다. 여행의 교통 후보 통합 비교 및 선택 REST API는 W2-04의 후속 범위다.
+- `POST /api/v1/transport/search/`는 세션·CSRF 및 `RouteQueryDTO`로 공급원 후보를 조회한다. 응답에 `recommended`, `alternatives`, `options`, `unranked`, `warnings`, `provider_errors`가 있다. 비용은 동일 통화의 일행 전체 비용으로 비교하고, 대기 포함 기준이 같고 계산이 허용된 경우에만 시간 50%, 비용 35%, 환승 15%를 적용한다. 요건 위반 후보는 제외하고 미확인 후보에는 사유와 선택 가능 여부를 표시한다.
 
 ## B 지역·관광지 REST 연결
 

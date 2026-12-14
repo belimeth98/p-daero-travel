@@ -7,7 +7,7 @@ from integrations.policies import ProviderPolicy
 from .common import AdapterFailure, DomesticAdapter, krw_cost, nonnegative, option_id, whole_number
 
 
-ROUTE_FIELDS = frozenset({"distance_m", "duration_sec", "mode", "verification_status", "fetched_at"})
+ROUTE_FIELDS = frozenset({"distance_m", "duration_sec", "mode", "verification_status", "fetched_at", "time_type"})
 ROAD_POLICIES = {
     "KAKAO_MOBILITY": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs", "fuel_estimate", "total_cost"},
                                      calculation_fields=frozenset({"distance_m", "costs"})),
