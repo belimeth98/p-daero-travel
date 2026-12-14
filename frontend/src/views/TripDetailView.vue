@@ -5,9 +5,11 @@ import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import TripItineraryForm from '../components/TripItineraryForm.vue'
+import TripTransportPanel from '../components/TripTransportPanel.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
+import { activeItineraries } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
 const router = useRouter()
 const auth = useAuthStore()
@@ -42,6 +44,12 @@ const scheduleConflict = ref(false)
 const checkingSchedule = ref(false)
 const scheduleReport = ref(null)
 const validationError = ref('')
+const linkedInfo = ref(null)
+const activeItems = computed(() => activeItineraries(items.value))
+const previous = computed(() => {
+  const index = activeItems.value.findIndex((item) => item.id === selected.value?.id)
+  return index > 0 ? activeItems.value[index - 1] : null
+})
 const warningLabels = {
   TIME_UNVERIFIED: '시각 미정',
   OPENING_HOURS_UNVERIFIED: '영업시간 미확인',
@@ -83,6 +91,21 @@ function browseItem(item) {
   selected.value = item
   editingSchedule.value = false
   removingItem.value = null
+}
+
+async function showTransport() {
+  editingSchedule.value = false
+  if (!previous.value) {
+    const next = activeItems.value[1]
+    if (next) {
+      if (filterCity.value && filterCity.value !== next.city_id) filterCity.value = ''
+      setDay(next.day_index)
+      browseItem(next)
+    }
+  }
+  await nextTick()
+  linkedInfo.value?.focus({ preventScroll: true })
+  linkedInfo.value?.scrollIntoView({ block: 'nearest' })
 }
 
 async function openSchedule(item = null, place = null, flight = false) {
@@ -376,9 +399,9 @@ watch(selected, loadFlight)
             class="sidebar-link selected"
             :to="`/trips/${route.params.id}`"
             ><AppIcon name="calendar" />일정 관리</RouterLink
-          ><RouterLink class="sidebar-link" to="/transport"
-            ><AppIcon name="train" />교통편</RouterLink
-          ><RouterLink class="sidebar-link" to="/destinations"
+          ><button type="button" class="sidebar-link w-100 border-0 bg-transparent text-start" :disabled="writingPlan"
+            @click="showTransport"><AppIcon name="train" />교통편</button>
+          <RouterLink class="sidebar-link" to="/destinations"
             ><AppIcon name="pin" />관광지</RouterLink
           ><RouterLink
             class="sidebar-link"
@@ -534,14 +557,19 @@ watch(selected, loadFlight)
         <p v-if="scheduleError && !editingSchedule" class="alert alert-danger mt-3" role="alert">{{ scheduleError }}</p>
         <button v-if="scheduleConflict" type="button" class="btn btn-outline-secondary" @click="load">최신 정보 불러오기</button>
         <hr />
-        <h3>연계 정보</h3>
-        <div class="d-flex gap-2 flex-wrap mt-3">
-          <RouterLink to="/transport" class="btn btn-outline-secondary btn-sm"
-            >교통편</RouterLink
-          ><RouterLink to="/destinations" class="btn btn-accent btn-sm"
-            >관광지 탐색</RouterLink
-          >
-        </div>
+        <section ref="linkedInfo" tabindex="-1" aria-labelledby="trip-linked-info">
+          <h3 id="trip-linked-info">연계 정보</h3>
+          <div class="d-flex gap-2 flex-wrap my-3">
+            <span class="btn btn-primary btn-sm" aria-current="true">교통편</span>
+            <RouterLink to="/destinations" class="btn btn-outline-secondary btn-sm">관광지 탐색</RouterLink>
+          </div>
+          <TripTransportPanel v-if="previous" :key="`${trip.id}-${previous.id}-${selected.id}`"
+            :trip="trip" :from="previous" :to="selected" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+            @session-expired="requireLogin" @plan-conflict="scheduleConflict = true" />
+          <p v-else class="text-secondary small mb-0">
+            {{ selected?.status === 'CANCELLED' ? '취소된 일정에는 이동 구간을 연결할 수 없어요.' : '이전 일정이 있는 항목을 선택해 교통편을 비교해 보세요.' }}
+          </p>
+        </section>
       </section>
     </div>
   </section>
