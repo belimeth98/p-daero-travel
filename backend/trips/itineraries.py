@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
-from destinations.catalog import TOURAPI_POLICY, catalog_queryset
+from destinations.catalog import catalog_policy, catalog_queryset
 from destinations.models import Destination
 from integrations.policies import DataUse
 
@@ -70,7 +70,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
             if destination.city_id != city.pk:
                 raise serializers.ValidationError({"destination_id": "일정과 같은 도시의 관광지를 선택해 주세요."})
         if current is None and "title" not in attrs:
-            if destination is None or not TOURAPI_POLICY.allows("name", DataUse.PERSIST):
+            if destination is None or not catalog_policy(destination.provider).allows("name", DataUse.PERSIST):
                 raise serializers.ValidationError({"title": "일정 이름을 입력해 주세요."})
             attrs["title"] = destination.name
         return self.validate_schedule_fields(attrs)

@@ -10,7 +10,9 @@ import TripListView from '../views/TripListView.vue'
 import TripCreateView from '../views/TripCreateView.vue'
 import TripDetailView from '../views/TripDetailView.vue'
 import ExpenseView from '../views/ExpenseView.vue'
-import FeaturePendingView from '../views/FeaturePendingView.vue'
+import CommunityView from '../views/CommunityView.vue'
+import PostDetailView from '../views/PostDetailView.vue'
+import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
 
 export default createRouter({
@@ -42,9 +44,11 @@ export default createRouter({
     {
       path: '/community',
       name: 'community',
-      component: FeaturePendingView,
-      props: { title: '커뮤니티' },
+      component: CommunityView,
     },
+    { path: '/community/new', name: 'post-create', component: PostEditorView },
+    { path: '/community/:id(\\d+)', name: 'post-detail', component: PostDetailView },
+    { path: '/community/:id(\\d+)/edit', name: 'post-edit', component: PostEditorView },
     {
       path: '/transport',
       name: 'transport',

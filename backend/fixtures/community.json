@@ -1,0 +1,100 @@
+[
+  {
+    "model": "accounts.user",
+    "pk": 913001,
+    "fields": {
+      "username": "pdaero_demo_1",
+      "nickname": "바다산책",
+      "password": "!disabled-demo",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "accounts.user",
+    "pk": 913002,
+    "fields": {
+      "username": "pdaero_demo_2",
+      "nickname": "기차여행자",
+      "password": "!disabled-demo",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "community.post",
+    "pk": 913001,
+    "fields": {
+      "author": 913001,
+      "board_type": "REVIEW",
+      "title": "아침에 걸어본 부산 바닷길",
+      "body": "일찍 출발해서 바다를 보며 걸었어요. 돌아오는 길에는 시장에서 아침을 먹었습니다.",
+      "visibility": "PUBLIC",
+      "created_at": "2026-12-13T03:00:00Z",
+      "updated_at": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "community.comment",
+    "pk": 913001,
+    "fields": {
+      "author": 913002,
+      "post": 913001,
+      "body": "저도 다음에는 아침에 걸어 봐야겠어요!",
+      "created_at": "2026-12-13T03:00:00Z",
+      "updated_at": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "community.post",
+    "pk": 913002,
+    "fields": {
+      "author": 913002,
+      "board_type": "KNOWHOW",
+      "title": "환승 시간은 여유 있게 잡아요",
+      "body": "처음 가는 역에서는 플랫폼을 찾는 시간을 따로 잡으니 짐이 많아도 여유가 있었어요.",
+      "visibility": "PUBLIC",
+      "created_at": "2026-12-13T03:00:00Z",
+      "updated_at": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "community.comment",
+    "pk": 913002,
+    "fields": {
+      "author": 913001,
+      "post": 913002,
+      "body": "저는 역 안에서 쓸 지도를 미리 확인해 둬요.",
+      "created_at": "2026-12-13T03:00:00Z",
+      "updated_at": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "community.post",
+    "pk": 913003,
+    "fields": {
+      "author": 913001,
+      "board_type": "FREE",
+      "title": "비 오는 날에는 어디로 가세요?",
+      "body": "주말에 비 예보가 있어서 실내에서 즐길 만한 곳을 찾고 있어요.",
+      "visibility": "PUBLIC",
+      "created_at": "2026-12-13T03:00:00Z",
+      "updated_at": "2026-12-13T03:00:00Z"
+    }
+  },
+  {
+    "model": "community.comment",
+    "pk": 913003,
+    "fields": {
+      "author": 913002,
+      "post": 913003,
+      "body": "작은 전시관과 독립서점을 묶어서 다녀보세요.",
+      "created_at": "2026-12-13T03:00:00Z",
+      "updated_at": "2026-12-13T03:00:00Z"
+    }
+  }
+]

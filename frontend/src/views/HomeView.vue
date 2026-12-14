@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { boards, posts } from '../api/community'
 import { RouterLink, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 const router = useRouter(),
@@ -7,6 +8,16 @@ const router = useRouter(),
   country = ref('JP'),
   search = ref('')
 const accountDeactivated = router.options.history.state.accountDeactivated === true
+const recent = ref([])
+const boardMessage = ref('여행 이야기를 불러오고 있어요.')
+onMounted(async () => {
+  try {
+    recent.value = (await posts({page_size:3})).data.results
+    boardMessage.value = '첫 여행 이야기를 들려주세요.'
+  } catch {
+    boardMessage.value = '지금은 최신 글을 불러올 수 없어요.'
+  }
+})
 const featured = [
   {
     name: '제주',
@@ -147,18 +158,24 @@ function find() {
       </section>
       <section>
         <div class="section-heading">
-          <h2>다른 여행자들의 추천 코스</h2>
+          <h2>다른 여행자들의 이야기</h2>
           <RouterLink to="/community"
             >더보기 <AppIcon name="chevron" :size="17"
           /></RouterLink>
         </div>
-        <div class="course-empty">
+        <div v-if="recent.length" class="panel">
+          <RouterLink v-for="item in recent" :key="item.id" :to="'/community/'+item.id" class="story-link">
+            <span class="status-tag">{{boards[item.board_type]}}</span>
+            <strong class="text-truncate">{{item.title}}</strong>
+            <AppIcon name="chevron" :size="18"/>
+          </RouterLink>
+        </div>
+        <div v-else class="course-empty">
           <span class="icon-tile accent-tint"
             ><AppIcon name="route" :size="35"
           /></span>
           <div>
-            <h3>함께 나눌 여행을 기다려요</h3>
-            <p>공유된 코스를 둘러보는 공간을 준비하고 있어요.</p>
+            <p role="status">{{boardMessage}}</p>
             <RouterLink to="/community" class="text-link"
               >커뮤니티 보기 →</RouterLink
             >
@@ -175,3 +192,8 @@ function find() {
     </section>
   </div>
 </template>
+<style scoped>
+.story-link{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:17px 0;text-decoration:none;color:var(--ink)}
+.story-link + .story-link{border-top:1px solid var(--line)}
+.story-link:hover strong{text-decoration:underline}
+</style>
