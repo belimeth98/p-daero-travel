@@ -69,7 +69,23 @@ npm.cmd run dev
 
 본문 Pretendard는 로컬 파일, 제목 세방고딕은 고정 버전 CDN 웹폰트입니다. 세방고딕 로딩에는 인터넷 연결이 필요합니다. 그라데이션 배경을 사용하지 않습니다.
 
-12월 12일 목표인 실제 관광지 500개 수집은 아직 완료되지 않았습니다. `backend/.env`의 `DATA_GO_KR_KEY`에 사용 가능한 키를 로컬로 설정한 뒤 backend 폴더에서 실행합니다. 키는 Git/채팅에 올리지 않습니다.
+### 국내 관광지 697곳 불러오기 (NF1303)
+
+공공데이터포털의 [전국관광지정보표준데이터](https://www.data.go.kr/data/15021141/standard.do) 251곳과 [전국박물관미술관정보표준데이터](https://www.data.go.kr/data/15017323/standard.do) 446곳을 포함합니다. 별도 API 키 없이 빈 DB에서 재현할 수 있습니다. 가상환경을 활성화한 뒤 `backend`에서 실행합니다.
+
+```powershell
+python manage.py migrate
+python manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json
+python manage.py check_destination_data --minimum 500
+```
+
+지역 마스터가 이미 있으면 `fixtures/regions.json`을 생략하세요. 관광지 파일에는 국내 도시 18개도 포함됩니다. 기존 DB에서 같은 자연키의 도시·장소를 직접 편집했다면 재적재 시 해당 설정이 초기화될 수 있습니다. `/destinations`에서 검색한 뒤 로그인하면 찜과 맞춤 추천을 이용할 수 있습니다.
+
+데이터 갱신 시 위 두 페이지에서 JSON 파일을 각각 받아 `python manage.py build_standard_fixture sites.json museums.json`을 실행합니다. 원본은 저장소 밖에 두고, 생성된 `fixtures/kr_destinations.json`과 `fixtures/kr_destinations.manifest.json`을 함께 검토하세요. 빌드 명령은 DB를 수정하지 않습니다. 기존 DB에 다시 적재해도 과거 파일에만 있던 행은 자동 삭제되지 않습니다.
+
+### 선택 사항 · TourAPI 추가 수집
+
+TourAPI를 별도로 사용할 때만 `backend/.env`의 `DATA_GO_KR_KEY`에 사용 가능한 키를 로컬로 설정한 뒤 backend 폴더에서 실행합니다. 키는 Git/채팅에 올리지 않습니다.
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py collect_tourapi --minimum 500 --limit 600
@@ -78,3 +94,16 @@ npm.cmd run dev
 ```
 
 실수집 fixture와 manifest는 생성 후 출처·제외 필드·수량을 확인합니다. 기본 지역 fixture의 18개 행이나 합성 테스트 데이터는 관광지 500개 기준에 포함하지 않습니다.
+
+## 커뮤니티와 해외 API 로컬 확인
+
+가상환경을 활성화한 뒤 `backend`에서 실행합니다.
+
+```powershell
+python manage.py migrate
+python manage.py test community tests.test_overseas
+```
+
+커뮤니티는 `/community`에서 확인합니다. **비어 있는 데모 DB에서만** 마이그레이션 후 `python manage.py loaddata fixtures/community.json`을 실행하세요. 로그인할 수 없는 합성 사용자 2명과 글 3건, 댓글 3건을 생성합니다. 고정 ID를 사용하므로 기존 DB에서는 같은 ID의 데이터를 덮어쓸 수 있습니다.
+
+해외 어댑터의 실제 호출에는 백엔드 환경 변수 `GOOGLE_MAPS_SERVER_KEY`가 필요합니다. 합성 테스트는 키 없이 실행할 수 있습니다. [지원 범위](docs/api-contract.md)와 [검증 현황](docs/validation.md)을 참고하세요.

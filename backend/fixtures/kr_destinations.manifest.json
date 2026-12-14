@@ -1,0 +1,46 @@
+{
+  "sources": {
+    "KR_TOURIST_SITE": {
+      "title": "지방자치단체 · 전국관광지정보표준데이터",
+      "source": "https://www.data.go.kr/data/15021141/standard.do",
+      "rows": 887
+    },
+    "KR_MUSEUM": {
+      "title": "지방자치단체 · 전국박물관미술관정보표준데이터",
+      "source": "https://www.data.go.kr/data/15017323/standard.do",
+      "rows": 1073
+    }
+  },
+  "generated_at": "2026-12-14T05:31:28.667979+00:00",
+  "destination_count": 697,
+  "city_count": 18,
+  "counts": {
+    "KR_MUSEUM": 446,
+    "KR_TOURIST_SITE": 251
+  },
+  "duplicates_removed": 112,
+  "outside_scope_or_invalid": 1151,
+  "city_scope": [
+    "서울특별시",
+    "부산광역시",
+    "대구광역시",
+    "인천광역시",
+    "광주광역시",
+    "대전광역시",
+    "울산광역시",
+    "세종특별자치시",
+    "제주특별자치도 제주시",
+    "제주특별자치도 서귀포시",
+    "강원특별자치도 강릉시",
+    "강원특별자치도 춘천시",
+    "경상북도 경주시",
+    "경상남도 거제시",
+    "경상남도 진주시",
+    "경기도 용인시",
+    "경기도 수원시",
+    "전북특별자치도 전주시"
+  ],
+  "sha256": "4e7b19a6be97c5007ca78b342d2ba13f1f6df79d06503693131d1a51f0144f57",
+  "external_id": "SHA-256(normalized name|address)[:24]",
+  "tourapi": false
+}

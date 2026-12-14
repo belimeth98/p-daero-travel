@@ -2,20 +2,31 @@
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from integrations.policies import DataUse, ProviderPolicy
+from integrations.policies import DENY_ALL, DataUse, ProviderPolicy
 from .models import Destination, Favorite
 
 CATEGORIES = {"ATTRACTION": "관광지", "CULTURE": "문화시설", "LEISURE": "레포츠"}
 # Basic factual fields only. Photos, descriptions, raw responses and AI export are excluded.
-# Evidence: https://www.data.go.kr/data/15101578/openapi.do (reviewed 2026-12-11).
-TOURAPI_FIELDS = frozenset({"external_id", "city", "name", "category_code", "address", "latitude", "longitude"})
-TOURAPI_POLICY = ProviderPolicy(persist_fields=TOURAPI_FIELDS, display_fields=TOURAPI_FIELDS,
-                               calculation_fields=frozenset({"city", "category_code"}))
+CATALOG_FIELDS = frozenset({"external_id", "city", "name", "category_code", "address", "latitude", "longitude"})
+CATALOG_POLICY = ProviderPolicy(persist_fields=CATALOG_FIELDS, display_fields=CATALOG_FIELDS,
+                                calculation_fields=frozenset({"city", "category_code"}))
+SOURCES = {
+    "TOURAPI": ("한국관광공사 TourAPI", "https://www.data.go.kr/data/15101578/openapi.do"),
+    "KR_TOURIST_SITE": ("지방자치단체 · 전국관광지정보표준데이터", "https://www.data.go.kr/data/15021141/standard.do"),
+    "KR_MUSEUM": ("지방자치단체 · 전국박물관미술관정보표준데이터", "https://www.data.go.kr/data/15017323/standard.do"),
+}
+
+
+def catalog_policy(provider):
+    return CATALOG_POLICY if provider in SOURCES else DENY_ALL
+
+
+TOURAPI_POLICY = catalog_policy("TOURAPI")
 
 
 def catalog_queryset(user=None):
     queryset = Destination.objects.filter(
-        provider="TOURAPI", is_active=True, name__isnull=False,
+        provider__in=tuple(SOURCES), is_active=True, name__isnull=False,
     ).exclude(name="").filter(
         Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
     ).filter(Q(city__isnull=True) | Q(city__is_enabled=True, city__country__is_enabled=True))
@@ -26,14 +37,14 @@ def catalog_queryset(user=None):
 
 
 def public_place(place):
+    attribution, url = SOURCES[place.provider]
     result = {"id": place.pk, "provider": place.provider,
               "country_code": place.city.country_id if place.city_id else None,
               "city_id": place.city_id, "city_name": place.city.name_ko if place.city_id else None,
               "fetched_at": place.fetched_at, "is_favorite": getattr(place, "is_favorite", False),
-              "attribution": "한국관광공사 TourAPI",
-              "source_url": "https://www.data.go.kr/data/15101578/openapi.do"}
+              "attribution": attribution, "source_url": url}
     for field in ("external_id", "name", "category_code", "address", "latitude", "longitude"):
-        if TOURAPI_POLICY.allows(field, DataUse.DISPLAY):
+        if catalog_policy(place.provider).allows(field, DataUse.DISPLAY):
             value = getattr(place, field)
             result[field] = str(value) if field in ("latitude", "longitude") and value is not None else value
     return result

@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 from destinations.catalog import CATEGORIES, catalog_queryset
+from destinations.standards import TYPES, fingerprint, local_id
 
 
 class Command(BaseCommand):
@@ -14,13 +15,17 @@ class Command(BaseCommand):
         for place in catalog_queryset().filter(city__isnull=False):
             if not place.name or not place.address or place.latitude is None or place.longitude is None:
                 continue
-            if not place.external_id.isdigit() or place.category_code not in CATEGORIES:
+            if place.provider in TYPES:
+                if (place.city.country_id != "KR" or place.category_code != TYPES[place.provider]
+                        or place.external_id != local_id(place.name, place.address)):
+                    continue
+            elif not place.external_id.isdigit() or place.category_code not in CATEGORIES:
                 continue
             place.full_clean()
-            fingerprint = (" ".join(place.name.split()).casefold(), " ".join(place.address.split()).casefold())
-            if fingerprint in seen:
+            key = fingerprint(place.name), fingerprint(place.address)
+            if key in seen:
                 continue
-            seen.add(fingerprint)
+            seen.add(key)
             count += 1
         if count < options["minimum"]:
             raise CommandError(f"유효 관광지 {count}개: 최소 {options['minimum']}개 미달입니다.")

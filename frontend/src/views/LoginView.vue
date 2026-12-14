@@ -10,6 +10,9 @@ const route = useRoute()
 const router = useRouter()
 const loginDestination = computed(() => {
   const next = route.query.next
+  if (typeof next === 'string' && /^\/community(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
+    return { path: next }
+  }
   if (next === 'transport') return { name: 'transport' }
   if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
     return { path: next, query: tripDestinationQuery(route.query.destination) }
@@ -18,6 +21,7 @@ const loginDestination = computed(() => {
   return { name: 'profile', hash: route.query.section === 'travel-settings' ? '#travel-settings' : '' }
 })
 const continueLabel = computed(() => {
+  if (loginDestination.value.path?.startsWith('/community')) return '커뮤니티로 가기'
   if (loginDestination.value.path) return '여행 화면으로 가기'
   if (loginDestination.value.name === 'profile') return '마이페이지로 가기'
   if (loginDestination.value.name === 'transport') return '교통편 검색으로 가기'

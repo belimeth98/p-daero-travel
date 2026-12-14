@@ -45,4 +45,20 @@
 - 로그인 필요: `PUT/DELETE destinations/{id}/favorite/`는 본문 없이 본인 세션으로 찜을 추가/삭제한다. PUT은 `{destination_id,is_favorite:true}`, DELETE는 204다. 동일 요청을 반복해도 중복 찜이 생기지 않는다. 세션 쓰기에는 CSRF가 필요하다.
 - `GET accounts/me/favorites/`는 본인의 찜을 페이지로 반환한다. 공급원 정책/활성 조건을 만족하지 않는 관광지는 available=false, destination=null로 가린다.
 - `GET destinations/recommendations/`는 목록 필터와 limit(최대 50)을 받으며 `{count,results}`를 반환한다. 본인의 TravelProfile 선호 유형 +3점과 같은 유형 찜 수를 합산하고 이미 찜한 장소를 제외한다. 각 결과는 score/reasons/personalized를 포함한다. 취향·찜이 없으면 검색 범위 내 기본 정렬을 사용하며 프로필을 새로 저장하지 않는다. 방문 이력은 아직 반영하지 않는다.
-- 관광지 표시 필드는 허용된 TOURAPI 카탈로그에서만 투영하며 attribution/source_url을 제공한다. 지역 서비스 지원은 실제 검증/정책이 연결되기 전 자동 조회 허용으로 간주하지 않는다. DTO v1.2 자체는 변경하지 않았다.
+- 관광지 표시 필드는 승인된 카탈로그에서만 투영하며 attribution/source_url을 제공한다. 지역 서비스 지원은 실제 검증/정책이 연결되기 전 자동 조회 허용으로 간주하지 않는다. DTO v1.2 자체는 변경하지 않았다.
+- 2026-12-14부터 TOURAPI 외에 KR_TOURIST_SITE(전국관광지정보표준데이터), KR_MUSEUM(전국박물관미술관정보표준데이터)도 허용한다. 표준데이터 external_id는 정규화한 이름과 주소의 SHA-256 앞 24자리로 만든 로컬 식별자다. 외부 API 요청에 사용하지 않는다. 찜·일정·후기 연결에는 기존과 같이 정수 id를 사용한다.
+
+## 커뮤니티와 해외 어댑터 (2026-12-14)
+
+| 경로 | 메서드 | 동작 |
+| --- | --- | --- |
+| `/api/v1/posts/` | GET, POST | 목록 조회, 글 작성 |
+| `/api/v1/posts/{id}/` | GET, PATCH, DELETE | 글 상세, 수정, 삭제 |
+| `/api/v1/posts/{id}/comments/` | GET, POST | 공개 글의 댓글 목록, 댓글 작성 |
+| `/api/v1/posts/{id}/comments/{cid}/` | PATCH, DELETE | 해당 글에 속한 댓글 수정, 삭제 |
+
+- 글은 `board_type`(REVIEW, KNOWHOW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
+- 목록은 공개 글을 반환한다. 로그인 후 `mine=true`로 비공개 글을 포함한 자신의 글을 조회한다. REMOVED는 노출하지 않는다. `board_type`, `search`(제목·본문), `ordering`(recent, oldest), `page`, `page_size`(최대 100)를 지원한다.
+- 서버 내부에서 `integrations.adapters.overseas.registry.build_registry()`로 등록한다. `GOOGLE_PLACES`는 PlaceQuery의 국가 코드와 검색어, 중심 좌표, 장소 ID 중 한 가지 검색 조건을 받는다. 지원 국가는 US, JP, AU, IT, CH, SG, TW, VN이다. 결과의 국가가 일치해야 하며 저장 허용 필드는 external_id로 제한한다.
+- `GOOGLE_ROUTES:WALK`, `GOOGLE_ROUTES:CAR`, `GOOGLE_ROUTES:TRANSIT`는 RouteQueryDTO를 받는다. 같은 지원 국가 내 경로만 처리하고 일본 대중교통은 수동 입력으로 안내한다. 운임 미확인은 null로 유지한다. 경로 좌표 요청은 기본으로 끄며 경로 데이터는 저장하지 않는다.
+- Google 공식 문서의 [텍스트 검색](https://developers.google.com/maps/documentation/places/web-service/text-search), [주변 검색](https://developers.google.com/maps/documentation/places/web-service/nearby-search), [장소 상세](https://developers.google.com/maps/documentation/places/web-service/place-details), [경로 계산](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes), [대중교통 경로](https://developers.google.com/maps/documentation/routes/transit-route)를 참고했다.

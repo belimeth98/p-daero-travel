@@ -7,6 +7,7 @@ urlpatterns = [
     path("api/v1/", include("destinations.urls")),
     path("api/v1/", include("trips.urls")),
     path("api/v1/", include("transport.urls")),
+    path("api/v1/", include("community.urls")),
 ]
 
 handler404 = "common.exceptions.not_found"
