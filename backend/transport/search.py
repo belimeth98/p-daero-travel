@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from common.dto import TransportOptionDTO
@@ -123,6 +123,9 @@ def evaluate(candidate, query):
             candidate.selection_allowed = False
     if option.verification_status == VerificationStatus.UNVERIFIED:
         candidate.reasons.append("ROUTE_UNVERIFIED")
+        candidate.selection_allowed = False
+    if option.expires_at is not None and option.expires_at <= datetime.now(UTC):
+        candidate.reasons.append("OPTION_EXPIRED")
         candidate.selection_allowed = False
     metrics = duration, cost, transfers
     if (not candidate.selection_allowed or option.verification_status == VerificationStatus.WALK_ONLY

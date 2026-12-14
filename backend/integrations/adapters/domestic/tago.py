@@ -20,7 +20,8 @@ PAGE_SIZE = 100
 MAX_PAGES = 5
 TAGO_POLICY = ProviderPolicy(
     persist_fields=frozenset({
-        "fetched_at", "schedule.route_ref", "schedule.service_number", "schedule.service_class",
+        "fetched_at", "duration_sec", "time_type", "transfer_count", "includes_waiting",
+        "schedule.route_ref", "schedule.service_number", "schedule.service_class",
         "schedule.operator", "schedule.departure_at", "schedule.arrival_at",
         "schedule.departure_location.external_id", "schedule.arrival_location.external_id",
         "costs.amount", "costs.currency_code", "costs.cost_type", "costs.cost_basis", "costs.price_kind",
