@@ -11,6 +11,7 @@ import TripCreateView from '../views/TripCreateView.vue'
 import TripDetailView from '../views/TripDetailView.vue'
 import ExpenseView from '../views/ExpenseView.vue'
 import FeaturePendingView from '../views/FeaturePendingView.vue'
+import TransportSearchView from '../views/TransportSearchView.vue'
 
 export default createRouter({
   history: createWebHistory(),
@@ -47,8 +48,7 @@ export default createRouter({
     {
       path: '/transport',
       name: 'transport',
-      component: FeaturePendingView,
-      props: { title: '교통편 검색' },
+      component: TransportSearchView,
     },
     { path: '/', name: 'home', component: HomeView },
     {

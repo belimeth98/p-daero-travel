@@ -29,6 +29,13 @@
 
 [외부 API 명세](https://app.notion.com/p/423d8af2d4a28061870fea8ae71733b1) · [Notion DTO 계약 §13](https://app.notion.com/p/42bd8af2d4a28020856edd5ed4063e7a) · [API 데이터 이용 및 저장 정책](https://app.notion.com/p/432d8af2d4a2801a8578cfbe2b274ca2)
 
+### 국내 교통 공급원 서비스
+
+- `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
+- `search_locations(LocalSearchQuery)`는 Kakao Local 키워드 또는 주소 검색을 교통 경로 입력의 `LocationDTO` 목록으로 반환한다. 공급원 ID와 좌표는 요청 중 사용하며, 영구 보관이나 캐시에 사용하지 않는다.
+- 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
+- 이 서비스는 공급원별 조회와 비용 계산을 제공한다. 여행의 교통 후보 통합 비교 및 선택 REST API는 W2-04의 후속 범위다.
+
 ## B 지역·관광지 REST 연결
 
 - 공개 GET: `countries/`, `countries/{code}/cities/`, `currencies/`, `cities/{id}/service-support/`, `destinations/`, `destinations/{id}/`.
