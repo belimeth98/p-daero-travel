@@ -68,6 +68,7 @@ watch(
                 'recommendations',
                 'favorites',
                 'destination-detail',
+                'assistant',
               ].includes(route.name),
             }"
           >
@@ -77,6 +78,7 @@ watch(
             <RouterLink to="/destinations">관광지 탐색</RouterLink
             ><RouterLink to="/recommendations">맞춤 추천</RouterLink
             ><RouterLink to="/favorites">찜한 여행지</RouterLink>
+          <RouterLink :to="{ name: 'assistant' }">여행 AI 대화</RouterLink>
           </div>
         </details>
         <RouterLink class="header-link" to="/trips">내 여행</RouterLink

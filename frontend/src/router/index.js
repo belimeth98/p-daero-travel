@@ -14,6 +14,7 @@ import CommunityView from '../views/CommunityView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
+import AssistantView from '../views/AssistantView.vue'
 
 export default createRouter({
   history: createWebHistory(),
@@ -54,6 +55,7 @@ export default createRouter({
       name: 'transport',
       component: TransportSearchView,
     },
+    { path: '/assistant', name: 'assistant', component: AssistantView },
     { path: '/', name: 'home', component: HomeView },
     {
       path: '/destinations',

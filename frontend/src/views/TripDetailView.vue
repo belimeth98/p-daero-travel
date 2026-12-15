@@ -384,7 +384,8 @@ watch(selected, loadFlight)
             class="sidebar-link"
             :to="`/trips/${route.params.id}/expenses`"
             ><AppIcon name="wallet" />예산·지출</RouterLink
-          >
+          ><RouterLink class="sidebar-link" :to="{ name: 'assistant', query: { trip: trip.id } }">
+            <AppIcon name="note" />AI 대화</RouterLink>
         </nav>
       </aside>
       <section class="panel">
