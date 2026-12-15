@@ -11,6 +11,7 @@ CATALOG_FIELDS = frozenset({"external_id", "city", "name", "category_code", "add
 CATALOG_POLICY = ProviderPolicy(persist_fields=CATALOG_FIELDS, display_fields=CATALOG_FIELDS,
                                 calculation_fields=frozenset({"city", "category_code"}))
 SOURCES = {
+    "WIKIDATA": ("Wikidata · CC0", "https://www.wikidata.org/wiki/"),
     "TOURAPI": ("한국관광공사 TourAPI", "https://www.data.go.kr/data/15101578/openapi.do"),
     "KR_TOURIST_SITE": ("지방자치단체 · 전국관광지정보표준데이터", "https://www.data.go.kr/data/15021141/standard.do"),
     "KR_MUSEUM": ("지방자치단체 · 전국박물관미술관정보표준데이터", "https://www.data.go.kr/data/15017323/standard.do"),
@@ -38,6 +39,8 @@ def catalog_queryset(user=None):
 
 def public_place(place):
     attribution, url = SOURCES[place.provider]
+    if place.provider == "WIKIDATA" and place.external_id.startswith("Q") and place.external_id[1:].isdigit():
+        url += place.external_id
     result = {"id": place.pk, "provider": place.provider,
               "country_code": place.city.country_id if place.city_id else None,
               "city_id": place.city_id, "city_name": place.city.name_ko if place.city_id else None,

@@ -1,0 +1,308 @@
+[
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "JP",
+        "jp-tokyo"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q57965",
+      "name": "도쿄 스카이트리",
+      "category_code": "ATTRACTION",
+      "latitude": "35.710056",
+      "longitude": "139.810722",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "JP",
+        "jp-tokyo"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q183536",
+      "name": "도쿄 타워",
+      "category_code": "ATTRACTION",
+      "latitude": "35.658611",
+      "longitude": "139.745556",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "JP",
+        "jp-tokyo"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q615183",
+      "name": "센소지",
+      "category_code": "ATTRACTION",
+      "latitude": "35.714556",
+      "longitude": "139.796639",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "US",
+        "us-new-york"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q160409",
+      "name": "센트럴 파크",
+      "category_code": "ATTRACTION",
+      "latitude": "40.782500",
+      "longitude": "-73.966111",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "US",
+        "us-new-york"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q9188",
+      "name": "엠파이어 스테이트 빌딩",
+      "category_code": "ATTRACTION",
+      "latitude": "40.748333",
+      "longitude": "-73.985556",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "AU",
+        "au-sydney"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q45178",
+      "name": "시드니 오페라 하우스",
+      "category_code": "CULTURE",
+      "latitude": "-33.857058",
+      "longitude": "151.214897",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "AU",
+        "au-sydney"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q54495",
+      "name": "시드니 하버 브리지",
+      "category_code": "ATTRACTION",
+      "latitude": "-33.852232",
+      "longitude": "151.210684",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "IT",
+        "it-rome"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q185382",
+      "name": "트레비 분수",
+      "category_code": "ATTRACTION",
+      "latitude": "41.900932",
+      "longitude": "12.483313",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "IT",
+        "it-rome"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q10285",
+      "name": "콜로세움",
+      "category_code": "ATTRACTION",
+      "latitude": "41.890278",
+      "longitude": "12.492222",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "CH",
+        "ch-zurich"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q684948",
+      "name": "그로스뮌스터",
+      "category_code": "ATTRACTION",
+      "latitude": "47.370000",
+      "longitude": "8.544167",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "CH",
+        "ch-zurich"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q685038",
+      "name": "취리히 미술관",
+      "category_code": "CULTURE",
+      "latitude": "47.370278",
+      "longitude": "8.548056",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "SG",
+        "sg-singapore"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q630135",
+      "name": "가든스 바이 더 베이",
+      "category_code": "ATTRACTION",
+      "latitude": "1.283319",
+      "longitude": "103.865270",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "SG",
+        "sg-singapore"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q752407",
+      "name": "싱가포르 플라이어",
+      "category_code": "ATTRACTION",
+      "latitude": "1.289389",
+      "longitude": "103.863222",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "TW",
+        "tw-taipei"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q83101",
+      "name": "타이베이 101",
+      "category_code": "ATTRACTION",
+      "latitude": "25.033611",
+      "longitude": "121.564722",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "TW",
+        "tw-taipei"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q540668",
+      "name": "국립고궁박물원",
+      "category_code": "CULTURE",
+      "latitude": "25.102222",
+      "longitude": "121.548611",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "VN",
+        "vn-hanoi"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q1151254",
+      "name": "호안끼엠 호수",
+      "category_code": "ATTRACTION",
+      "latitude": "21.028889",
+      "longitude": "105.852500",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  },
+  {
+    "model": "destinations.destination",
+    "fields": {
+      "city": [
+        "VN",
+        "vn-hanoi"
+      ],
+      "provider": "WIKIDATA",
+      "external_id": "Q1186043",
+      "name": "하노이 오페라 하우스",
+      "category_code": "CULTURE",
+      "latitude": "21.024167",
+      "longitude": "105.857778",
+      "fetched_at": "2026-12-14T09:35:35Z",
+      "created_at": "2026-12-14T09:35:35Z",
+      "updated_at": "2026-12-14T09:35:35Z"
+    }
+  }
+]

@@ -10,7 +10,12 @@ import TripListView from '../views/TripListView.vue'
 import TripCreateView from '../views/TripCreateView.vue'
 import TripDetailView from '../views/TripDetailView.vue'
 import ExpenseView from '../views/ExpenseView.vue'
+import VisitsView from '../views/VisitsView.vue'
 import CommunityView from '../views/CommunityView.vue'
+import PublicProfileView from '../views/PublicProfileView.vue'
+import ChallengesView from '../views/ChallengesView.vue'
+import CourseView from '../views/CourseView.vue'
+import ChecklistView from '../views/ChecklistView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
@@ -24,8 +29,16 @@ export default createRouter({
     return el ? { el } : false
   },
   routes: [
+    { path: '/users/:id(\\d+)', name: 'public-profile', component: PublicProfileView },
+    { path: '/challenges', name: 'challenges', component: ChallengesView },
+    { path: '/challenges/:id(\\d+)', name: 'challenge', component: ChallengesView },
+    { path: '/trips/:id(\\d+)/share', name: 'course-share', component: CourseView },
+    { path: '/trips/:id(\\d+)/checklist', name: 'checklist', component: ChecklistView },
+    { path: '/courses', name: 'courses', component: CommunityView },
+    { path: '/courses/:id(\\d+)', name: 'course', component: CourseView },
     { path: '/trips', name: 'trips', component: TripListView },
     { path: '/trips/new', name: 'trip-create', component: TripCreateView },
+    { path: '/trips/:id(\\d+)/visits', name: 'visits', component: VisitsView },
     {
       path: '/trips/:id(\\d+)/edit',
       name: 'trip-edit',

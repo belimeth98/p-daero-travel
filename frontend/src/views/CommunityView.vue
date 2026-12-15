@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boards, dateLabel, issue, posts } from '../api/community'
+import { api } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
+const courses = computed(() => route.name === 'courses')
 const router = useRouter()
 const page = computed(() => Math.max(1, Number.parseInt(route.query.page) || 1))
 const search = ref('')
@@ -16,9 +18,11 @@ const loading = ref(false)
 const error = ref('')
 let request = 0
 function filter(update) {
+  const switchBoard = 'board_type' in update || 'mine' in update
   router.push({
-    name: 'community',
-    query: { ...route.query, page: undefined, ...update },
+    name: courses.value && !switchBoard ? 'courses' : 'community',
+    query: { ...(switchBoard && courses.value ? {} : route.query), page: undefined,
+      ...(switchBoard ? { following: undefined } : {}), ...update },
   })
 }
 async function load() {
@@ -28,7 +32,9 @@ async function load() {
   data.value = null
   search.value = String(route.query.search || '')
   try {
-    const result = await posts({
+    const result = courses.value ? await api.get('courses/', {
+      params: { ...route.query, page: page.value, page_size: 10, sort: route.query.ordering || 'recent' },
+    }) : await posts({
       ...route.query,
       page: page.value,
       page_size: 10,
@@ -52,7 +58,7 @@ watch(() => route.fullPath, load, { immediate: true })
           class="sidebar-link"
           :class="{
             selected:
-              !route.query.mine && (route.query.board_type || '') === key,
+              !courses && !route.query.mine && !route.query.following && (route.query.board_type || '') === key,
           }"
           @click="filter({ board_type: key || undefined, mine: undefined })"
         >
@@ -63,6 +69,16 @@ watch(() => route.fullPath, load, { immediate: true })
             "
           />{{ label }}
         </button>
+        <RouterLink class="sidebar-link" :class="{ selected: courses }" to="/courses">
+          <AppIcon name="route" />공유 코스
+        </RouterLink>
+        <RouterLink class="sidebar-link" to="/challenges">
+          <AppIcon name="flag" />여행 챌린지
+        </RouterLink>
+        <RouterLink v-if="auth.account" class="sidebar-link" :class="{ selected: route.query.following }"
+          to="/community?following=true">
+          <AppIcon name="users" />팔로잉 소식
+        </RouterLink>
         <button
           v-if="auth.account"
           class="sidebar-link"
@@ -71,15 +87,19 @@ watch(() => route.fullPath, load, { immediate: true })
         >
           <AppIcon name="user" />내가 쓴 글
         </button>
+        <RouterLink v-if="auth.account" class="sidebar-link" :to="'/users/' + auth.account.id">
+          <AppIcon name="user" />내 공개 프로필
+        </RouterLink>
       </nav>
     </aside>
     <section class="workspace-main">
       <header class="page-heading">
         <div>
-          <h1>커뮤니티</h1>
-          <p>여행 후기와 나만의 노하우를 나눠 보세요.</p>
+          <h1>{{ courses ? '공유 코스' : '커뮤니티' }}</h1>
+          <p>{{ courses ? '마음에 드는 코스를 내 여행에 담아 일정을 바꿔 보세요.' : '여행 후기와 나만의 노하우를 나눠 보세요.' }}</p>
         </div>
-        <RouterLink
+        <RouterLink v-if="courses" to="/trips" class="btn btn-primary">내 여행에서 공유하기</RouterLink>
+        <RouterLink v-else
           class="btn btn-primary"
           :to="
             auth.account
@@ -99,7 +119,7 @@ watch(() => route.fullPath, load, { immediate: true })
             v-model="search"
             class="form-control"
             aria-label="게시글 검색"
-            placeholder="제목 또는 내용 검색"
+            :placeholder="courses ? '코스 제목, 내용, 도시 검색' : '제목 또는 내용 검색'"
             maxlength="200"
             type="search"
           /><button class="btn btn-secondary">
@@ -114,13 +134,14 @@ watch(() => route.fullPath, load, { immediate: true })
         >
           <option value="recent">최신순</option>
           <option value="oldest">오래된순</option>
+          <option v-if="courses" value="popular">가져온 사람 많은 순</option>
         </select>
       </form>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
       <div v-if="data" class="panel">
         <p class="text-secondary mb-2" role="status">
           {{
-            route.query.mine
+            courses ? '공유 코스' : route.query.following ? '팔로잉 소식' : route.query.mine
               ? '내가 쓴 글'
               : boards[route.query.board_type] || '전체 글'
           }}
@@ -129,10 +150,10 @@ watch(() => route.fullPath, load, { immediate: true })
         <RouterLink
           v-for="item in data.results"
           :key="item.id"
-          :to="'/community/' + item.id"
+          :to="(courses ? '/courses/' : '/community/') + item.id"
           class="post-row"
         >
-          <span class="status-tag">{{ boards[item.board_type] }}</span>
+          <span class="status-tag">{{ courses || item.course_id ? '공유 코스' : boards[item.board_type] }}</span>
           <strong
             ><AppIcon
               v-if="item.visibility === 'PRIVATE'"
@@ -143,22 +164,25 @@ watch(() => route.fullPath, load, { immediate: true })
           >
           <small
             >{{ item.author_nickname }} ·
-            {{ dateLabel(item.created_at) }}</small
+              {{ dateLabel(item.published_at || item.created_at) }}</small
           >
-          <span class="count">댓글 {{ item.comment_count }}</span>
+          <span v-if="courses" class="count">{{ item.duration_days }}일 코스</span>
+          <span v-else class="count"><AppIcon name="heart" :size="16" aria-label="좋아요" />
+            {{ item.like_count }} · 댓글 {{ item.comment_count }}</span>
         </RouterLink>
         <div v-if="!data.count" class="text-center py-5">
           <AppIcon name="note" :size="42" />
           <h2 class="h4 mt-3">
             {{
-              route.query.search ? '검색 결과가 없어요' : '아직 게시글이 없어요'
+              route.query.search ? '검색 결과가 없어요' : courses ? '아직 공개된 코스가 없어요' : '아직 게시글이 없어요'
             }}
           </h2>
           <p>
             {{
               route.query.search
                 ? '다른 검색어를 입력해 보세요.'
-                : '첫 여행 이야기를 들려주세요.'
+                : courses ? '여행 상세에서 공유하기를 눌러 코스를 소개해 보세요.'
+                  : route.query.following ? '게시글에서 작성자 이름을 눌러 팔로우해 보세요.' : '첫 여행 이야기를 들려주세요.'
             }}
           </p>
         </div>
@@ -218,7 +242,7 @@ watch(() => route.fullPath, load, { immediate: true })
 }
 .post-row {
   display: grid;
-  grid-template-columns: 105px minmax(0, 1fr) minmax(0, auto) 70px;
+  grid-template-columns: 105px minmax(0, 1fr) minmax(0, auto) auto;
   align-items: center;
   gap: 14px;
   padding: 22px 0;

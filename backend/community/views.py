@@ -1,12 +1,12 @@
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils.cache import patch_cache_control
 from rest_framework import generics
 from rest_framework.exceptions import NotAuthenticated, ValidationError
 from rest_framework.permissions import BasePermission, IsAuthenticatedOrReadOnly, SAFE_METHODS
 
-from .models import Comment, Post
+from .models import Comment, Follow, Post, PostLike
 from .serializers import CommentSerializer, PostQuery, PostSerializer
 
 
@@ -28,8 +28,12 @@ class CommunityView:
         return response
 
 
-def posts():
-    return Post.objects.select_related("author").annotate(comment_count=Count("comments"))
+def posts(user):
+    return Post.objects.filter(author__is_active=True).select_related("author", "course").annotate(
+        comment_count=Count("comments", filter=Q(comments__author__is_active=True), distinct=True),
+        like_count=Count("likes", filter=Q(likes__user__is_active=True), distinct=True),
+        liked=Exists(PostLike.objects.filter(post=OuterRef("pk"), user_id=user.pk)),
+    )
 
 
 class PostList(CommunityView, generics.ListCreateAPIView):
@@ -45,9 +49,16 @@ class PostList(CommunityView, generics.ListCreateAPIView):
         if filters["mine"]:
             if not self.request.user.is_authenticated:
                 raise NotAuthenticated()
-            items = posts().filter(author=self.request.user).exclude(visibility=Post.Visibility.REMOVED)
+            items = posts(self.request.user).filter(author=self.request.user).exclude(visibility=Post.Visibility.REMOVED)
         else:
-            items = posts().filter(visibility=Post.Visibility.PUBLIC)
+            items = posts(self.request.user).filter(visibility=Post.Visibility.PUBLIC)
+        if filters["following"]:
+            if not self.request.user.is_authenticated:
+                raise NotAuthenticated()
+            items = items.filter(author_id__in=Follow.objects.filter(
+                follower=self.request.user).values("following_id"))
+        if author := filters.get("author_id"):
+            items = items.filter(author_id=author)
         if board := filters.get("board_type"):
             items = items.filter(board_type=board)
         if keyword := filters.get("search"):
@@ -64,17 +75,18 @@ class PostDetail(CommunityView, generics.RetrieveUpdateDestroyAPIView):
         visible = Q(visibility=Post.Visibility.PUBLIC)
         if self.request.user.is_authenticated:
             visible |= Q(author=self.request.user, visibility=Post.Visibility.PRIVATE)
-        return posts().filter(visible)
+        return posts(self.request.user).filter(visible)
 
 
 class PublicPostComments(CommunityView):
     serializer_class = CommentSerializer
 
     def parent(self):
-        return get_object_or_404(Post, pk=self.kwargs["post_id"], visibility=Post.Visibility.PUBLIC)
+        return get_object_or_404(Post, pk=self.kwargs["post_id"], author__is_active=True, visibility=Post.Visibility.PUBLIC)
 
     def get_queryset(self):
-        return Comment.objects.filter(post=self.parent(), post__visibility=Post.Visibility.PUBLIC).select_related("author")
+        return Comment.objects.filter(post=self.parent(), post__visibility=Post.Visibility.PUBLIC,
+                                      author__is_active=True).select_related("author")
 
     @transaction.atomic
     def perform_create(self, serializer):

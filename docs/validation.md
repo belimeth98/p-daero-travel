@@ -96,3 +96,30 @@ HTTP 인증 실패·429·타임아웃·비정상 응답, ODsay 도보 전용/검
 - 18개 도시 주소 범위와 좌표 범위, 필수값, 폐관 등 명칭 표시를 검사했다. 범위 밖 또는 부적합한 1,151행을 제외하고, 기준일이 최신인 행부터 이름·주소·좌표 중 하나라도 같은 112행을 추가로 제외했다. 같은 주소를 쓰는 별도 시설도 제외될 수 있다. 개별 장소의 현 영업 여부는 확인하지 않았다.
 - 관광지 251곳, 문화시설 446곳이다. 도시 18개는 집계에서 제외했다. SHA-256 대조와 빈 SQLite에서 migrate → 지역·관광지 loaddata → 찜 추가 → 관광지 재적재를 검증했다. 697건과 기존 찜 참조를 유지했고, 개발 DB에서도 `check_destination_data --minimum 500`을 통과했다.
 - 격리한 브라우저 테스트에서 697곳 목록, 노들섬 검색·상세·출처, 찜 등록·조회·해제, 같은 유형 추천 12곳을 확인했다. Django 전체 테스트 202개, 시스템 및 마이그레이션 검사 통과. TourAPI 실호출은 키 미설정으로 미검증이다.
+
+## 2026-12-14 · 방문 기록·지출·환율·해외 도시
+
+- 전체 Django 테스트 223개와 check, migrate --check, makemigrations --check --dry-run, Vue 프로덕션 빌드를 통과했다. 임시 SQLite에서 도쿄 여행으로 현지 방문 기록 저장 및 Google 지도 링크를 확인했다. 예산 20,000원에서 합성 지출 1,000엔을 미환산 저장한 뒤 수동 환율 9.5를 적용해 9,500원, 잔액 10,500원, 사용률 47.5%를 확인했다.
+- [Frankfurter v2](https://frankfurter.dev/) 단일 환율을 예시 통화 USD/KRW와 2026-01-09로 직접 조회해 date·base·quote 문자열과 숫자 rate를 확인했다. DTO 변환과 실패 처리는 합성 테스트로 검증했다. 외부 응답과 자동 환율은 영구 저장하지 않는다.
+- 해외 중심 좌표는 [Wikidata CC0](https://www.wikidata.org/wiki/Wikidata:Licensing)의 [도쿄](https://www.wikidata.org/wiki/Q1490), [뉴욕](https://www.wikidata.org/wiki/Q60), [시드니](https://www.wikidata.org/wiki/Q3130), [로마](https://www.wikidata.org/wiki/Q220), [취리히](https://www.wikidata.org/wiki/Q72), [싱가포르](https://www.wikidata.org/wiki/Q334), [타이베이](https://www.wikidata.org/wiki/Q1867), [하노이](https://www.wikidata.org/wiki/Q1858) P625에서 확인했다. 관광지 수량에 합산하지 않는다.
+- [Google Maps 링크](https://developers.google.com/maps/documentation/urls/get-started)와 [고급 마커](https://developers.google.com/maps/documentation/javascript/advanced-markers/start)를 참고했다. 브라우저 키 미설정으로 내장 지도 렌더링은 미검증이다. 실제 경로 폴리라인은 제공하지 않는다.
+
+## 2026-12-14 · 14일 추가 검증
+
+- Django 테스트 227개, check, migrate --check, makemigrations --check --dry-run, Vue 프로덕션 빌드를 통과했다. 합성 테스트에서 추천 사용자 격리와 중복 방문·삭제 반영, 항공비 환산 제외와 취소, 기간 경계, 해외 지도 소유권과 경로 좌표 순서를 확인했다.
+- [Wikidata CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) 항목 17개의 한국어 이름과 P625 좌표를 확인했다. 해외 fixture의 external_id가 각 원본 QID다. 개발 DB 조회 결과 714곳이다. 주소를 포함한 국내 유효 관광지 기준은 697곳으로 유지한다.
+- 격리된 브라우저에서 도쿄 스카이트리 → 도쿄 타워 도보 [길찾기 링크](https://developers.google.com/maps/documentation/urls/get-started)의 출발·도착 좌표를 확인했다. 스카이트리를 방문한 뒤 일본 추천에서 도쿄 타워·센소지 2곳과 추천 근거를 확인했다. 지출 4,000원에서 하루 선택 시 3,000원, 초기화 시 4,000원으로 내역과 차트가 갱신됐다.
+- [Maps JavaScript 인증 오류](https://developers.google.com/maps/documentation/javascript/events) 전후 처리와 네트워크 실패, 중복 로딩 방지를 모의 환경에서 확인했다. [Routes 경로선](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes)과 경고는 합성 응답으로만 검증했다. 브라우저 키와 서버 키가 없어 실제 내장 지도 및 Google Routes 연결은 미검증이다.
+
+## 2026-12-15 · Google 실연동과 공유 코스·준비물 검증
+
+- 14일 미검증 항목을 다시 확인했다. 분리된 키로 Google Places 검색·상세·주변 조회의 DTO 호환성과 Google Routes 도보 거리·시간·경로 좌표를 확인했다. 격리 DB와 실제 브라우저에서 도쿄 지도 타일, 마커 두 개, 스카이트리 → 도쿄 타워 도보 경로선을 확인했다. 네트워크 제한 시에는 오류 안내를 확인했다. 자동차·대중교통 실호출 및 결제 금액은 검증하지 않았다.
+- 신규 DB 설치 및 개발 DB migrate, check, migrate --check, makemigrations --check --dry-run과 Django 전체 테스트 236개, Vite 프로덕션 빌드가 통과했다. 기존 계정·지역·여행 모델 변경은 없다.
+- 합성 테스트로 타인 접근 거부·공개 범위·원본 삭제 및 비공개 전환·복제 재시도와 조건 충돌·시각 변환·트랜잭션 롤백·준비물 중복과 진행률을 확인했다. 로컬 브라우저에서 코스 미리보기, 게시, 독립 초안 생성, 출처 링크, 추천 두 건 선택과 완료율 50% 및 새로고침 후 유지를 확인했다.
+- LLM은 설정이 비어 있어 실제 호출하지 않았다. 합성 성공·실패 응답과 기본 추천만 검증했다. 무료 잔여량을 자동 판정하거나 계정의 청구를 차단하는 기능은 없다.
+
+## 2026-12-15 · 12/16 소셜·챌린지 검증
+
+- Django check, makemigrations --check --dry-run, migrate, migrate --check 및 전체 테스트 246개가 통과했다. 개발 DB에서 community.0003_social_challenges를 적용했다. 프론트엔드는 브라우저 키를 비운 로컬 Vite 프로덕션 빌드로 검증했다.
+- 신규 테스트 10개에서 공개·비공개 범위, 비활성 계정, 인증과 CSRF, 자기 팔로우 금지, 중복 요청, 댓글·좋아요 수, 작성자 권한, 참여 기간 경계, 조건 변경 제한, 취소와 재참여를 확인했다. 달성 판정과 진행률 API는 제공하지 않는다.
+- 격리된 DB와 합성 회원 두 명으로 브라우저에서 좋아요 1건, 팔로워 목록과 팔로잉 소식, 진행 중인 챌린지 참여 및 참여 목록, 시작 전 챌린지 생성과 관리 메뉴를 확인했다. 외부 유료 API 호출은 없었다.

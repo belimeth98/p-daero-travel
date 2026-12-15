@@ -1,0 +1,173 @@
+import json
+import os
+
+from django.db import IntegrityError, transaction
+from django.db.models import Max
+from django.utils import timezone
+from django.utils.functional import cached_property
+from rest_framework import generics, serializers
+from rest_framework.response import Response
+
+from community.courses import source_id
+from integrations.adapters.domestic.common import AdapterFailure, JsonClient
+from trips.models import Trip
+from .models import ChecklistItem
+from .views import PrivateView
+
+
+class Item(serializers.ModelSerializer):
+    class Meta:
+        model = ChecklistItem
+        fields = ("id", "label", "is_done", "sort_order", "source")
+        read_only_fields = ("id", "source")
+
+    def validate_label(self, value):
+        existing = self.context["trip"].checklist.filter(normalized=ChecklistItem.key(value))
+        if self.instance:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise serializers.ValidationError("이미 목록에 있는 준비물이에요.")
+        return value
+
+
+def next_order(trip):
+    return (trip.checklist.aggregate(last=Max("sort_order"))["last"] or 0) + 1
+
+
+class Checklist(PrivateView):
+    serializer_class = Item
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    @cached_property
+    def trip(self):
+        return self.get_trip()
+
+    def get_queryset(self):
+        return self.trip.checklist.all()
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "trip": self.trip}
+
+    def perform_create(self, serializer):
+        order = serializer.validated_data.get("sort_order") or next_order(self.trip)
+        self.save_item(serializer, trip=self.trip, sort_order=order)
+
+    def perform_update(self, serializer):
+        self.save_item(serializer)
+
+    def save_item(self, serializer, **kwargs):
+        try:
+            with transaction.atomic():
+                serializer.save(**kwargs)
+        except IntegrityError:
+            raise serializers.ValidationError({"label": "이미 목록에 있는 준비물이에요."}) from None
+
+
+class ListItems(Checklist, generics.ListCreateAPIView):
+    pass
+
+
+class EditItem(Checklist, generics.RetrieveUpdateDestroyAPIView):
+    pass
+
+
+class Summary(PrivateView):
+    def get(self, request, tid):
+        trip = self.get_trip()
+        items = list(trip.checklist.all())
+        total = len(items)
+        pending = [item for item in items if not item.is_done]
+        done = total - len(pending)
+        days = (trip.start_date - timezone.localdate()).days if trip.start_date else None
+        reminder = bool(pending and days is not None and days >= 0
+                        and trip.status in (Trip.Status.DRAFT, Trip.Status.PLANNED))
+        return Response({"title": trip.title, "total": total, "done": done,
+                         "progress": round(done / total * 100, 1) if total else 0,
+                         "pending_items": Item(pending, many=True).data, "departure_date": trip.start_date,
+                         "days_left": days, "reminder": reminder, "source_course_id": source_id(trip)})
+
+
+class Proposal(serializers.Serializer):
+    label = serializers.CharField(max_length=150)
+    sort_order = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
+    source = serializers.ChoiceField(choices=["MANUAL", "AI", "BASIC"], default="MANUAL")
+
+
+class Selection(serializers.Serializer):
+    items = Proposal(many=True, allow_empty=False, max_length=50)
+
+
+class BulkAdd(PrivateView):
+    @transaction.atomic
+    def post(self, request, tid):
+        trip = self.get_trip()
+        form = Selection(data=request.data)
+        form.is_valid(raise_exception=True)
+        created, duplicates = [], []
+        order = next_order(trip)
+        for row in form.validated_data["items"]:
+            row.setdefault("sort_order", order)
+            item, added = trip.checklist.get_or_create(normalized=ChecklistItem.key(row["label"]), defaults=row)
+            if added:
+                created.append(item)
+                order += 1
+            else:
+                duplicates.append(row["label"])
+        return Response({"items": Item(created, many=True).data, "duplicates": duplicates}, status=201)
+
+
+class Preferences(serializers.Serializer):
+    activities = serializers.ListField(child=serializers.ChoiceField(
+        choices=["WALK", "WATER", "OUTDOOR", "WORK"]), default=list, max_length=4)
+    use_ai = serializers.BooleanField(default=False)
+
+
+def ai_labels(context):
+    # Opt-in only. No names, dates, user notes, coordinates or provider content.
+    base, key, model = (os.getenv(name, "").strip() for name in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"))
+    if not (base.startswith("https://") and key and model):
+        return []
+    try:
+        result = JsonClient().request(base.rstrip("/") + "/chat/completions", params={},
+            headers={"Authorization": "Bearer " + key}, body={"model": model, "messages": [
+                {"role": "system", "content": '여행 준비물 이름만 한국어로 10개 이하 추천하세요. '
+                 '개인정보, 입국 규정, 의약품 조언은 제외하고 {"items":["이름"]} JSON만 반환하세요.'},
+                {"role": "user", "content": json.dumps(context)},
+            ]})
+        names = json.loads(result["choices"][0]["message"]["content"])["items"]
+        if isinstance(names, list):
+            return [s.strip() for s in names[:10] if isinstance(s, str) and 0 < len(s.strip()) <= 150
+                    and s.isprintable() and "://" not in s]
+    except (AdapterFailure, KeyError, IndexError, TypeError, ValueError, OSError):
+        pass
+    return []
+
+
+class Recommendations(PrivateView):
+    def post(self, request, tid):
+        trip = self.get_trip()
+        form = Preferences(data=request.data)
+        form.is_valid(raise_exception=True)
+        activities = form.validated_data["activities"]
+        countries = sorted(set(trip.cities.values_list("city__country_id", flat=True)))
+        abroad = [code for code in countries if code != "KR"]
+        basic = ["신분증", "휴대폰 충전기", "결제 수단"]
+        if trip.duration_days > 1:
+            basic.extend(["세면도구", "갈아입을 옷"])
+        if abroad:
+            basic.extend(["여권 유효기간 확인", "멀티 어댑터", "로밍 또는 유심 준비"])
+            basic.extend(f"{code} 비자·입국 요건 확인" for code in abroad)
+        for activity in activities:
+            basic.extend({"WALK": ["걷기 편한 신발"], "WATER": ["수영복", "방수 가방"],
+                          "OUTDOOR": ["바람막이", "물병"], "WORK": ["노트북 충전기"]}[activity])
+        ai = ai_labels({"days": trip.duration_days, "countries": countries,
+                        "activities": activities}) if form.validated_data["use_ai"] else []
+        seen = set(trip.checklist.values_list("normalized", flat=True))
+        items = []
+        for source, labels in (("BASIC", basic), ("AI", ai)):
+            for label in labels:
+                key = ChecklistItem.key(label)
+                if key not in seen:
+                    items.append({"label": label, "source": source})
+                    seen.add(key)
+        return Response({"items": items, "ai_available": bool(ai), "international": bool(abroad)})

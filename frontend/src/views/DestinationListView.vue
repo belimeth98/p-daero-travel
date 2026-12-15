@@ -11,7 +11,7 @@ const titles = { browse: '어디로 떠나볼까요?', favorites: '다시 가고
 const title = computed(() => titles[props.mode])
 const descriptions = { browse: '지역과 관심 있는 유형으로 다음 여행지를 찾아보세요.',
   favorites: '마음에 든 장소를 모아두고 여행을 준비해 보세요.',
-  recommendations: '여행 취향과 찜한 장소를 바탕으로 새로운 여행지를 제안해요.' }
+  recommendations: '여행 취향과 찜, 직접 방문한 장소를 바탕으로 새로운 여행지를 제안해요.' }
 const countries = ref([]), cities = ref([]), places = ref([])
 const route = useRoute()
 const country = ref(String(route.query.country_code || 'KR')), city = ref(''), category = ref(''), search = ref(String(route.query.search || ''))

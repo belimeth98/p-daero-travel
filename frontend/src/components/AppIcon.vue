@@ -4,6 +4,7 @@ defineProps({
   size: { type: [Number, String], default: 24 },
 })
 const paths = {
+  flag: ['M5 22V3', 'M5 4c5-5 9 4 15-1v11c-6 5-10-4-15 1'],
   home: ['M3 10 12 2l9 8', 'M5 9v12h5v-7h4v7h5V9'],
   calendar: [
     'M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Z',

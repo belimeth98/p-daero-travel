@@ -9,6 +9,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const id = computed(() => route.params.id)
+const isCourse = ref(false)
 const emptyDraft = () => ({
   board_type: 'REVIEW',
   title: '',
@@ -35,6 +36,7 @@ async function load() {
   const request = ++version
   lookup++
   Object.assign(draft, emptyDraft())
+  isCourse.value = false
   choices.value = []
   keyword.value = selectedName.value = searchStatus.value = problem.value = ''
   loading.value = true
@@ -51,6 +53,7 @@ async function load() {
         error.value = '작성자만 글을 수정할 수 있어요.'
         return
       }
+      isCourse.value = Boolean(data.course_id)
       for (const field of Object.keys(draft)) draft[field] = data[field]
     }
   } catch (e) {
@@ -111,7 +114,7 @@ async function submit() {
     >
       <div class="row g-3">
         <label class="col-sm-6"
-          >게시판<select v-model="draft.board_type" class="form-select mt-2">
+          >게시판<select v-model="draft.board_type" :disabled="isCourse" class="form-select mt-2">
             <option v-for="(name, code) in boards" :key="code" :value="code">
               {{ name }}
             </option>
@@ -132,7 +135,7 @@ async function submit() {
           maxlength="200"
           placeholder="여행 이야기의 제목을 입력하세요"
       /></label>
-      <div v-if="draft.board_type === 'REVIEW'">
+      <div v-if="draft.board_type === 'REVIEW' && !isCourse">
         <label for="place-keyword">관광지 연결 (선택)</label>
         <div v-if="draft.destination_id" class="mt-2">
           {{ selectedName || '연결된 관광지' }}

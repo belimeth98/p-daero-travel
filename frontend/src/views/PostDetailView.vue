@@ -69,6 +69,18 @@ async function action(operation) {
   }
 }
 
+function like() {
+  const current = item.value
+  action(async (ticket) => {
+    const result = await write(current.liked ? 'delete' : 'put', current.id + '/like/')
+    if (ticket !== version) return
+    if (current.liked) {
+      current.liked = false
+      current.like_count = Math.max(0, current.like_count - 1)
+    } else Object.assign(current, result.data)
+  })
+}
+
 function removePost() {
   if (!window.confirm('게시글과 댓글을 모두 삭제할까요?')) return
   action(async (ticket) => {
@@ -135,10 +147,22 @@ function startEditing(comment) {
         </div>
         <h1 class="mt-4">{{ item.title }}</h1>
         <p class="text-secondary">
-          {{ item.author_nickname }} · {{ dateLabel(item.created_at) }}
+          <RouterLink :to="'/users/' + item.author_id">{{ item.author_nickname }}</RouterLink>
+          · {{ dateLabel(item.created_at) }}
         </p>
         <hr />
         <p class="post-body">{{ item.body }}</p>
+        <div v-if="item.visibility === 'PUBLIC'" class="mb-3">
+          <button v-if="auth.account" class="btn" :class="item.liked ? 'btn-accent' : 'btn-outline-secondary'"
+            :disabled="busy" :aria-pressed="item.liked" @click="like">
+            <AppIcon name="heart" :size="19" />{{ item.liked ? '좋아요 취소' : '좋아요' }} {{ item.like_count }}
+          </button>
+          <RouterLink v-else :to="{name:'login',query:{next:route.path}}" class="text-link">
+            <AppIcon name="heart" :size="18" /> 좋아요 {{ item.like_count }} · 로그인하고 좋아요 누르기
+          </RouterLink>
+        </div>
+        <RouterLink v-if="item.course_id && item.visibility === 'PUBLIC'" class="btn btn-accent"
+          :to="'/courses/' + item.course_id"><AppIcon name="route" />코스 보기 · 내 여행으로 가져오기</RouterLink>
         <RouterLink
           v-if="item.destination_id"
           class="btn btn-accent"
@@ -181,7 +205,7 @@ function startEditing(comment) {
           class="reply"
         >
           <header class="d-flex gap-2 align-items-center flex-wrap">
-            <strong>{{ comment.author_nickname }}</strong><small
+            <RouterLink :to="'/users/' + comment.author_id">{{ comment.author_nickname }}</RouterLink><small
               class="text-secondary"
               >{{ dateLabel(comment.created_at) }}</small
             >

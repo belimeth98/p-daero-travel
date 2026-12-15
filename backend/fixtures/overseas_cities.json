@@ -1,0 +1,106 @@
+[
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "JP",
+      "city_key": "jp-tokyo",
+      "name_ko": "도쿄",
+      "timezone": "Asia/Tokyo",
+      "latitude": "35.689444",
+      "longitude": "139.691667",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "US",
+      "city_key": "us-new-york",
+      "name_ko": "뉴욕",
+      "timezone": "America/New_York",
+      "latitude": "40.712778",
+      "longitude": "-74.006111",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "AU",
+      "city_key": "au-sydney",
+      "name_ko": "시드니",
+      "timezone": "Australia/Sydney",
+      "latitude": "-33.867778",
+      "longitude": "151.210000",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "IT",
+      "city_key": "it-rome",
+      "name_ko": "로마",
+      "timezone": "Europe/Rome",
+      "latitude": "41.893056",
+      "longitude": "12.482778",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "CH",
+      "city_key": "ch-zurich",
+      "name_ko": "취리히",
+      "timezone": "Europe/Zurich",
+      "latitude": "47.374444",
+      "longitude": "8.541111",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "SG",
+      "city_key": "sg-singapore",
+      "name_ko": "싱가포르",
+      "timezone": "Asia/Singapore",
+      "latitude": "1.300000",
+      "longitude": "103.800000",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "TW",
+      "city_key": "tw-taipei",
+      "name_ko": "타이베이",
+      "timezone": "Asia/Taipei",
+      "latitude": "25.037500",
+      "longitude": "121.562500",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  },
+  {
+    "model": "destinations.city",
+    "fields": {
+      "country": "VN",
+      "city_key": "vn-hanoi",
+      "name_ko": "하노이",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "latitude": "21.024500",
+      "longitude": "105.841170",
+      "created_at": "2026-12-14T00:00:00Z",
+      "updated_at": "2026-12-14T00:00:00Z"
+    }
+  }
+]
