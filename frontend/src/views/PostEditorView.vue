@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boards, issue, post, write } from '../api/community'
 import { api } from '../api/client'
+import { communityQuery } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 const router = useRouter()
@@ -10,6 +11,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const id = computed(() => route.params.id)
 const isCourse = ref(false)
+const originalPlace = ref(null)
 const emptyDraft = () => ({
   board_type: 'REVIEW',
   title: '',
@@ -37,6 +39,7 @@ async function load() {
   lookup++
   Object.assign(draft, emptyDraft())
   isCourse.value = false
+  originalPlace.value = null
   choices.value = []
   keyword.value = selectedName.value = searchStatus.value = problem.value = ''
   loading.value = true
@@ -54,6 +57,7 @@ async function load() {
         return
       }
       isCourse.value = Boolean(data.course_id)
+      originalPlace.value = data.destination_id
       for (const field of Object.keys(draft)) draft[field] = data[field]
     }
   } catch (e) {
@@ -80,6 +84,7 @@ async function findPlace() {
 }
 async function submit() {
   if (saving.value) return
+  const request = version
   saving.value = true
   problem.value = ''
   try {
@@ -88,14 +93,18 @@ async function submit() {
       destination_id:
         draft.board_type === 'REVIEW' ? draft.destination_id : null,
     }
+    // A hidden, unavailable link must survive unrelated edits.
+    if (id.value && draft.board_type === 'REVIEW' && payload.destination_id === originalPlace.value) {
+      delete payload.destination_id
+    }
     const { data } = await write(
       id.value ? 'patch' : 'post',
       id.value ? id.value + '/' : '',
       payload,
     )
-    await router.replace('/community/' + data.id)
+    if (request === version) await router.replace({ path: '/community/' + data.id, query: communityQuery(route.query) })
   } catch (e) {
-    problem.value = issue(e)
+    if (request === version) problem.value = issue(e)
   } finally {
     saving.value = false
   }
@@ -192,7 +201,7 @@ async function submit() {
       <div class="d-flex justify-content-end gap-2">
         <RouterLink
           class="btn btn-outline-secondary"
-          :to="id ? '/community/' + id : '/community'"
+          :to="{ path: id ? '/community/' + id : '/community', query: communityQuery(route.query) }"
           >취소</RouterLink
         ><button
           class="btn btn-primary"

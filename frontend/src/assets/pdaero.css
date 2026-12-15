@@ -1083,10 +1083,18 @@ summary:focus-visible {
     display: none;
   }
   .home-search {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .home-search .travel-switch {
+    justify-self: start;
   }
   .home-search .search-field {
-    min-width: 50%;
+    grid-column: 1;
+  }
+  .home-search .overseas-country {
+    width: 100%;
+    min-width: 120px;
   }
   .quick-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1183,6 +1191,10 @@ summary:focus-visible {
   }
   .travel-switch {
     width: 100%;
+  }
+  .home-search .travel-switch,
+  .home-search .overseas-country {
+    grid-column: 1 / -1;
   }
   .travel-switch button {
     width: 50%;

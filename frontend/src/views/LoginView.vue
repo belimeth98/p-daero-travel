@@ -4,12 +4,18 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth.js'
 import { tripDestinationQuery } from '../api/trips.js'
+import { catalogReturn } from '../api/catalogRoute.js'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const loginDestination = computed(() => {
   const next = route.query.next
+  const catalog = catalogReturn(route.query)
+  if (catalog) return catalog
+  if (typeof next === 'string' && /^\/(?:travel-analysis|trips\/\d+\/analysis)$/.test(next)) {
+    return { path: next }
+  }
   if (typeof next === 'string' && /^\/(?:users\/\d+|courses\/\d+|challenges(?:\/\d+)?)$/.test(next)) {
     const query = {}
     if (next.startsWith('/users/') && ['followers', 'following'].includes(route.query.tab)) query.tab = route.query.tab
@@ -27,6 +33,8 @@ const loginDestination = computed(() => {
   return { name: 'profile', hash: route.query.section === 'travel-settings' ? '#travel-settings' : '' }
 })
 const continueLabel = computed(() => {
+  if (catalogReturn(route.query)) return '관광지 화면으로 돌아가기'
+  if (loginDestination.value.path?.endsWith('analysis')) return '분석 화면으로 돌아가기'
   if (loginDestination.value.path?.startsWith('/users/')) return '공개 프로필로 가기'
   if (loginDestination.value.path?.startsWith('/challenges')) return '챌린지로 가기'
   if (loginDestination.value.path?.startsWith('/courses/')) return '공유 코스로 가기'

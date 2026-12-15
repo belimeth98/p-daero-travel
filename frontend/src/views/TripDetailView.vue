@@ -457,6 +457,9 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
             <RouterLink class="sidebar-link" :to="`/trips/${route.params.id}/visits`">
               <AppIcon name="pin" />방문 기록
             </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'trip-analysis', params: { id: trip.id } }">
+              <AppIcon name="chart" />시간·동선 분석
+            </RouterLink>
             <RouterLink class="sidebar-link" :to="{ name: 'checklist', params: { id: trip.id } }">
               <AppIcon name="note" />준비물
             </RouterLink>

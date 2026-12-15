@@ -59,6 +59,7 @@
 | `/api/v1/posts/{id}/comments/{cid}/` | PATCH, DELETE | 해당 글에 속한 댓글 수정, 삭제 |
 
 - 글은 `board_type`(REVIEW, KNOWHOW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
+- 연결한 관광지가 만료되거나 비활성화되면 글 목록과 상세에서 `destination_id`를 null로 표시한다. 수정할 때 이 필드를 생략하면 기존 연결을 유지하고, 명시적으로 null을 보내면 해제한다. 이전과 같은 ID로 본문이나 공개 범위만 수정할 수 있다. 이용 불가 장소를 새로 연결하면 400이다.
 - 목록은 공개 글을 반환한다. 로그인 후 `mine=true`로 비공개 글을 포함한 자신의 글을 조회한다. REMOVED는 노출하지 않는다. `board_type`, `search`(제목·본문), `ordering`(recent, oldest), `page`, `page_size`(최대 100)를 지원한다.
 - 서버 내부에서 `integrations.adapters.overseas.registry.build_registry()`로 등록한다. `GOOGLE_PLACES`는 PlaceQuery의 국가 코드와 검색어, 중심 좌표, 장소 ID 중 한 가지 검색 조건을 받는다. 지원 국가는 US, JP, AU, IT, CH, SG, TW, VN이다. 결과의 국가가 일치해야 하며 저장 허용 필드는 external_id로 제한한다.
 - `GOOGLE_ROUTES:WALK`, `GOOGLE_ROUTES:CAR`, `GOOGLE_ROUTES:TRANSIT`는 RouteQueryDTO를 받는다. 같은 지원 국가 내 경로만 처리하고 일본 대중교통은 수동 입력으로 안내한다. 운임 미확인은 null로 유지한다. 경로 좌표 요청은 기본으로 끄며 경로 데이터는 저장하지 않는다.
@@ -80,6 +81,7 @@
 
 - GET trips/{tid}/course-preview/는 소유자에게 공유 가능한 일정과 plan_version을 반환한다. POST courses/는 trip_id, title, body, visibility와 선택한 itinerary_ids, expected_plan_version을 받아 후기와 코스, 공개용 항목을 한 거래로 생성한다. 목록 생략 시 허용된 전체 일정이 대상이다. 항공·이동·취소·개인 일정명·예약·메모·지출·방문 상태는 제외한다.
 - GET courses/는 search, city_id, country_code와 sort(recent, oldest, popular)를 받는다. 인기순은 현재 복제본 보유 회원 수 기준이다. GET courses/{id}/는 공개된 코스와 접근 가능한 출처만 반환한다. 글 수정·삭제는 기존 posts API를 따른다.
+- POST courses/ 및 GET courses/{id}/의 상세 응답에는 현재 일정 기준으로 새 복제가 가능한지 나타내는 `can_copy`가 있다. 일정이 비었거나 도시·국가가 비활성인 경우, 관광지가 만료·비활성·미허용 상태이거나 도시가 달라진 경우 false다. 제공 불가 관광지는 응답의 해당 항목만 `destination_id: null`, `title: "현재 제공되지 않는 관광지"`로 표시한다. 사용자가 직접 작성한 게시글은 유지한다. 새 복제는 서버가 다시 확인해 불가능하면 400을 반환한다. 이미 성공한 동일 요청의 재시도는 코스 공개 상태에서 기존 복제본을 반환한다.
 - POST courses/{id}/copies/는 copy_request_key(UUID), 선택 입력 title, start_date, party_size, base_currency_code로 새 여행을 만든다. 신규 201, 동일 사용자·키·조건 재시도 200, 조건 충돌 409, 비공개 또는 삭제 404다. CourseCopy는 여행과 1:1로 연결되며 출처 삭제 시 원본 연결만 해제된다.
 - GET/POST trips/{tid}/checklist/와 GET/PATCH/DELETE checklist/{id}/는 소유자 전용이다. checklist-summary/는 total, done, progress(0~100), pending_items, departure_date, days_left, reminder와 조회 가능한 source_course_id를 반환한다.
 - POST trips/{tid}/checklist-recommendations/는 activities(WALK, WATER, OUTDOOR, WORK)와 use_ai(기본 false)를 받는다. AI에는 국가 코드·일수·선택 활동만 보낸다. 응답은 자동 저장하지 않는다. POST trips/{tid}/checklist/bulk-add/는 items의 label, 선택 source와 sort_order를 받아 대소문자·공백을 정규화해 중복을 제외한다.
@@ -94,3 +96,13 @@
 - GET/POST challenges/, GET/PATCH/DELETE challenges/{id}/는 회원 전용이다. 수정·삭제는 작성자만 가능하다. title, description, start_date, end_date, timezone(기본 Asia/Seoul), country_code(선택), target_count와 안내용 goal_type(DISTINCT_VISITS)을 받는다. status에는 UPCOMING, ACTIVE, CLOSED, JOINED, MINE 필터를 지원한다.
 - PUT/DELETE challenges/{id}/participation/은 본인의 참여·취소를 처리한다. 진행 기간은 챌린지 시간대 기준 양 끝 날짜를 포함한다. PUT 중복 호출은 같은 관계를 반환하고 DELETE는 204다. 취소 후 기간 내 재참여가 가능하다. 활성 참여자가 있을 때는 제목·소개 외 조건 수정과 삭제에 409 CHALLENGE_LOCKED를 반환한다.
 - /progress/와 자동 달성 판정은 보류한다. 방문 기록과 챌린지 참여를 연결하지 않는다.
+
+### 여행 분석 (ANA-004, ANA-005)
+
+두 GET 모두 `/api/v1/` 기준이며 로그인한 본인만 조회한다. `start_date`, `end_date`는 각각 선택 사항이며 양 끝 날짜를 포함한다. 날짜 형식은 YYYY-MM-DD다. 중복·미지원 조건 또는 역순 기간은 400, 비로그인은 401, 타인의 여행은 404다. 응답은 저장하지 않는다.
+
+- `trips/{tid}/analysis/`는 여행 제목과 `planned`, `actual`을 반환한다. 취소되지 않은 방문·활동은 시작 일차, 현재 이웃한 일정의 경로는 출발 일차에 집계한다. 기간 지정 시 출발일 미정 계획은 제외하고 `undated_excluded`를 표시한다.
+- 계획상 거리(m)·이동 시간(초)·방문 및 활동 시간(초)은 `subtotal`, `known_count`, `unknown_count`를 제공한다. 만료·재확인 경로와 미선택 구간을 합산하지 않는다. 값이 전부 미확인이면 합계는 null이다. 이동 비중은 양쪽 시간이 모두 확인되고 합이 양수일 때 이동 시간 ÷ (이동 + 방문·활동 시간)의 백분율이다.
+- `actual`은 현지 방문일 기준의 방문 횟수와 장소 수다. 연결한 장소는 관광지 ID, 직접 입력한 장소는 도시와 이름으로 구분한다. 실제 이동 거리·시간·비중은 측정 자료가 없어 null이다.
+- `accounts/me/travel-analysis/`는 현지 방문일과 한국 시간 기준 찜 저장일을 적용한다. 현재 유효한 카탈로그의 지원 유형만 집계한다. 같은 관광지는 방문·찜에 각각 최대 1회 반영한다. `categories`에는 유형별 방문·찜 수와 합계가, `top_categories`에는 공동 최다 유형이 모두 들어간다. 기록이 없으면 두 배열 모두 비어 있다. 추천 가중치는 적용하지 않는다.
+- 관광지 목록·추천의 기존 `search`에 연결된 도시의 한국어 이름도 포함한다. 국가·도시·유형 조건은 계속 함께 적용한다.

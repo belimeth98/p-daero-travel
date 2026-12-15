@@ -56,9 +56,26 @@ class CourseCard(serializers.ModelSerializer):
                   "duration_days", "published_at", "version")
 
 
+def checked_items(course):
+    items = list(course.items.select_related("city__country"))
+    allowed = catalog_queryset().in_bulk({row.destination_id for row in items if row.destination_id})
+    can_copy = bool(items)
+    for row in items:
+        if not row.city.is_enabled or not row.city.country.is_enabled:
+            can_copy = False
+        place = allowed.get(row.destination_id)
+        if row.destination_id and (not place or place.city_id != row.city_id):
+            # Redact only this response. Keep the published snapshot and previous imports intact.
+            row.title = "현재 제공되지 않는 관광지"
+            row.destination_id = None
+            can_copy = False
+    return items, can_copy
+
+
 def detail(course):
+    items, can_copy = checked_items(course)
     return {**CourseCard(course).data, "source_course_id": source_id(course.source_trip_id),
-            "items": SnapshotItem(course.items.select_related("city"), many=True).data}
+            "can_copy": can_copy, "items": SnapshotItem(items, many=True).data}
 
 
 def candidates(trip):
@@ -165,9 +182,9 @@ class ImportOptions(serializers.Serializer):
 
 
 def import_plan(course, options, user):
-    items = list(course.items.all())
-    if not items:
-        raise serializers.ValidationError("가져올 일정이 없어요.")
+    items, can_copy = checked_items(course)
+    if not can_copy:
+        raise serializers.ValidationError("현재 가져올 수 없는 일정이 있어요. 코스를 다시 확인해 주세요.")
     # Preserve a return to the same city after a stay elsewhere.
     visits = [(city, list(group)) for city, group in groupby(items, lambda row: row.city_id)]
     form = TripSerializer(data={
@@ -191,6 +208,7 @@ def import_plan(course, options, user):
 
 class CopyCourse(CommunityView, generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = ImportOptions
 
     @transaction.atomic
     def post(self, request, pk):

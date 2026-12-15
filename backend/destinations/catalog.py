@@ -1,5 +1,5 @@
 """Approved stored-place projection; this is not a live external search adapter."""
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
 from integrations.policies import DENY_ALL, DataUse, ProviderPolicy
@@ -35,6 +35,12 @@ def catalog_queryset(user=None):
         queryset = queryset.annotate(is_favorite=Exists(
             Favorite.objects.filter(user=user, destination_id=OuterRef("pk"))))
     return queryset.select_related("city", "city__country")
+
+
+def counts_by_category(places):
+    groups = places.filter(category_code__in=CATEGORIES).values("category_code").annotate(
+        total=Count("pk", distinct=True)).order_by("category_code")
+    return {row["category_code"]: row["total"] for row in groups}
 
 
 def public_place(place):

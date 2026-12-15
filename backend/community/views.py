@@ -6,6 +6,7 @@ from rest_framework import generics
 from rest_framework.exceptions import NotAuthenticated, ValidationError
 from rest_framework.permissions import BasePermission, IsAuthenticatedOrReadOnly, SAFE_METHODS
 
+from destinations.catalog import catalog_queryset
 from .models import Comment, Follow, Post, PostLike
 from .serializers import CommentSerializer, PostQuery, PostSerializer
 
@@ -30,6 +31,7 @@ class CommunityView:
 
 def posts(user):
     return Post.objects.filter(author__is_active=True).select_related("author", "course").annotate(
+        destination_available=Exists(catalog_queryset().filter(pk=OuterRef("destination_id"))),
         comment_count=Count("comments", filter=Q(comments__author__is_active=True), distinct=True),
         like_count=Count("likes", filter=Q(likes__user__is_active=True), distinct=True),
         liked=Exists(PostLike.objects.filter(post=OuterRef("pk"), user_id=user.pk)),

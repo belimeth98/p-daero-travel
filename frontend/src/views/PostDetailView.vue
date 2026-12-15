@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { communityQuery } from '../api/communityRoute'
 import {
   boards,
   comments,
@@ -17,6 +18,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const id = computed(() => route.params.id)
+const backToList = computed(() => ({ path: '/community', query: communityQuery(route.query) }))
 const item = ref(null)
 const list = ref(null)
 const page = ref(1)
@@ -85,7 +87,7 @@ function removePost() {
   if (!window.confirm('게시글과 댓글을 모두 삭제할까요?')) return
   action(async (ticket) => {
     await write('delete', id.value + '/')
-    if (ticket === version) await router.replace('/community')
+    if (ticket === version) await router.replace(backToList.value)
   })
 }
 
@@ -121,7 +123,7 @@ function startEditing(comment) {
 
 <template>
   <section class="shell py-5 discussion">
-    <RouterLink to="/community" class="text-link">← 커뮤니티 목록</RouterLink>
+    <RouterLink :to="backToList" class="text-link">← 커뮤니티 목록</RouterLink>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
     <template v-if="item && !loading && !error">
       <article class="panel mt-4">
@@ -132,7 +134,7 @@ function startEditing(comment) {
           >
           <div v-if="item.is_author" class="ms-auto d-flex gap-2">
             <RouterLink
-              :to="'/community/' + item.id + '/edit'"
+              :to="{ path: '/community/' + item.id + '/edit', query: backToList.query }"
               class="btn btn-outline-secondary btn-sm"
               >글 수정</RouterLink
             >

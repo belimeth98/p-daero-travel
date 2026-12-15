@@ -5,8 +5,11 @@ from .views import ExpenseSummary, RecordDetail, RecordList
 from .rates import RateView
 from .maps import MapRoute, TripMap
 from . import checklist
+from .analysis import TravelAnalysis, TripAnalysis
 
 urlpatterns = [
+    path("trips/<int:tid>/analysis/", TripAnalysis.as_view()),
+    path("accounts/me/travel-analysis/", TravelAnalysis.as_view()),
     path("trips/<int:tid>/checklist/", checklist.ListItems.as_view()),
     path("trips/<int:tid>/checklist/<int:pk>/", checklist.EditItem.as_view()),
     path("trips/<int:tid>/checklist-summary/", checklist.Summary.as_view()),

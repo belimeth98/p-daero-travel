@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, initializeCsrf } from '../api/client'
 import { issue } from '../api/community'
+import { communityQuery } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -52,7 +53,7 @@ watch(() => route.path, load, { immediate: true })
 watch([title, date, party], () => { key = null })
 
 async function submit() {
-  if (saving.value) return
+  if (saving.value || course.value?.can_copy === false) return
   if (sharing.value && !review.value) {
     review.value = true
     return
@@ -85,7 +86,7 @@ async function submit() {
 
 <template>
   <section class="shell py-4 course">
-    <RouterLink class="text-link" :to="sharing ? '/trips/' + route.params.id : '/courses'">
+    <RouterLink class="text-link" :to="sharing ? '/trips/' + route.params.id : { path: '/courses', query: communityQuery(route.query, true) }">
       ← {{ sharing ? '여행 상세' : '공유 코스 목록' }}
     </RouterLink>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
@@ -135,6 +136,7 @@ async function submit() {
             <p>선택한 일정과 소개가 커뮤니티에 공개돼요. 개인정보가 없는지 확인해 주세요.</p>
             <button type="button" class="btn btn-outline-secondary" :disabled="saving" @click="review = false">다시 수정</button>
           </template>
+          <p v-else-if="course.can_copy === false" class="notice-panel">현재 이용할 수 없는 도시나 관광지가 있어 이 코스를 가져올 수 없어요.</p>
           <template v-else-if="sharing || auth.account">
             <label>{{ sharing ? '공개 제목' : '새 여행 이름' }}
               <input v-model="title" class="form-control mt-1" required maxlength="150">
@@ -149,8 +151,8 @@ async function submit() {
             </template>
           </template>
           <p v-if="problem" role="alert" class="notice-panel">{{ problem }}</p>
-          <RouterLink v-if="!sharing && !auth.account" class="btn btn-primary" :to="{ name:'login', query:{next: route.path} }">로그인하고 가져오기</RouterLink>
-          <button v-else class="btn btn-primary" :disabled="saving || !title.trim() || (sharing && (!selected.length || !body.trim()))">
+          <RouterLink v-if="!sharing && course.can_copy !== false && !auth.account" class="btn btn-primary" :to="{ name:'login', query:{next: route.path} }">로그인하고 가져오기</RouterLink>
+          <button v-else-if="course.can_copy !== false" class="btn btn-primary" :disabled="saving || !title.trim() || (sharing && (!selected.length || !body.trim()))">
             {{ saving ? '저장 중…' : sharing ? (review ? '커뮤니티에 공개' : '공개 미리보기') : '내 여행에 저장' }}
           </button>
         </aside>

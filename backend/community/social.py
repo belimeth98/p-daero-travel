@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import Follow, Post, PostLike
 from .views import CommunityView
@@ -57,7 +58,7 @@ class Relationships(CommunityView, generics.ListAPIView):
             follower=self.request.user, following=OuterRef("pk"))))
 
 
-class MemberAction(CommunityView, generics.GenericAPIView):
+class MemberAction(CommunityView, APIView):
     http_method_names = ["put", "delete", "options"]
     permission_classes = [IsAuthenticated]
 

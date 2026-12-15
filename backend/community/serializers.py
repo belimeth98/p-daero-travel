@@ -37,6 +37,21 @@ class PostSerializer(AuthoredSerializer):
                   "author_id", "author_nickname", "is_author", "comment_count", "like_count", "liked",
                   "created_at", "updated_at")
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # List/detail lookups use an annotation. Fresh writes need a new availability check.
+        if instance.destination_id:
+            available = getattr(instance, "destination_available", None)
+            if available is None:
+                available = catalog_queryset().filter(pk=instance.destination_id).exists()
+            if not available:
+                data["destination_id"] = None
+        return data
+
+    def update(self, instance, validated_data):
+        instance.__dict__.pop("destination_available", None)
+        return super().update(instance, validated_data)
+
     def validate(self, attrs):
         board = attrs.get("board_type", getattr(self.instance, "board_type", None))
         destination = attrs.get("destination_id", getattr(self.instance, "destination_id", None))
@@ -45,7 +60,7 @@ class PostSerializer(AuthoredSerializer):
         if destination is not None:
             if board != Post.Board.REVIEW:
                 raise serializers.ValidationError({"destination_id": "여행 후기에만 관광지를 연결할 수 있어요."})
-            if "destination_id" in attrs and not catalog_queryset().filter(pk=destination).exists():
+            if destination != getattr(self.instance, "destination_id", None) and not catalog_queryset().filter(pk=destination).exists():
                 raise serializers.ValidationError({"destination_id": "선택할 수 없는 관광지입니다."})
         return attrs
 

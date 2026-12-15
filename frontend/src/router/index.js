@@ -20,6 +20,8 @@ import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
 
+const AnalysisView = () => import('../views/AnalysisView.vue')
+
 export default createRouter({
   history: createWebHistory(),
   scrollBehavior(to) {
@@ -39,6 +41,8 @@ export default createRouter({
     { path: '/trips', name: 'trips', component: TripListView },
     { path: '/trips/new', name: 'trip-create', component: TripCreateView },
     { path: '/trips/:id(\\d+)/visits', name: 'visits', component: VisitsView },
+    { path: '/trips/:id(\\d+)/analysis', name: 'trip-analysis', component: AnalysisView },
+    { path: '/travel-analysis', name: 'travel-analysis', component: AnalysisView },
     {
       path: '/trips/:id(\\d+)/edit',
       name: 'trip-edit',

@@ -4,9 +4,10 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from destinations.models import City
+from destinations.models import City, Destination
 from trips.models import Trip
 from .models import Post, SharedCourse
 
@@ -79,6 +80,36 @@ class CourseTests(APITestCase):
         self.assertFalse(copy.checklist.exists() or copy.expenses.exists())
         self.assertEqual(self.client.get(f"/api/v1/trips/{copy.pk}/checklist-summary/").data["source_course_id"],
                          self.course["id"])
+
+    def test_expired_place_is_redacted_after_publication_without_affecting_existing_copy(self):
+        place = Destination.objects.create(provider="WIKIDATA", external_id="Q999999999",
+                                           name="합성 전망대", city=self.city)
+        self.trip.itineraries.filter(sort_order=1).update(destination=place)
+        self.publish()
+        self.assertEqual(self.course["items"][0]["title"], place.name)
+        saved = self.copy()
+        place.expires_at = timezone.now()
+        place.save(update_fields=["expires_at"])
+        self.client.logout()
+        detail = self.client.get(self.url).data
+        self.assertNotIn(place.name, str(detail))
+        self.assertIsNone(detail["items"][0]["destination_id"])
+        self.assertEqual(detail["items"][1], self.course["items"][1])
+        self.assertFalse(detail["can_copy"])
+        self.client.force_login(self.reader)
+        self.copy(400, copy_request_key=str(uuid4()))
+        self.assertEqual(self.copy(200)["id"], saved["id"])
+        self.assertEqual(Trip.objects.filter(user=self.reader).count(), 1)
+
+    def test_course_blocks_new_copy_while_its_city_is_disabled(self):
+        self.publish()
+        City.objects.filter(pk=self.city.pk).update(is_enabled=False)
+        self.assertFalse(self.client.get(self.url).data["can_copy"])
+        self.copy(400)
+        self.assertFalse(Trip.objects.filter(user=self.reader).exists())
+        City.objects.filter(pk=self.city.pk).update(is_enabled=True)
+        self.assertTrue(self.client.get(self.url).data["can_copy"])
+        self.copy()
 
     def test_private_and_deleted_posts_keep_copies(self):
         self.publish()

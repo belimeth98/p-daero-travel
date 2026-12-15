@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boards, dateLabel, issue, posts } from '../api/community'
 import { api } from '../api/client'
+import { communityQuery } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -11,7 +12,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const courses = computed(() => route.name === 'courses')
 const router = useRouter()
-const page = computed(() => Math.max(1, Number.parseInt(route.query.page) || 1))
+const filters = computed(() => communityQuery(route.query, courses.value))
+const page = computed(() => Number(filters.value.page || 1))
 const search = ref('')
 const data = ref(null)
 const loading = ref(false)
@@ -21,8 +23,8 @@ function filter(update) {
   const switchBoard = 'board_type' in update || 'mine' in update
   router.push({
     name: courses.value && !switchBoard ? 'courses' : 'community',
-    query: { ...(switchBoard && courses.value ? {} : route.query), page: undefined,
-      ...(switchBoard ? { following: undefined } : {}), ...update },
+    query: { ...(switchBoard && courses.value ? {} : filters.value), page: undefined,
+      ...(switchBoard ? { following: undefined, author_id: undefined } : {}), ...update },
   })
 }
 async function load() {
@@ -30,18 +32,20 @@ async function load() {
   loading.value = true
   error.value = ''
   data.value = null
-  search.value = String(route.query.search || '')
+  search.value = filters.value.search || ''
   try {
-    const result = courses.value ? await api.get('courses/', {
-      params: { ...route.query, page: page.value, page_size: 10, sort: route.query.ordering || 'recent' },
-    }) : await posts({
-      ...route.query,
-      page: page.value,
-      page_size: 10,
-    })
+    const params = { ...filters.value, page: page.value, page_size: 10 }
+    if (courses.value) {
+      params.sort = params.ordering || 'recent'
+      delete params.ordering
+    }
+    const result = courses.value ? await api.get('courses/', { params }) : await posts(params)
     if (id === request) data.value = result.data
   } catch (e) {
-    if (id === request) error.value = issue(e)
+    if (id !== request) return
+    if (e.response?.status === 404 && page.value > 1) {
+      await router.replace({ path: route.path, query: { ...filters.value, page: undefined } })
+    } else error.value = issue(e)
   } finally {
     if (id === request) loading.value = false
   }
@@ -58,7 +62,7 @@ watch(() => route.fullPath, load, { immediate: true })
           class="sidebar-link"
           :class="{
             selected:
-              !courses && !route.query.mine && !route.query.following && (route.query.board_type || '') === key,
+              !courses && !filters.mine && !filters.following && (filters.board_type || '') === key,
           }"
           @click="filter({ board_type: key || undefined, mine: undefined })"
         >
@@ -75,14 +79,14 @@ watch(() => route.fullPath, load, { immediate: true })
         <RouterLink class="sidebar-link" to="/challenges">
           <AppIcon name="flag" />여행 챌린지
         </RouterLink>
-        <RouterLink v-if="auth.account" class="sidebar-link" :class="{ selected: route.query.following }"
+        <RouterLink v-if="auth.account" class="sidebar-link" :class="{ selected: filters.following }"
           to="/community?following=true">
           <AppIcon name="users" />팔로잉 소식
         </RouterLink>
         <button
           v-if="auth.account"
           class="sidebar-link"
-          :class="{ selected: route.query.mine }"
+          :class="{ selected: filters.mine }"
           @click="filter({ mine: 'true', board_type: undefined })"
         >
           <AppIcon name="user" />내가 쓴 글
@@ -129,7 +133,7 @@ watch(() => route.fullPath, load, { immediate: true })
         <select
           class="form-select"
           aria-label="게시글 정렬"
-          :value="route.query.ordering || 'recent'"
+          :value="filters.ordering || 'recent'"
           @change="filter({ ordering: $event.target.value })"
         >
           <option value="recent">최신순</option>
@@ -141,16 +145,16 @@ watch(() => route.fullPath, load, { immediate: true })
       <div v-if="data" class="panel">
         <p class="text-secondary mb-2" role="status">
           {{
-            courses ? '공유 코스' : route.query.following ? '팔로잉 소식' : route.query.mine
+            courses ? '공유 코스' : filters.following ? '팔로잉 소식' : filters.mine
               ? '내가 쓴 글'
-              : boards[route.query.board_type] || '전체 글'
+              : boards[filters.board_type] || '전체 글'
           }}
           {{ data.count }}개
         </p>
         <RouterLink
           v-for="item in data.results"
           :key="item.id"
-          :to="(courses ? '/courses/' : '/community/') + item.id"
+          :to="{ path: (courses ? '/courses/' : '/community/') + item.id, query: filters }"
           class="post-row"
         >
           <span class="status-tag">{{ courses || item.course_id ? '공유 코스' : boards[item.board_type] }}</span>
@@ -174,15 +178,15 @@ watch(() => route.fullPath, load, { immediate: true })
           <AppIcon name="note" :size="42" />
           <h2 class="h4 mt-3">
             {{
-              route.query.search ? '검색 결과가 없어요' : courses ? '아직 공개된 코스가 없어요' : '아직 게시글이 없어요'
+              filters.search ? '검색 결과가 없어요' : courses ? '아직 공개된 코스가 없어요' : '아직 게시글이 없어요'
             }}
           </h2>
           <p>
             {{
-              route.query.search
+              filters.search
                 ? '다른 검색어를 입력해 보세요.'
                 : courses ? '여행 상세에서 공유하기를 눌러 코스를 소개해 보세요.'
-                  : route.query.following ? '게시글에서 작성자 이름을 눌러 팔로우해 보세요.' : '첫 여행 이야기를 들려주세요.'
+                  : filters.following ? '게시글에서 작성자 이름을 눌러 팔로우해 보세요.' : '첫 여행 이야기를 들려주세요.'
             }}
           </p>
         </div>
@@ -208,10 +212,10 @@ watch(() => route.fullPath, load, { immediate: true })
         </nav>
       </div>
       <RouterLink
-        v-if="error || route.query.search"
+        v-if="error || filters.search"
         class="d-inline-block mt-3"
-        to="/community"
-        >전체 글 보기</RouterLink
+        :to="courses ? '/courses' : '/community'"
+        >{{ courses ? '전체 코스 보기' : '전체 글 보기' }}</RouterLink
       >
     </section>
   </div>
@@ -277,6 +281,42 @@ watch(() => route.fullPath, load, { immediate: true })
   .count {
     grid-row: 1;
     grid-column: 2;
+  }
+}
+@media (max-width: 575px) {
+  .app-sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .sidebar-link {
+    justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 6px 2px;
+    font-size: 14px;
+    word-break: keep-all;
+  }
+  .sidebar-link :deep(svg) {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+  .page-heading {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .page-heading p {
+    font-size: 16px;
+  }
+  .post-row small {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 359px) {
+  .sidebar-link {
+    flex-direction: column;
+    gap: 2px;
   }
 }
 </style>

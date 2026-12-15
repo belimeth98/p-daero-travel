@@ -183,6 +183,9 @@ onMounted(loadProfile)
         <RouterLink v-if="auth.account" class="profile-menu-item" :to="'/users/' + auth.account.id">
           <AppIcon name="users" :size="22" />공개 프로필·팔로우
         </RouterLink>
+        <RouterLink class="profile-menu-item" to="/travel-analysis">
+          <AppIcon name="chart" :size="22" />여행 취향 분석
+        </RouterLink>
         <RouterLink class="profile-menu-item" to="/challenges?status=JOINED">
           <AppIcon name="flag" :size="22" />내 챌린지
         </RouterLink>
