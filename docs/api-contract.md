@@ -17,6 +17,10 @@
 
 [내부 REST API 명세](https://app.notion.com/p/433d8af2d4a28167854bc2034cc84926)
 
+### AI 대화
+
+- `GET/POST /api/v1/ai/sessions/`는 본인의 활성 대화 세션을 페이지로 조회하거나 만든다. 생성 입력은 선택적인 `title`과 본인 여행의 `trip_id`다. `GET/PATCH /api/v1/ai/sessions/{sid}/`에서 조회하고 제목만 수정한다. 타인 또는 만료 세션은 404를 반환하며 여행을 삭제하면 기존 대화의 여행 연결이 해제된다.
+
 ## 외부 Adapter DTO v1.2
 
 기준 코드는 `backend/common/dto.py`이며, [JSON Schema](schemas.json)는 제공된 v1.2 산출물이다. 기존 DTO의 Pydantic 검증은 그대로 적용한다.
