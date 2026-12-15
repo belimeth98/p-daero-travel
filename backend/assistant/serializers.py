@@ -2,7 +2,8 @@ from rest_framework import serializers
 
 from trips.models import Trip
 
-from .models import ChatSession
+from .chat import redact_private_text
+from .models import ChatMessage, ChatSession
 
 
 class ChatSessionSerializer(serializers.ModelSerializer):
@@ -33,4 +34,29 @@ class ChatSessionSerializer(serializers.ModelSerializer):
                                                for field in sorted(unsupported)})
         if self.instance is not None and "title" not in attrs:
             raise serializers.ValidationError({"title": "수정할 제목을 입력해 주세요."})
+        return attrs
+
+    def validate_title(self, title):
+        return redact_private_text(title) if title is not None else None
+
+    def update(self, instance, validated_data):
+        instance.title = validated_data["title"]
+        instance.save(update_fields=["title", "updated_at"])
+        return instance
+
+
+class ChatMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChatMessage
+        fields = ["id", "role", "content", "sequence", "created_at"]
+        read_only_fields = fields
+
+
+class ChatInputSerializer(serializers.Serializer):
+    content = serializers.CharField(max_length=4000)
+
+    def validate(self, attrs):
+        if set(self.initial_data) != {"content"}:
+            raise serializers.ValidationError({"content": "대화 내용만 입력해 주세요."})
+        attrs["content"] = redact_private_text(attrs["content"])
         return attrs

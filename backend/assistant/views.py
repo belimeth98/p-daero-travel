@@ -1,10 +1,14 @@
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from rest_framework import status
 from rest_framework.generics import GenericAPIView, ListCreateAPIView, RetrieveUpdateAPIView
+from rest_framework.response import Response
 
+from .chat import prepare_turn, save_turn
 from .models import ChatSession
-from .serializers import ChatSessionSerializer
+from .serializers import ChatInputSerializer, ChatMessageSerializer, ChatSessionSerializer
 
 
 class PrivateChatView(GenericAPIView):
@@ -35,3 +39,27 @@ class ChatSessionDetailView(PrivateChatView, RetrieveUpdateAPIView):
 
     def get_queryset(self):
         return self.sessions()
+
+
+class ChatMessageView(PrivateChatView):
+    serializer_class = ChatMessageSerializer
+
+    def get_session(self, pk):
+        return get_object_or_404(self.sessions().select_related("trip"), pk=pk)
+
+    def get(self, request, pk):
+        session = self.get_session(pk)
+        messages = self.paginate_queryset(session.messages.all())
+        return self.get_paginated_response(self.get_serializer(messages, many=True).data)
+
+    def post(self, request, pk):
+        session = self.get_session(pk)
+        serializer = ChatInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        content = serializer.validated_data["content"]
+        last_sequence, reply = prepare_turn(session, content)
+        user_message, assistant_message = save_turn(self.sessions(), session, last_sequence, content, reply)
+        return Response({
+            "user_message": self.get_serializer(user_message).data,
+            "assistant_message": self.get_serializer(assistant_message).data,
+        }, status=status.HTTP_201_CREATED)
