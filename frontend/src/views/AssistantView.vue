@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
+import AssistantConversation from '../components/AssistantConversation.vue'
 import { api } from '../api/client.js'
 import { assistantQuery, chatError, getChatSession, listChatSessions, newChatSession, renameChatSession } from '../api/assistant.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -228,6 +229,8 @@ watch(() => query.value.trip, loadTrip, { immediate: true })
               {{ trip?.id === session.trip_id ? trip.title : '여행 상세 보기' }}
             </RouterLink>
           </p>
+          <AssistantConversation :key="session.id" :session-id="session.id"
+            @session-expired="requireLogin" @turn-saved="upsertSession(session)" />
         </template>
         <p v-else-if="!loading && !detailError" class="text-secondary mb-0">새 대화를 시작하거나 목록에서 대화를 선택해 주세요.</p>
       </section>
