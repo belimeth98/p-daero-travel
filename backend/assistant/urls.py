@@ -1,9 +1,12 @@
 from django.urls import path
 
+from .proposal_views import ProposalCollectionView, ProposalDetailView
 from .views import ChatMessageView, ChatSessionDetailView, ChatSessionListView
 
 urlpatterns = [
     path("ai/sessions/", ChatSessionListView.as_view(), name="ai-session-list"),
     path("ai/sessions/<int:pk>/", ChatSessionDetailView.as_view(), name="ai-session-detail"),
     path("ai/sessions/<int:pk>/messages/", ChatMessageView.as_view(), name="ai-session-messages"),
+    path("trips/<int:tid>/ai-proposals/", ProposalCollectionView.as_view(), name="ai-proposal-list"),
+    path("trips/<int:tid>/ai-proposals/<int:pid>/", ProposalDetailView.as_view(), name="ai-proposal-detail"),
 ]

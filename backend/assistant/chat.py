@@ -41,9 +41,9 @@ class ChatChanged(APIException):
     status_code = 409
 
 
-def request_reply(history):
+def request_reply(history, **options):
     try:
-        return redact_private_text(GmsResponsesAdapter.from_environment().reply(history))
+        return redact_private_text(GmsResponsesAdapter.from_environment().reply(history, **options))
     except ChatProviderNotConfigured:
         raise ChatUnavailable() from None
     except AdapterFailure as exc:

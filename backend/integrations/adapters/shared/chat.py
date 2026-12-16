@@ -39,10 +39,13 @@ class GmsResponsesAdapter:
         endpoint = parts._replace(path=path).geturl()
         return cls(endpoint, model, key, client=client)
 
-    def reply(self, messages):
+    def reply(self, messages, *, json_output=False, max_output_tokens=1200):
+        body = {"model": self.model, "input": messages, "store": False, "max_output_tokens": max_output_tokens}
+        if json_output:
+            body["text"] = {"format": {"type": "json_object"}}
         payload = self.client.request(
             self.endpoint, params={}, headers={"Authorization": f"Bearer {self.key}"},
-            body={"model": self.model, "input": messages, "store": False, "max_output_tokens": 1200},
+            body=body,
         )
         try:
             if payload["status"] != "completed" or payload.get("error") or not isinstance(payload["output"], list):
