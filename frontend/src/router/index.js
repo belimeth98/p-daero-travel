@@ -19,6 +19,7 @@ import ChecklistView from '../views/ChecklistView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
+import AssistantView from '../views/AssistantView.vue'
 
 const AnalysisView = () => import('../views/AnalysisView.vue')
 
@@ -71,6 +72,7 @@ export default createRouter({
       name: 'transport',
       component: TransportSearchView,
     },
+    { path: '/assistant', name: 'assistant', component: AssistantView },
     { path: '/', name: 'home', component: HomeView },
     {
       path: '/destinations',

@@ -463,6 +463,9 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
             <RouterLink class="sidebar-link" :to="{ name: 'checklist', params: { id: trip.id } }">
               <AppIcon name="note" />준비물
             </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'assistant', query: { trip: trip.id } }">
+              <AppIcon name="note" />AI 대화
+            </RouterLink>
         </nav>
       </aside>
       <section class="panel">

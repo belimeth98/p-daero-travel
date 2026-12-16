@@ -17,6 +17,12 @@
 
 [내부 REST API 명세](https://app.notion.com/p/433d8af2d4a28167854bc2034cc84926)
 
+### AI 대화
+
+- `GET/POST /api/v1/ai/sessions/`는 본인의 활성 대화 세션을 페이지로 조회하거나 만든다. 생성 입력은 선택적인 `title`과 본인 여행의 `trip_id`다. `GET/PATCH /api/v1/ai/sessions/{sid}/`에서 조회하고 제목만 수정한다. 타인 또는 만료 세션은 404를 반환하며 여행을 삭제하면 기존 대화의 여행 연결이 해제된다.
+- `GET /api/v1/ai/sessions/{sid}/messages/`는 메시지를 `sequence` 순으로 페이지 조회한다. `POST`는 `content`를 받고, 응답을 생성한 뒤 사용자·AI 메시지를 한 번에 저장해 201과 `user_message`, `assistant_message`를 반환한다. 동시 요청으로 대화가 바뀌면 409, 공급원 설정 누락·한도·인증 오류는 503, 타임아웃은 504, 기타 비정상 응답은 502다.
+- Chat Completions의 기본 URL과 모델은 백엔드의 `LLM_BASE_URL`, `LLM_MODEL`로 설정한다. `LLM_API_KEY`를 우선하며 `GMS_API_KEY`는 설정한 HTTPS 호스트가 `gms.ssafy.io`일 때만 사용한다. 전송에는 최근 대화와 본인이 연결한 여행의 기간·인원만 사용하고, 요청·응답의 인증정보와 예약번호는 가림 처리한다. [Chat Completions 응답 명세](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+
 ## 외부 Adapter DTO v1.2
 
 기준 코드는 `backend/common/dto.py`이며, [JSON Schema](schemas.json)는 제공된 v1.2 산출물이다. 기존 DTO의 Pydantic 검증은 그대로 적용한다.

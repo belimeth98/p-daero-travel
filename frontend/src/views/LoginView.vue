@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth.js'
 import { tripDestinationQuery } from '../api/trips.js'
+import { assistantQuery } from '../api/assistant.js'
 import { catalogReturn } from '../api/catalogRoute.js'
 
 const auth = useAuthStore()
@@ -26,6 +27,7 @@ const loginDestination = computed(() => {
     return { path: next }
   }
   if (next === 'transport') return { name: 'transport' }
+  if (next === 'assistant') return { name: 'assistant', query: assistantQuery(route.query) }
   if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
     return { path: next, query: tripDestinationQuery(route.query.destination) }
   }
@@ -42,6 +44,7 @@ const continueLabel = computed(() => {
   if (loginDestination.value.path) return '여행 화면으로 가기'
   if (loginDestination.value.name === 'profile') return '마이페이지로 가기'
   if (loginDestination.value.name === 'transport') return '교통편 검색으로 가기'
+  if (loginDestination.value.name === 'assistant') return 'AI 대화로 가기'
   return '홈으로 가기'
 })
 
