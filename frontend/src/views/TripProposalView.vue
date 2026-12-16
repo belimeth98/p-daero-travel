@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
 import ProposalCandidates from '../components/ProposalCandidates.vue'
 import ProposalPlaces from '../components/ProposalPlaces.vue'
+import TripReplanHistory from '../components/TripReplanHistory.vue'
 import { api } from '../api/client.js'
 import {
   approveTripProposal, canApproveProposal, cancelTripProposal, effectiveProposalStatus, generateTripProposal,
@@ -29,6 +30,7 @@ const detailError = ref('')
 const actionError = ref('')
 const actionNotice = ref('')
 const chosenKey = ref('')
+const showingHistory = ref(false)
 const blocked = reactive(new Set())
 const now = ref(Date.now())
 const draft = reactive({ type: 'GENERATE', reason: '', day: 1, budget: '', places: [] })
@@ -194,6 +196,7 @@ watch(() => route.params.id, () => {
   actionError.value = ''
   actionNotice.value = ''
   blocked.clear()
+  showingHistory.value = false
   Object.assign(draft, { type: 'GENERATE', reason: '', day: 1, budget: '', places: [] })
   load(null)
 }, { immediate: true })
@@ -216,7 +219,15 @@ onBeforeUnmount(() => {
     <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
     <p v-if="actionNotice" class="notice-panel" role="status">{{ actionNotice }}</p>
 
-    <div v-if="trip && !error" class="proposal-layout">
+    <div v-if="trip && !error" class="tabs-row mb-3" role="group" aria-label="일정 제안 메뉴">
+      <button type="button" :disabled="pending" :class="{ selected: !showingHistory }"
+        :aria-pressed="!showingHistory" @click="showingHistory = false">일정 제안</button>
+      <button type="button" :disabled="pending" :class="{ selected: showingHistory }"
+        :aria-pressed="showingHistory" @click="showingHistory = true">변경 이력</button>
+    </div>
+
+    <TripReplanHistory v-if="trip && !error && showingHistory" :key="trip.id" :trip-id="trip.id" :cities="cities" @session-expired="requireLogin" />
+    <div v-if="trip && !error" v-show="!showingHistory" class="proposal-layout">
       <section class="panel proposal-options" aria-labelledby="proposal-request">
         <h2 id="proposal-request" class="h5">새 제안</h2>
         <p v-if="!eligible" class="small text-secondary">시작일이 있는 진행 가능한 여행에서 제안을 요청할 수 있어요.</p>

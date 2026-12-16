@@ -33,6 +33,11 @@ export function listTripProposals(id, signal) {
   return allRows(collection(id), { signal })
 }
 
+export async function getReplanHistory(id, page, signal) {
+  const { data } = await api.get(`trips/${id}/replan-history/`, { params: { page }, signal })
+  return data
+}
+
 export async function getTripProposal(id, proposalId, signal) {
   const { data } = await api.get(`${collection(id)}${proposalId}/`, { signal })
   return data
