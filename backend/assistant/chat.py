@@ -8,7 +8,7 @@ from rest_framework.exceptions import APIException
 
 from common.enums import ErrorCode
 from integrations.adapters.domestic.common import AdapterFailure
-from integrations.adapters.shared.chat import ChatCompletionAdapter, ChatProviderNotConfigured
+from integrations.adapters.shared.chat import ChatProviderNotConfigured, GmsResponsesAdapter
 
 from .models import ChatMessage
 
@@ -43,7 +43,7 @@ class ChatChanged(APIException):
 
 def request_reply(history):
     try:
-        return redact_private_text(ChatCompletionAdapter.from_environment().reply(history))
+        return redact_private_text(GmsResponsesAdapter.from_environment().reply(history))
     except ChatProviderNotConfigured:
         raise ChatUnavailable() from None
     except AdapterFailure as exc:

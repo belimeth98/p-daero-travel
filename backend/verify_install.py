@@ -59,7 +59,7 @@ def inspect_data(manifest):
 
 def main():
     os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", DJANGO_DEBUG="1",
-                      PYTHON_DOTENV_DISABLED="1", GOOGLE_MAPS_SERVER_KEY="", LLM_API_KEY="")
+                      PYTHON_DOTENV_DISABLED="1", GOOGLE_MAPS_SERVER_KEY="", GMS_API_KEY="")
     manifest = json.loads((FIXTURES / "kr_destinations.manifest.json").read_text(encoding="utf-8"))
     check("KR fixture SHA-256", hashlib.sha256((FIXTURES / "kr_destinations.json").read_bytes()).hexdigest(),
           manifest["sha256"])
