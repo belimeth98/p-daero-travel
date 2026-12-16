@@ -36,6 +36,7 @@ const actions = { ADD: '추가', MOVE: '이동', REMOVE: '삭제' }
           {{ proposalMessages[code] ?? '일부 일정 조건을 확인하지 못했어요.' }}
         </li>
       </ul>
+      <slot name="choice" :candidate="candidate" :index="index" />
     </article>
   </div>
 </template>

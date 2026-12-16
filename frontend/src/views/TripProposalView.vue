@@ -1,11 +1,14 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
 import ProposalCandidates from '../components/ProposalCandidates.vue'
 import ProposalPlaces from '../components/ProposalPlaces.vue'
 import { api } from '../api/client.js'
-import { generateTripProposal, getTripProposal, listTripProposals, proposalError, proposalStatuses, proposalTypes } from '../api/tripProposals.js'
+import {
+  approveTripProposal, canApproveProposal, cancelTripProposal, effectiveProposalStatus, generateTripProposal,
+  getTripProposal, listTripProposals, proposalError, proposalStatuses, proposalTypes,
+} from '../api/tripProposals.js'
 import { allRows } from '../api/viewHelpers.js'
 import { useAuthStore } from '../stores/auth.js'
 
@@ -19,17 +22,29 @@ const proposals = ref([])
 const selected = ref(null)
 const loading = ref(true)
 const detailLoading = ref(false)
-const pending = ref(false)
+const operation = ref('')
+const pending = computed(() => Boolean(operation.value))
 const error = ref('')
 const detailError = ref('')
 const actionError = ref('')
+const actionNotice = ref('')
+const chosenKey = ref('')
+const blocked = reactive(new Set())
+const now = ref(Date.now())
 const draft = reactive({ type: 'GENERATE', reason: '', day: 1, budget: '', places: [] })
 const eligible = computed(() => trip.value?.start_date && !['CANCELLED', 'COMPLETED'].includes(trip.value.status))
 const cities = computed(() => [...new Map((trip.value?.cities ?? []).map((city) => [city.city_id, city])).values()])
 const currentItineraries = computed(() => selected.value?.base_plan_version === trip.value?.plan_version ? itineraryMap.value : {})
+const status = computed(() => selected.value ? effectiveProposalStatus(selected.value, now.value) : '')
+const canCancel = computed(() => ['VALIDATED', 'REJECTED'].includes(status.value))
+const decisionBlocked = computed(() => Boolean(selected.value && (blocked.has(selected.value.id)
+  || selected.value.base_plan_version !== trip.value?.plan_version)))
+const canApprove = computed(() => eligible.value && !decisionBlocked.value
+  && canApproveProposal(selected.value, trip.value?.plan_version, chosenKey.value, now.value))
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' })
 let pageRequest
 let detailRequest
+let expiryTimer
 
 function requireLogin() {
   if (route.name !== 'trip-proposals') return
@@ -57,6 +72,7 @@ async function openProposal(proposalId) {
   detailRequest = request
   const id = route.params.id
   selected.value = null
+  chosenKey.value = ''
   detailError.value = ''
   detailLoading.value = true
   try {
@@ -110,8 +126,9 @@ async function generate() {
   const current = pageRequest
   const constraints = { from_day_index: draft.day, required_destination_ids: draft.places.map(({ id }) => id) }
   if (draft.budget.trim()) constraints.budget = draft.budget.trim()
-  pending.value = true
+  operation.value = 'generate'
   actionError.value = ''
+  actionNotice.value = ''
   try {
     const proposal = await generateTripProposal(trip.value.id, trip.value.plan_version, {
       request_type: draft.type, request_reason: draft.reason.trim(), constraints,
@@ -127,7 +144,46 @@ async function generate() {
       if (e.response?.status === 409) await load()
     }
   } finally {
-    pending.value = false
+    operation.value = ''
+  }
+}
+
+async function decide(action) {
+  if (!selected.value || pending.value || loading.value) return
+  const proposal = selected.value
+  const tripId = trip.value.id
+  const version = trip.value.plan_version
+  const approved = action === 'approve'
+  if (approved) {
+    if (!canApprove.value || !canApproveProposal(proposal, version, chosenKey.value)) return
+  } else if (!['VALIDATED', 'REJECTED'].includes(effectiveProposalStatus(proposal))) return
+
+  const current = pageRequest
+  operation.value = action
+  actionError.value = ''
+  actionNotice.value = ''
+  try {
+    const result = approved
+      ? await approveTripProposal(tripId, proposal.id, version, chosenKey.value)
+      : await cancelTripProposal(tripId, proposal.id)
+    if (current.signal.aborted) return
+    remember(result)
+    selected.value = result
+    chosenKey.value = ''
+    actionNotice.value = approved ? '선택한 제안을 여행 일정에 반영했어요.' : '제안을 취소했어요.'
+    if (approved) await load(proposal.id)
+  } catch (e) {
+    if (current.signal.aborted) return
+    if (e.response?.status === 401) await requireLogin()
+    else {
+      actionError.value = proposalError(e)
+      if (e.response?.status === 409) {
+        if (approved) blocked.add(proposal.id)
+        await load(proposal.id)
+      }
+    }
+  } finally {
+    operation.value = ''
   }
 }
 
@@ -136,11 +192,15 @@ watch(() => route.params.id, () => {
   proposals.value = []
   placeNames.value = {}
   actionError.value = ''
+  actionNotice.value = ''
+  blocked.clear()
   Object.assign(draft, { type: 'GENERATE', reason: '', day: 1, budget: '', places: [] })
   load(null)
 }, { immediate: true })
 
+onMounted(() => { expiryTimer = setInterval(() => { now.value = Date.now() }, 1000) })
 onBeforeUnmount(() => {
+  clearInterval(expiryTimer)
   pageRequest?.abort()
   detailRequest?.abort()
 })
@@ -154,6 +214,7 @@ onBeforeUnmount(() => {
     </header>
     <ApiNotice v-if="!trip || error" :loading="loading" :error="error" @retry="load()" />
     <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
+    <p v-if="actionNotice" class="notice-panel" role="status">{{ actionNotice }}</p>
 
     <div v-if="trip && !error" class="proposal-layout">
       <section class="panel proposal-options" aria-labelledby="proposal-request">
@@ -177,7 +238,7 @@ onBeforeUnmount(() => {
               <input v-model="draft.budget" class="form-control" inputmode="decimal" pattern="[0-9]{1,14}([.][0-9]{1,4})?" />
             </label>
             <ProposalPlaces :key="trip.id" v-model="draft.places" :cities="cities" />
-            <button type="submit" class="btn btn-primary">{{ pending ? '제안 생성 중…' : '일정 제안 받기' }}</button>
+            <button type="submit" class="btn btn-primary">{{ operation === 'generate' ? '제안 생성 중…' : '일정 제안 받기' }}</button>
           </fieldset>
         </form>
         <h2 class="h5">지난 제안</h2>
@@ -188,7 +249,7 @@ onBeforeUnmount(() => {
               :aria-pressed="selected?.id === proposal.id" :disabled="pending || loading"
               @click="openProposal(proposal.id)">
               <span>{{ proposalTypes[proposal.request_type] }}</span>
-              <small class="text-secondary">{{ dateFormat.format(new Date(proposal.created_at)) }} · {{ proposalStatuses[proposal.status] }}</small>
+              <small class="text-secondary">{{ dateFormat.format(new Date(proposal.created_at)) }} · {{ proposalStatuses[effectiveProposalStatus(proposal, now)] }}</small>
             </button>
           </li>
         </ul>
@@ -198,9 +259,27 @@ onBeforeUnmount(() => {
         <h2 id="proposal-detail" class="h5">{{ selected ? proposalTypes[selected.request_type] : '제안 내용' }}</h2>
         <ApiNotice v-if="!selected" :loading="loading || detailLoading" :error="detailError" @retry="load()" />
         <template v-if="selected">
-          <p class="small text-secondary">{{ proposalStatuses[selected.status] }} · 승인 기한 {{ dateFormat.format(new Date(selected.expires_at)) }} (한국 시간)</p>
+          <p class="small text-secondary">{{ proposalStatuses[status] }} · 승인 기한 {{ dateFormat.format(new Date(selected.expires_at)) }} (한국 시간)</p>
           <p v-if="selected.request_reason" class="proposal-reason">{{ selected.request_reason }}</p>
-          <ProposalCandidates :candidates="selected.candidates" :itineraries="currentItineraries" :place-names="placeNames" />
+          <p v-if="decisionBlocked && status === 'VALIDATED'" class="small text-secondary">여행 조건이 변경됐어요. 최신 일정으로 새 제안을 받아 주세요.</p>
+          <ProposalCandidates :candidates="selected.candidates" :itineraries="currentItineraries" :place-names="placeNames">
+            <template #choice="{ candidate, index }">
+              <p v-if="status === 'APPROVED' && selected.selected_key === candidate.key" class="mb-0 mt-2 fw-semibold">반영한 후보</p>
+              <label v-else-if="status === 'VALIDATED' && !decisionBlocked && eligible && candidate.selectable" class="d-flex align-items-center gap-2 mt-2">
+                <input v-model="chosenKey" class="form-check-input mt-0" type="radio" name="proposal-choice" :value="candidate.key" :disabled="pending || loading" />
+                후보 {{ index + 1 }} 선택
+              </label>
+            </template>
+          </ProposalCandidates>
+          <div v-if="canCancel" class="d-flex gap-2 flex-wrap mt-3 align-items-center">
+            <button v-if="status === 'VALIDATED' && !decisionBlocked && eligible" type="button" class="btn btn-primary"
+              :disabled="!canApprove || pending || loading" @click="decide('approve')">
+              {{ operation === 'approve' ? '반영 중…' : '선택한 제안 승인·반영' }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary" :disabled="pending || loading" @click="decide('cancel')">
+              {{ operation === 'cancel' ? '취소 중…' : '제안 취소' }}
+            </button>
+          </div>
         </template>
         <p v-else-if="!loading && !detailLoading && !detailError" class="mb-0 text-secondary">제안을 요청하거나 지난 제안을 선택해 주세요.</p>
       </section>

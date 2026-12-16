@@ -43,8 +43,31 @@ export async function generateTripProposal(id, version, data) {
   return response.data
 }
 
+export async function approveTripProposal(id, proposalId, version, key) {
+  const { data } = await writeTrip('post', `${collection(id)}${proposalId}/approval/`, {
+    version, data: { selected_key: key },
+  })
+  return data
+}
+
+export async function cancelTripProposal(id, proposalId) {
+  const { data } = await writeTrip('post', `${collection(id)}${proposalId}/cancellation/`, { data: {} })
+  return data
+}
+
+export function effectiveProposalStatus(proposal, now = Date.now()) {
+  if (['VALIDATED', 'REJECTED'].includes(proposal.status) && Date.parse(proposal.expires_at) <= now) return 'EXPIRED'
+  return proposal.status
+}
+
+export function canApproveProposal(proposal, version, key, now = Date.now()) {
+  return Boolean(proposal && effectiveProposalStatus(proposal, now) === 'VALIDATED'
+    && proposal.base_plan_version === version && proposal.candidates.some((candidate) => candidate.key === key && candidate.selectable))
+}
+
 export function proposalError(error) {
   const status = error.response?.status
+  if (error.response?.data?.error?.code === 'PROPOSAL_CONFLICT') return '제안 상태나 여행 조건이 바뀌었어요. 최신 상태를 확인해 주세요.'
   if (status === 504) return 'AI 일정 제안 요청 시간이 초과됐어요. 잠시 후 다시 시도해 주세요.'
   if ([429, 502, 503].includes(status)) return 'AI 일정 제안을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
   return tripError(error)
