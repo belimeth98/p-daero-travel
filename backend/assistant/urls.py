@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .proposal_views import (
-    ProposalApprovalView, ProposalCancellationView, ProposalCollectionView, ProposalDetailView,
+    ProposalApprovalView, ProposalCancellationView, ProposalCollectionView, ProposalDetailView, ReplanHistoryView,
 )
 from .views import ChatMessageView, ChatSessionDetailView, ChatSessionListView
 
@@ -15,4 +15,5 @@ urlpatterns = [
          name="ai-proposal-approval"),
     path("trips/<int:tid>/ai-proposals/<int:pid>/cancellation/", ProposalCancellationView.as_view(),
          name="ai-proposal-cancellation"),
+    path("trips/<int:tid>/replan-history/", ReplanHistoryView.as_view(), name="replan-history"),
 ]

@@ -104,3 +104,21 @@ class ProposalCancellationView(PrivateProposalView):
         trip = self.get_trip()
         proposal = self.get_proposal(trip, pid)
         return Response(self.get_serializer(cancel_proposal(trip, proposal)).data)
+
+
+class ReplanHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AIProposal
+        fields = ["id", "trip_id", "request_type", "request_reason", "selected_key", "base_plan_version",
+                  "applied_plan_version", "approved_at", "before_snapshot", "after_snapshot"]
+        read_only_fields = fields
+
+
+class ReplanHistoryView(PrivateProposalView):
+    serializer_class = ReplanHistorySerializer
+
+    def get(self, request, tid):
+        trip = self.get_trip()
+        history = trip.ai_proposals.filter(status=AIProposal.Status.APPROVED).order_by("-approved_at", "-pk")
+        page = self.paginate_queryset(history)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)

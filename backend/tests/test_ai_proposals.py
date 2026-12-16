@@ -1,14 +1,18 @@
 import json
 from datetime import timedelta
 from unittest.mock import patch
+from uuid import uuid4
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from assistant.approval import approve_proposal
 from assistant.models import AIProposal
 from destinations.models import Destination
 from transport.models import RouteSegment
-from trips.versioning import PlanConflict
+from trips.versioning import PlanConflict, change_plan
 from trips.models import Itinerary, Trip
 
 from .test_trips import TripApiTestCase
@@ -226,3 +230,93 @@ class ProposalApprovalTests(ProposalApiTestCase):
         self.assertEqual(
             self.client.post(self.decision_url("cancellation", proposal_id), {}, format="json").status_code, 409,
         )
+
+    def test_approval_arriving_during_another_approval_replays_same_result(self):
+        proposal_id = self.proposal_id()
+
+        def first_writer_wins(trip, version, **kwargs):
+            with patch("assistant.approval.change_plan", change_plan):
+                approve_proposal(trip, AIProposal.objects.get(pk=proposal_id), "1", version)
+            return change_plan(trip, version, **kwargs)
+
+        with patch("assistant.approval.change_plan", side_effect=first_writer_wins):
+            response = self.approve(proposal_id)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["plan_version"], 2)
+        self.assertEqual(Itinerary.objects.filter(trip_id=self.tid).count(), 1)
+
+    def test_creation_and_approval_require_csrf(self):
+        browser = APIClient(enforce_csrf_checks=True)
+        payload = {"request_type": "GENERATE", "expected_plan_version": 1}
+        self.assertEqual(browser.post(self.url, payload, format="json").status_code, 401)
+        browser.force_login(self.user)
+        self.assertEqual(browser.post(self.url, payload, format="json").status_code, 403)
+        proposal_id = self.proposal_id()
+        approve = self.decision_url("approval", proposal_id)
+        approval = {"selected_key": "1", "expected_plan_version": 1}
+        self.assertEqual(browser.post(approve, approval, format="json").status_code, 403)
+        token = browser.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
+        response = browser.post(approve, approval, format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 200, response.data)
+
+
+class ProposalHistoryTests(ProposalApiTestCase):
+    def test_history_is_paginated_owner_only_and_contains_only_approved_changes(self):
+        pending = self.propose().data["id"]
+        cancel_id = self.propose().data["id"]
+        cancel_url = reverse("ai-proposal-cancellation", args=[self.tid, cancel_id])
+        self.assertEqual(self.client.post(cancel_url, {}, format="json").status_code, 200)
+        approved_ids = []
+        for version in (1, 2):
+            addition = self.add(day_index=version)
+            proposal = self.propose([{"changes": [addition]}], expected_plan_version=version, request_reason="일정 추가")
+            self.assertEqual(proposal.status_code, 201, proposal.data)
+            pid = proposal.data["id"]
+            approval = reverse("ai-proposal-approval", args=[self.tid, pid])
+            response = self.client.post(approval, {"selected_key": "1", "expected_plan_version": version}, format="json")
+            self.assertEqual(response.status_code, 200, response.data)
+            approved_ids.append(pid)
+        url = reverse("replan-history", args=[self.tid])
+        result = self.client.get(url, {"page_size": 1})
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("no-store", result["Cache-Control"])
+        self.assertEqual(result.data["count"], 2)
+        first = result.data["results"][0]
+        self.assertEqual(first["id"], approved_ids[1])
+        self.assertEqual(first["base_plan_version"], 2)
+        self.assertEqual(first["applied_plan_version"], 3)
+        self.assertEqual(first["after_snapshot"]["items"][0]["day_index"], 2)
+        back = self.client.get(url, {"page": 2, "page_size": 1}).data["results"][0]
+        self.assertEqual(back["id"], approved_ids[0])
+        self.assertNotIn(pending, approved_ids)
+        self.assertNotIn(cancel_id, approved_ids)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_personalizing_a_published_copy_keeps_source_and_history_separate(self):
+        source = self.itinerary(day_index=2, end_day_index=2)
+        published = self.client.post("/api/v1/courses/", {
+            "trip_id": self.tid, "title": "공개 일정", "body": "코스 소개",
+        }, format="json")
+        self.assertEqual(published.status_code, 201, published.data)
+        self.client.force_login(self.other)
+        copied = self.client.post(f"/api/v1/courses/{published.data['id']}/copies/", {
+            "copy_request_key": str(uuid4()), "start_date": "2027-01-08",
+        }, format="json")
+        self.assertEqual(copied.status_code, 201, copied.data)
+        copy_id = copied.data["id"]
+        copied_list = reverse("ai-proposal-list", args=[copy_id])
+        with patch("assistant.proposals.request_reply", return_value=json.dumps({"candidates": [
+            {"changes": [self.add()]},
+        ]})):
+            proposed = self.client.post(copied_list, {"request_type": "PERSONALIZE",
+                                                      "expected_plan_version": 1}, format="json")
+        self.assertEqual(proposed.status_code, 201, proposed.data)
+        response = self.client.post(reverse("ai-proposal-approval", args=[copy_id, proposed.data["id"]]), {
+            "selected_key": "1", "expected_plan_version": 1,
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.client.get(reverse("replan-history", args=[copy_id])).data["count"], 1)
+        self.assertEqual(Itinerary.objects.filter(trip_id=copy_id).count(), 2)
+        self.assertEqual(list(Itinerary.objects.filter(trip_id=self.tid).values_list("pk", flat=True)), [source.pk])
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
