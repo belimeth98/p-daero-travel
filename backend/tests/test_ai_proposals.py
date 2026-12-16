@@ -7,6 +7,8 @@ from django.utils import timezone
 
 from assistant.models import AIProposal
 from destinations.models import Destination
+from transport.models import RouteSegment
+from trips.versioning import PlanConflict
 from trips.models import Itinerary, Trip
 
 from .test_trips import TripApiTestCase
@@ -110,3 +112,117 @@ class ProposalGenerationTests(ProposalApiTestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class ProposalApprovalTests(ProposalApiTestCase):
+    def decision_url(self, action, proposal_id):
+        return reverse(f"ai-proposal-{action}", args=[self.tid, proposal_id])
+
+    def approve(self, proposal_id, key="1", version=1):
+        return self.client.post(self.decision_url("approval", proposal_id), {
+            "selected_key": key, "expected_plan_version": version,
+        }, format="json")
+
+    def proposal_id(self, alternatives=None, **options):
+        proposed = self.propose(alternatives, **options)
+        self.assertEqual(proposed.status_code, 201, proposed.data)
+        return proposed.data["id"]
+
+    def test_approval_is_atomic_idempotent_and_keeps_fixed_items(self):
+        fixed = self.itinerary(is_fixed=True)
+        proposal_id = self.proposal_id([
+            {"changes": [self.add()]}, {"changes": [self.add(sort_order=3)]},
+        ])
+        response = self.approve(proposal_id)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["status"], "APPROVED")
+        self.assertEqual(response.data["plan_version"], 2)
+        self.assertEqual(response.data["before_snapshot"], {"items": []})
+        row = response.data["after_snapshot"]["items"][0]
+        self.assertEqual(row["destination_id"], self.place.pk)
+        self.assertEqual(Itinerary.objects.get(pk=fixed.pk).private_note, "비공개 메모")
+        repeated = self.approve(proposal_id)
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        self.assertEqual(repeated.json(), response.json())
+        self.assertEqual(self.approve(proposal_id, key="2").status_code, 409)
+        self.assertEqual(Itinerary.objects.filter(trip_id=self.tid).count(), 2)
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
+
+    def test_stale_and_expired_and_cancelled_proposals_leave_trip_untouched(self):
+        stale_id, expiring_id, cancel_id = (self.proposal_id() for _ in range(3))
+        AIProposal.objects.filter(pk=expiring_id).update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.approve(expiring_id).status_code, 409)
+        cancel_url = self.decision_url("cancellation", cancel_id)
+        for _ in range(2):
+            response = self.client.post(cancel_url, {}, format="json")
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data["status"], "CANCELLED")
+        self.assertEqual(self.approve(cancel_id).status_code, 409)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        updated = self.client.patch(self.trip_url(self.trip), {"party_size": 2, "expected_plan_version": 1},
+                                    format="json")
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(self.approve(stale_id).status_code, 409)
+        self.assertEqual(self.approve(stale_id, version=2).status_code, 409)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
+
+    def test_conflict_during_write_rolls_back_insert_and_plan_version(self):
+        proposal_id = self.proposal_id()
+        with patch("assistant.approval.invalidate_segments", side_effect=PlanConflict):
+            response = self.approve(proposal_id)
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        self.assertEqual(AIProposal.objects.get(pk=proposal_id).status, "VALIDATED")
+
+    def test_changed_catalog_and_other_user_are_checked_before_apply(self):
+        proposal_id = self.proposal_id()
+        self.client.force_login(self.other)
+        self.assertEqual(self.approve(proposal_id).status_code, 404)
+        self.assertEqual(self.client.post(self.decision_url("cancellation", proposal_id), {}, format="json").status_code,
+                         404)
+        self.client.force_login(self.user)
+        Destination.objects.filter(pk=self.place.pk).update(is_active=False)
+        self.assertEqual(self.approve(proposal_id).status_code, 409)
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+
+    def test_swapping_slots_keeps_itinerary_identity_and_removes_old_route(self):
+        first = self.itinerary(sort_order=1)
+        second = self.itinerary(sort_order=2)
+        self.itinerary(sort_order=3, is_fixed=True)
+        route = RouteSegment.objects.create(from_itinerary=first, to_itinerary=second, provider="TAGO",
+                                            mode="RAIL", party_size_snapshot=1)
+        proposal_id = self.proposal_id([{"changes": [
+            {"action": "MOVE", "ref": "I1", "day_index": 1, "sort_order": 2, "start": "11:00", "end": "12:00"},
+            {"action": "MOVE", "ref": "I2", "day_index": 1, "sort_order": 1, "start": "09:00", "end": "10:00"},
+        ]}], request_type="REPLAN")
+        response = self.approve(proposal_id)
+        self.assertEqual(response.status_code, 200, response.data)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((first.sort_order, second.sort_order), (2, 1))
+        self.assertEqual(first.private_note, "비공개 메모")
+        self.assertFalse(RouteSegment.objects.filter(pk=route.pk).exists())
+        self.assertTrue(Trip.objects.get(pk=self.tid).routes_need_recalculation)
+
+    def test_moving_time_stales_only_affected_segment(self):
+        first = self.itinerary(sort_order=1)
+        middle = self.itinerary(sort_order=2)
+        third = self.itinerary(sort_order=3)
+        changed = RouteSegment.objects.create(from_itinerary=first, to_itinerary=middle, provider="TAGO",
+                                              mode="RAIL", party_size_snapshot=1, status="VALID")
+        untouched = RouteSegment.objects.create(from_itinerary=middle, to_itinerary=third, provider="TAGO",
+                                                mode="RAIL", party_size_snapshot=1, status="VALID")
+        proposal_id = self.proposal_id([{"changes": [
+            {"action": "MOVE", "ref": "I1", "day_index": 1, "sort_order": 1, "start": "09:00", "end": "10:00"},
+        ]}], request_type="REPLAN")
+        response = self.approve(proposal_id)
+        self.assertEqual(response.status_code, 200, response.data)
+        changed.refresh_from_db()
+        untouched.refresh_from_db()
+        self.assertEqual((changed.status, untouched.status), ("STALE", "VALID"))
+        self.assertEqual(
+            self.client.post(self.decision_url("cancellation", proposal_id), {}, format="json").status_code, 409,
+        )

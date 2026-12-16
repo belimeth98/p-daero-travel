@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from trips.versioning import OwnedTripView, PlanVersionSerializer
 
+from .approval import approve_proposal, cancel_proposal
 from .chat import redact_private_text
 from .models import AIProposal
 from .proposal_schema import Constraints
@@ -78,3 +79,28 @@ class ProposalCollectionView(PrivateProposalView):
 class ProposalDetailView(PrivateProposalView):
     def get(self, request, tid, pid):
         return Response(self.get_serializer(self.get_proposal(self.get_trip(), pid)).data)
+
+
+class ApprovalInput(PlanVersionSerializer):
+    selected_key = serializers.CharField(max_length=64)
+
+
+class ProposalApprovalView(PrivateProposalView):
+    def post(self, request, tid, pid):
+        trip = self.get_trip()
+        proposal = self.get_proposal(trip, pid)
+        payload = ApprovalInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        approved = approve_proposal(trip, proposal, data["selected_key"], data["expected_plan_version"])
+        return Response({
+            **self.get_serializer(approved).data, "plan_version": approved.applied_plan_version,
+            "before_snapshot": approved.before_snapshot, "after_snapshot": approved.after_snapshot,
+        })
+
+
+class ProposalCancellationView(PrivateProposalView):
+    def post(self, request, tid, pid):
+        trip = self.get_trip()
+        proposal = self.get_proposal(trip, pid)
+        return Response(self.get_serializer(cancel_proposal(trip, proposal)).data)
