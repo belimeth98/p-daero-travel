@@ -1,4 +1,4 @@
-from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
@@ -7,8 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import TravelProfile
+from records.models import VisitRecord
 
-from .catalog import CATEGORIES, catalog_queryset, public_place
+from .catalog import CATEGORIES, catalog_queryset, counts_by_category, public_place
 from .models import City, Country, Favorite
 
 
@@ -54,7 +55,9 @@ def filtered_places(user, data):
     if data.get("category"):
         queryset = queryset.filter(category_code=data["category"])
     if data.get("search"):
-        queryset = queryset.filter(Q(name__icontains=data["search"]) | Q(address__icontains=data["search"]))
+        term = data["search"]
+        queryset = queryset.filter(Q(name__icontains=term) | Q(address__icontains=term)
+                                   | Q(city__name_ko__icontains=term))
     return queryset
 
 
@@ -113,13 +116,17 @@ class DestinationRecommendations(APIView):
 
     def get(self, request):
         data = filters_for(request, RecommendationQuery)
-        candidates = filtered_places(request.user, data).exclude(favorites__user=request.user)
-        counts = catalog_queryset().filter(favorites__user=request.user, category_code__in=CATEGORIES).order_by().values(
-            "category_code").annotate(total=Count("pk"))
-        category_counts = {row["category_code"]: row["total"] for row in counts}
+        visited = VisitRecord.objects.filter(
+            trip__user=request.user, destination_id__isnull=False
+        ).order_by().values("destination_id")
+        candidates = filtered_places(request.user, data).exclude(favorites__user=request.user).exclude(pk__in=visited)
+        # Use distinct catalog entries, never private labels or free-text notes.
+        visit_counts = counts_by_category(catalog_queryset().filter(pk__in=visited))
+        category_counts = counts_by_category(catalog_queryset().filter(favorites__user=request.user))
         preferred = TravelProfile.objects.filter(user=request.user).values_list("preferred_categories", flat=True).first() or []
         preferred = {category for category in preferred if category in CATEGORIES}
-        scores = {category: category_counts.get(category, 0) + (3 if category in preferred else 0)
+        scores = {category: category_counts.get(category, 0) + min(visit_counts.get(category, 0), 3)
+                  + (3 if category in preferred else 0)
                   for category in CATEGORIES}
         ranking = Case(*[When(category_code=category, then=Value(score))
                          for category, score in scores.items()], default=Value(0), output_field=IntegerField())
@@ -134,8 +141,10 @@ class DestinationRecommendations(APIView):
             favorite_count = category_counts.get(place.category_code, 0)
             if favorite_count:
                 reasons.append(f"찜한 관광지 중 같은 유형이 {favorite_count}개 있어요.")
+            if visit_count := visit_counts.get(place.category_code):
+                reasons.append(f"직접 방문한 장소 중 같은 유형이 {visit_count}곳 있어요.")
             result.update(score=place.recommendation_score,
                           reasons=reasons or ["선택한 지역과 검색 조건에 맞는 관광지예요."],
                           personalized=personalized)
             results.append(result)
-        return Response({"results": results, "count": len(results)})
+        return Response({"results": results, "count": len(results)}, headers={"Cache-Control": "private, no-store"})

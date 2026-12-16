@@ -47,6 +47,13 @@ class DestinationApiTests(APITestCase):
         self.assertEqual(result["attribution"], "한국관광공사 TourAPI")
         self.assertNotIn("name_local", result)
 
+    def test_city_search_includes_places_without_address(self):
+        self.client.force_login(self.user)
+        for path in ("destinations/", "destinations/recommendations/"):
+            response = self.client.get("/api/v1/" + path, {"country_code": "KR", "search": "합성도시"})
+            self.assertEqual({item["id"] for item in response.data["results"]},
+                             {self.place.pk, self.recommend.pk, self.nature.pk})
+
     def test_disabled_expired_and_unapproved_places_are_hidden(self):
         Destination.objects.create(provider="GOOGLE", external_id="secret", name="제한 필드")
         self.place.expires_at = timezone.now() - timedelta(seconds=1)

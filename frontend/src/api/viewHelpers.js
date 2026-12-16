@@ -31,13 +31,14 @@ export const expenseCategories = {
   OTHER: '기타',
 }
 
-export async function allRows(endpoint, { signal } = {}) {
+export async function allRows(endpoint, { params = {}, signal, validatePage } = {}) {
   const result = []
   for (let page = 1; page <= 1000; page++) {
     const { data } = await api.get(endpoint, {
-      params: { page, page_size: 100 },
+      params: { ...params, page, page_size: 100 },
       signal,
     })
+    validatePage?.(data)
     result.push(...rows(data))
     if (!data.next) return result
   }

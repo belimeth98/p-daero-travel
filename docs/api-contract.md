@@ -40,7 +40,9 @@
 - `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
 - `search_locations(LocalSearchQuery)`는 Kakao Local 키워드 또는 주소 검색을 교통 경로 입력의 `LocationDTO` 목록으로 반환한다. 공급원 ID와 좌표는 요청 중 사용하며, 영구 보관이나 캐시에 사용하지 않는다.
 - 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
-- 이 서비스는 공급원별 조회와 비용 계산을 제공한다. 여행의 교통 후보 통합 비교 및 선택 REST API는 W2-04의 후속 범위다.
+- `POST /api/v1/transport/search/`는 세션·CSRF 및 `RouteQueryDTO`로 공급원 후보를 조회한다. 응답에 `recommended`, `alternatives`, `options`, `unranked`, `warnings`, `provider_errors`가 있다. 비용은 동일 통화의 일행 전체 비용으로 비교하고, 대기 포함 기준이 같고 계산이 허용된 경우에만 시간 50%, 비용 35%, 환승 15%를 적용한다. 요건 위반 후보는 제외하고 미확인 후보에는 사유와 선택 가능 여부를 표시한다.
+- 여행 구간의 `route-search/`와 `route-segments/selection/`은 `from_itinerary_id`, `to_itinerary_id`, `expected_plan_version`과 선택적인 `query` 변경값을 받는다. 선택할 때 같은 조회 조건과 `route-search/`가 발급한 `option_id`를 전송한다. ID의 유효 기간은 5분이며 공급원 재조회에서 조건이나 후보가 바뀌면 409 `OPTION_CHANGED`를 반환한다. 성공 응답에는 저장한 구간과 새 `plan_version`이 포함된다.
+- `GET /api/v1/trips/{tid}/route-segments/`는 저장한 구간을 페이지로 반환한다. `route-summary/`는 활성 인접 구간의 선택·미선택·갱신 필요 개수와 거리·시간·일행 전체 비용 각각의 부분합 및 확인·미확인 개수를 반환한다. 두 경로의 `day_index`는 출발 일정이 끝난 현지 일차를 기준으로 한다. 갱신이 필요한 구간은 합계에서 제외하며, 전부 미확인인 항목의 부분합은 `null`이다.
 
 ## B 지역·관광지 REST 연결
 
@@ -48,7 +50,8 @@
 - 관광지 목록 필터: `country_code`, `city_id`, `category`(ATTRACTION/CULTURE/LEISURE), `search`, `page`, `page_size`(최대 100). 결과는 count/next/previous/results 형태다. 국가·도시 범위 불일치와 미지원 필터는 거부한다.
 - 로그인 필요: `PUT/DELETE destinations/{id}/favorite/`는 본문 없이 본인 세션으로 찜을 추가/삭제한다. PUT은 `{destination_id,is_favorite:true}`, DELETE는 204다. 동일 요청을 반복해도 중복 찜이 생기지 않는다. 세션 쓰기에는 CSRF가 필요하다.
 - `GET accounts/me/favorites/`는 본인의 찜을 페이지로 반환한다. 공급원 정책/활성 조건을 만족하지 않는 관광지는 available=false, destination=null로 가린다.
-- `GET destinations/recommendations/`는 목록 필터와 limit(최대 50)을 받으며 `{count,results}`를 반환한다. 본인의 TravelProfile 선호 유형 +3점과 같은 유형 찜 수를 합산하고 이미 찜한 장소를 제외한다. 각 결과는 score/reasons/personalized를 포함한다. 취향·찜이 없으면 검색 범위 내 기본 정렬을 사용하며 프로필을 새로 저장하지 않는다. 방문 이력은 아직 반영하지 않는다.
+- `GET destinations/recommendations/`는 목록 필터와 limit(최대 50)을 받으며 `{count,results}`를 반환한다. 본인의 선호 유형 3점, 같은 유형 찜 수, 서로 다른 방문 관광지 수(유형별 최대 3점)를 합산한다. 찜하거나 방문한 장소는 제외하고 score/reasons/personalized를 제공한다. 직접 입력한 장소명과 비공개 메모는 분석하지 않는다.
+- WIKIDATA는 해외 관광지의 공개 이름과 좌표, 분류를 제공한다. external_id는 항목 QID이며 source_url로 원본을 연결한다. Google Places 응답과 별도로 관리한다.
 - 관광지 표시 필드는 승인된 카탈로그에서만 투영하며 attribution/source_url을 제공한다. 지역 서비스 지원은 실제 검증/정책이 연결되기 전 자동 조회 허용으로 간주하지 않는다. DTO v1.2 자체는 변경하지 않았다.
 - 2026-12-14부터 TOURAPI 외에 KR_TOURIST_SITE(전국관광지정보표준데이터), KR_MUSEUM(전국박물관미술관정보표준데이터)도 허용한다. 표준데이터 external_id는 정규화한 이름과 주소의 SHA-256 앞 24자리로 만든 로컬 식별자다. 외부 API 요청에 사용하지 않는다. 찜·일정·후기 연결에는 기존과 같이 정수 id를 사용한다.
 
@@ -62,7 +65,50 @@
 | `/api/v1/posts/{id}/comments/{cid}/` | PATCH, DELETE | 해당 글에 속한 댓글 수정, 삭제 |
 
 - 글은 `board_type`(REVIEW, KNOWHOW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
+- 연결한 관광지가 만료되거나 비활성화되면 글 목록과 상세에서 `destination_id`를 null로 표시한다. 수정할 때 이 필드를 생략하면 기존 연결을 유지하고, 명시적으로 null을 보내면 해제한다. 이전과 같은 ID로 본문이나 공개 범위만 수정할 수 있다. 이용 불가 장소를 새로 연결하면 400이다.
 - 목록은 공개 글을 반환한다. 로그인 후 `mine=true`로 비공개 글을 포함한 자신의 글을 조회한다. REMOVED는 노출하지 않는다. `board_type`, `search`(제목·본문), `ordering`(recent, oldest), `page`, `page_size`(최대 100)를 지원한다.
 - 서버 내부에서 `integrations.adapters.overseas.registry.build_registry()`로 등록한다. `GOOGLE_PLACES`는 PlaceQuery의 국가 코드와 검색어, 중심 좌표, 장소 ID 중 한 가지 검색 조건을 받는다. 지원 국가는 US, JP, AU, IT, CH, SG, TW, VN이다. 결과의 국가가 일치해야 하며 저장 허용 필드는 external_id로 제한한다.
 - `GOOGLE_ROUTES:WALK`, `GOOGLE_ROUTES:CAR`, `GOOGLE_ROUTES:TRANSIT`는 RouteQueryDTO를 받는다. 같은 지원 국가 내 경로만 처리하고 일본 대중교통은 수동 입력으로 안내한다. 운임 미확인은 null로 유지한다. 경로 좌표 요청은 기본으로 끄며 경로 데이터는 저장하지 않는다.
 - Google 공식 문서의 [텍스트 검색](https://developers.google.com/maps/documentation/places/web-service/text-search), [주변 검색](https://developers.google.com/maps/documentation/places/web-service/nearby-search), [장소 상세](https://developers.google.com/maps/documentation/places/web-service/place-details), [경로 계산](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes), [대중교통 경로](https://developers.google.com/maps/documentation/routes/transit-route)를 참고했다.
+
+## 여행 기록과 경비 (2026-12-14)
+
+- `/api/v1/trips/{tid}/visits/`, `expenses/`는 GET 목록과 POST, 각 경로의 `{id}/`는 GET·PATCH·DELETE를 지원한다. 여행 소유자만 접근한다. 연결 일정은 같은 여행 소속이어야 한다. 방문 시각은 명시된 오프셋 또는 IANA 시간대로 해석해 UTC로 반환한다.
+- 지출의 `expected_plan_version`과 삭제의 If-Match를 보내면 버전 충돌 시 409로 응답한다. 화면은 항상 버전을 보낸다. 버전 생략 시 요청 시작 시점의 버전으로 비교한다. 통화를 바꾸면 이전 환율을 승계하지 않는다. 같은 통화는 1, 외화 수동 환율은 원본 1단위당 기준 통화 금액이다. 소수점은 통화별 minor_units에 맞춰 ROUND_HALF_UP으로 반올림한다. SQLite에서는 정밀도 손실 방지를 위해 유효숫자를 최대 15자리로 제한한다.
+- `expenses/` 목록과 `expense-summary/`는 현지 지출일 기준 start_date와 end_date 양끝을 포함한다. actual_total은 환산 완료분이며 unconverted_items는 미환산 지출 ID다. 기간 지정 또는 미환산 시 remaining은 null이다.
+- estimated_total은 전체 여행에서 확인된 이동 구간 비용(segment_estimated_total)과 취소되지 않은 같은 통화의 항공비(flight_estimated_total) 합계다. 입력 항공비는 전체 인원 금액으로 한 번 더한다. estimated_unknown_count에는 누락된 이동 구간과 항공비가 포함된다. flight_unknown_count는 외화 또는 금액 미입력 항공편 수다. 실제 지출에 자동 반영하지 않는다.
+- `/api/v1/exchange-rates/`는 from_currency, to_currency, requested_date(선택)를 받는다. 다른 통화는 참고용이며 can_persist=false다. 조회 실패 시 available=false, rate=null로 반환한다.
+- `GET /api/v1/trips/{tid}/map/`은 도시 중심 markers, 해외 관광지 stops와 조회할 수 있는 인접 일정 쌍 connections를 제공한다. day_index로 일차를 선택할 수 있다. 자동 외부 호출은 하지 않는다.
+- `POST /api/v1/trips/{tid}/map/route/`에 일정 ID from_id, to_id와 mode(WALK, CAR, TRANSIT)를 보낸다. 소유권, 일정 순서, 날짜와 국가, 이동 수단을 검증한다. 좌표는 서버 카탈로그에서만 가져온다. 사용자가 선택한 한 구간의 Google 지도 표시용 path와 warnings를 일시 반환하며 DB·캐시에 저장하지 않는다. 이 조회는 기존 교통편 선택을 수정하지 않는다.
+
+## 2026-12-15 공유와 준비물
+
+경로는 /api/v1/ 기준이다. 쓰기 요청은 세션과 CSRF를 사용한다.
+
+- GET trips/{tid}/course-preview/는 소유자에게 공유 가능한 일정과 plan_version을 반환한다. POST courses/는 trip_id, title, body, visibility와 선택한 itinerary_ids, expected_plan_version을 받아 후기와 코스, 공개용 항목을 한 거래로 생성한다. 목록 생략 시 허용된 전체 일정이 대상이다. 항공·이동·취소·개인 일정명·예약·메모·지출·방문 상태는 제외한다.
+- GET courses/는 search, city_id, country_code와 sort(recent, oldest, popular)를 받는다. 인기순은 현재 복제본 보유 회원 수 기준이다. GET courses/{id}/는 공개된 코스와 접근 가능한 출처만 반환한다. 글 수정·삭제는 기존 posts API를 따른다.
+- POST courses/ 및 GET courses/{id}/의 상세 응답에는 현재 일정 기준으로 새 복제가 가능한지 나타내는 `can_copy`가 있다. 일정이 비었거나 도시·국가가 비활성인 경우, 관광지가 만료·비활성·미허용 상태이거나 도시가 달라진 경우 false다. 제공 불가 관광지는 응답의 해당 항목만 `destination_id: null`, `title: "현재 제공되지 않는 관광지"`로 표시한다. 사용자가 직접 작성한 게시글은 유지한다. 새 복제는 서버가 다시 확인해 불가능하면 400을 반환한다. 이미 성공한 동일 요청의 재시도는 코스 공개 상태에서 기존 복제본을 반환한다.
+- POST courses/{id}/copies/는 copy_request_key(UUID), 선택 입력 title, start_date, party_size, base_currency_code로 새 여행을 만든다. 신규 201, 동일 사용자·키·조건 재시도 200, 조건 충돌 409, 비공개 또는 삭제 404다. CourseCopy는 여행과 1:1로 연결되며 출처 삭제 시 원본 연결만 해제된다.
+- GET/POST trips/{tid}/checklist/와 GET/PATCH/DELETE checklist/{id}/는 소유자 전용이다. checklist-summary/는 total, done, progress(0~100), pending_items, departure_date, days_left, reminder와 조회 가능한 source_course_id를 반환한다.
+- POST trips/{tid}/checklist-recommendations/는 activities(WALK, WATER, OUTDOOR, WORK)와 use_ai(기본 false)를 받는다. AI에는 국가 코드·일수·선택 활동만 보낸다. 응답은 자동 저장하지 않는다. POST trips/{tid}/checklist/bulk-add/는 items의 label, 선택 source와 sort_order를 받아 대소문자·공백을 정규화해 중복을 제외한다.
+
+## 12/16 B 소셜·챌린지 API
+
+경로는 `/api/v1/` 기준이다. 목록은 page 및 page_size를 지원한다. 쓰기는 Django 세션과 CSRF가 필요하다.
+
+- GET users/{id}/는 활성 계정의 공개 ID, 닉네임, 팔로워·팔로잉 수, 공개 게시글·코스 수, 본인 및 팔로우 여부만 제공한다. GET posts/와 courses/의 author_id로 공개 목록을 조회한다.
+- PUT/DELETE users/{id}/follow/는 회원 간 팔로우 관계를 생성·해제한다. 자기 팔로우는 400이다. GET users/{id}/followers/ 및 following/은 로그인한 회원에게만 관계 목록을 제공한다. GET posts/?following=true는 팔로잉 소식이다.
+- PUT/DELETE posts/{id}/like/는 공개 글의 좋아요를 처리한다. 게시글은 author_id, like_count, liked를 포함한다. 댓글·코스에도 author_id를 추가했다. 비활성 계정은 공개 조회와 집계에서 제외한다.
+- GET/POST challenges/, GET/PATCH/DELETE challenges/{id}/는 회원 전용이다. 수정·삭제는 작성자만 가능하다. title, description, start_date, end_date, timezone(기본 Asia/Seoul), country_code(선택), target_count와 안내용 goal_type(DISTINCT_VISITS)을 받는다. status에는 UPCOMING, ACTIVE, CLOSED, JOINED, MINE 필터를 지원한다.
+- PUT/DELETE challenges/{id}/participation/은 본인의 참여·취소를 처리한다. 진행 기간은 챌린지 시간대 기준 양 끝 날짜를 포함한다. PUT 중복 호출은 같은 관계를 반환하고 DELETE는 204다. 취소 후 기간 내 재참여가 가능하다. 활성 참여자가 있을 때는 제목·소개 외 조건 수정과 삭제에 409 CHALLENGE_LOCKED를 반환한다.
+- /progress/와 자동 달성 판정은 보류한다. 방문 기록과 챌린지 참여를 연결하지 않는다.
+
+### 여행 분석 (ANA-004, ANA-005)
+
+두 GET 모두 `/api/v1/` 기준이며 로그인한 본인만 조회한다. `start_date`, `end_date`는 각각 선택 사항이며 양 끝 날짜를 포함한다. 날짜 형식은 YYYY-MM-DD다. 중복·미지원 조건 또는 역순 기간은 400, 비로그인은 401, 타인의 여행은 404다. 응답은 저장하지 않는다.
+
+- `trips/{tid}/analysis/`는 여행 제목과 `planned`, `actual`을 반환한다. 취소되지 않은 방문·활동은 시작 일차, 현재 이웃한 일정의 경로는 출발 일차에 집계한다. 기간 지정 시 출발일 미정 계획은 제외하고 `undated_excluded`를 표시한다.
+- 계획상 거리(m)·이동 시간(초)·방문 및 활동 시간(초)은 `subtotal`, `known_count`, `unknown_count`를 제공한다. 만료·재확인 경로와 미선택 구간을 합산하지 않는다. 값이 전부 미확인이면 합계는 null이다. 이동 비중은 양쪽 시간이 모두 확인되고 합이 양수일 때 이동 시간 ÷ (이동 + 방문·활동 시간)의 백분율이다.
+- `actual`은 현지 방문일 기준의 방문 횟수와 장소 수다. 연결한 장소는 관광지 ID, 직접 입력한 장소는 도시와 이름으로 구분한다. 실제 이동 거리·시간·비중은 측정 자료가 없어 null이다.
+- `accounts/me/travel-analysis/`는 현지 방문일과 한국 시간 기준 찜 저장일을 적용한다. 현재 유효한 카탈로그의 지원 유형만 집계한다. 같은 관광지는 방문·찜에 각각 최대 1회 반영한다. `categories`에는 유형별 방문·찜 수와 합계가, `top_categories`에는 공동 최다 유형이 모두 들어간다. 기록이 없으면 두 배열 모두 비어 있다. 추천 가중치는 적용하지 않는다.
+- 관광지 목록·추천의 기존 `search`에 연결된 도시의 한국어 이름도 포함한다. 국가·도시·유형 조건은 계속 함께 적용한다.

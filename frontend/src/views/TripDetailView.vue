@@ -1,13 +1,17 @@
 <script setup>
+import TripExtras from '../components/TripExtras.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import TripItineraryForm from '../components/TripItineraryForm.vue'
+import TripTransportPanel from '../components/TripTransportPanel.vue'
+import OverseasCityMap from '../components/OverseasCityMap.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
+import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
 const router = useRouter()
 const auth = useAuthStore()
@@ -42,6 +46,24 @@ const scheduleConflict = ref(false)
 const checkingSchedule = ref(false)
 const scheduleReport = ref(null)
 const validationError = ref('')
+const linkedInfo = ref(null)
+const segments = ref(null)
+const segmentsLoading = ref(false)
+const segmentsError = ref('')
+const activeItems = computed(() => activeItineraries(items.value))
+const previous = computed(() => {
+  const index = activeItems.value.findIndex((item) => item.id === selected.value?.id)
+  return index > 0 ? activeItems.value[index - 1] : null
+})
+const savedSegment = computed(() => segments.value?.find((segment) => (
+  segment.from_itinerary_id === previous.value?.id && segment.to_itinerary_id === selected.value?.id
+)) ?? null)
+const routesNeedRecalculation = computed(() => {
+  if (segments.value === null) return trip.value?.routes_need_recalculation
+  const fresh = new Set(segments.value.filter((segment) => segment.status !== 'STALE')
+    .map((segment) => `${segment.from_itinerary_id}:${segment.to_itinerary_id}`))
+  return activeItems.value.some((item, index) => index > 0 && !fresh.has(`${activeItems.value[index - 1].id}:${item.id}`))
+})
 const warningLabels = {
   TIME_UNVERIFIED: '시각 미정',
   OPENING_HOURS_UNVERIFIED: '영업시간 미확인',
@@ -65,6 +87,7 @@ const visibleDays = computed(() => selectedDay.value
   : [...new Set(filteredItems.value.map((item) => item.day_index))].sort((a, b) => a - b))
 
 function setDay(day) {
+  if (writingPlan.value) return
   selectedDay.value = day
   if (day && selected.value?.day_index !== day) {
     selected.value = filteredItems.value.find((item) => item.day_index === day) || null
@@ -83,6 +106,21 @@ function browseItem(item) {
   selected.value = item
   editingSchedule.value = false
   removingItem.value = null
+}
+
+async function showTransport() {
+  editingSchedule.value = false
+  if (!previous.value) {
+    const next = activeItems.value[1]
+    if (next) {
+      if (filterCity.value && filterCity.value !== next.city_id) filterCity.value = ''
+      setDay(next.day_index)
+      browseItem(next)
+    }
+  }
+  await nextTick()
+  linkedInfo.value?.focus({ preventScroll: true })
+  linkedInfo.value?.scrollIntoView({ block: 'nearest' })
 }
 
 async function openSchedule(item = null, place = null, flight = false) {
@@ -222,6 +260,35 @@ async function requireLogin() {
   await router.replace(tripLoginTarget(route))
 }
 
+let segmentRequestId = 0
+async function loadSegments() {
+  const id = ++segmentRequestId
+  const current = trip.value
+  segments.value = null
+  segmentsError.value = ''
+  segmentsLoading.value = !!current
+  if (!current) return
+  const version = current.plan_version
+  const isCurrent = () => id === segmentRequestId && trip.value === current && current.plan_version === version
+  try {
+    const rows = await readTripSegments(current.id, version)
+    if (isCurrent()) segments.value = rows
+  } catch (e) {
+    if (!isCurrent()) return
+    segmentsError.value = tripRouteError(e)
+    if (e.response?.status === 401) await requireLogin()
+    if (routePlanConflict(e)) scheduleConflict.value = true
+  } finally {
+    if (isCurrent()) segmentsLoading.value = false
+  }
+}
+
+function applySegmentSelection({ tripId, version, segment }) {
+  if (trip.value?.id !== tripId || trip.value.plan_version !== version) return
+  trip.value.plan_version = segment.plan_version
+  scheduleReport.value = null
+}
+
 async function changeItinerary(method, item, data) {
   if (!trip.value || writingPlan.value || deleting.value || scheduleConflict.value || tripConflict.value) return
   const current = trip.value
@@ -306,6 +373,7 @@ watch(() => route.query.destination, (value) => {
   if (tripDestinationQuery(value).destination && trip.value) load()
 })
 watch(selected, loadFlight)
+watch([trip, () => trip.value?.plan_version], loadSegments)
 </script>
 <template>
   <section class="shell py-5">
@@ -321,8 +389,8 @@ watch(selected, loadFlight)
         <span v-if="trip" class="status-tag" :class="trip.status">{{ tripStatuses[trip.status] }}</span>
       </div>
       <div v-if="trip" class="page-heading-actions flex-wrap">
-        <button class="btn btn-outline-secondary" disabled>
-          <AppIcon name="route" />공유하기</button
+        <RouterLink class="btn btn-outline-secondary" :to="{ name: 'course-share', params: { id: trip.id } }">
+          <AppIcon name="route" />공유하기</RouterLink
         ><RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
           <AppIcon name="edit" />여행 수정</RouterLink
         ><button type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan || scheduleConflict" @click="confirmingDelete = true">여행 삭제</button>
@@ -350,6 +418,7 @@ watch(selected, loadFlight)
         <button type="button" class="btn btn-outline-secondary btn-sm" @click="clearPlaceEntry">닫기</button>
       </div>
     </div>
+    <TripExtras v-if="trip && !loading" :key="trip.id" :id="trip.id" />
     <div v-if="trip && !loading" class="trip-detail-grid">
       <aside class="trip-side">
         <div class="panel">
@@ -376,16 +445,27 @@ watch(selected, loadFlight)
             class="sidebar-link selected"
             :to="`/trips/${route.params.id}`"
             ><AppIcon name="calendar" />일정 관리</RouterLink
-          ><RouterLink class="sidebar-link" to="/transport"
-            ><AppIcon name="train" />교통편</RouterLink
-          ><RouterLink class="sidebar-link" to="/destinations"
+          ><button type="button" class="sidebar-link w-100 border-0 bg-transparent text-start" :disabled="writingPlan"
+            @click="showTransport"><AppIcon name="train" />교통편</button>
+          <RouterLink class="sidebar-link" to="/destinations"
             ><AppIcon name="pin" />관광지</RouterLink
           ><RouterLink
             class="sidebar-link"
             :to="`/trips/${route.params.id}/expenses`"
             ><AppIcon name="wallet" />예산·지출</RouterLink
-          ><RouterLink class="sidebar-link" :to="{ name: 'assistant', query: { trip: trip.id } }">
-            <AppIcon name="note" />AI 대화</RouterLink>
+          >
+            <RouterLink class="sidebar-link" :to="`/trips/${route.params.id}/visits`">
+              <AppIcon name="pin" />방문 기록
+            </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'trip-analysis', params: { id: trip.id } }">
+              <AppIcon name="chart" />시간·동선 분석
+            </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'checklist', params: { id: trip.id } }">
+              <AppIcon name="note" />준비물
+            </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'assistant', query: { trip: trip.id } }">
+              <AppIcon name="note" />AI 대화
+            </RouterLink>
         </nav>
       </aside>
       <section class="panel">
@@ -404,6 +484,7 @@ watch(selected, loadFlight)
           <button
             :class="{ selected: selectedDay === 0 }"
             :aria-pressed="selectedDay === 0"
+            :disabled="writingPlan"
             @click="setDay(0)"
           >
             전체</button
@@ -412,6 +493,7 @@ watch(selected, loadFlight)
             :key="day"
             :class="{ selected: selectedDay === day }"
             :aria-pressed="selectedDay === day"
+            :disabled="writingPlan"
             @click="setDay(day)"
           >
             {{ day }}일차
@@ -420,7 +502,7 @@ watch(selected, loadFlight)
         <div class="d-flex flex-wrap gap-2 my-3">
           <label v-if="!dayTabs.length" class="flex-fill">일차 선택
             <input :value="selectedDay || ''" class="form-control" type="number" min="1" :max="trip.duration_days"
-              placeholder="전체" @change="setDay(Math.max(0, Math.min(trip.duration_days, Math.trunc(Number($event.target.value)))))" />
+              placeholder="전체" :disabled="writingPlan" @change="setDay(Math.max(0, Math.min(trip.duration_days, Math.trunc(Number($event.target.value)))))" />
           </label>
           <label v-if="cities.length > 1" class="flex-fill">도시별 일정
             <select v-model="filterCity" class="form-select">
@@ -429,7 +511,7 @@ watch(selected, loadFlight)
             </select>
           </label>
         </div>
-        <p v-if="trip.routes_need_recalculation" class="small text-secondary">이동 경로와 예상 비용을 다시 계산해야 해요.</p>
+        <p v-if="routesNeedRecalculation" class="small text-secondary">미선택 또는 재조회가 필요한 이동 구간이 있어요.</p>
         <p v-if="validationError" class="alert alert-danger" role="alert">{{ validationError }}</p>
         <div v-if="scheduleReport" class="mb-3 p-3 border rounded" role="status">
           <h3 class="h6">전체 일정 검증</h3>
@@ -476,7 +558,8 @@ watch(selected, loadFlight)
       </section>
       <section v-else class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
-        <div class="map-placeholder">
+          <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
+          <div v-else class="map-placeholder">
           <AppIcon name="pin" :size="44" /><span
             >지도 미리보기를 준비하고 있어요.</span
           >
@@ -535,14 +618,21 @@ watch(selected, loadFlight)
         <p v-if="scheduleError && !editingSchedule" class="alert alert-danger mt-3" role="alert">{{ scheduleError }}</p>
         <button v-if="scheduleConflict" type="button" class="btn btn-outline-secondary" @click="load">최신 정보 불러오기</button>
         <hr />
-        <h3>연계 정보</h3>
-        <div class="d-flex gap-2 flex-wrap mt-3">
-          <RouterLink to="/transport" class="btn btn-outline-secondary btn-sm"
-            >교통편</RouterLink
-          ><RouterLink to="/destinations" class="btn btn-accent btn-sm"
-            >관광지 탐색</RouterLink
-          >
-        </div>
+        <section ref="linkedInfo" tabindex="-1" aria-labelledby="trip-linked-info">
+          <h3 id="trip-linked-info">연계 정보</h3>
+          <div class="d-flex gap-2 flex-wrap my-3">
+            <span class="btn btn-primary btn-sm" aria-current="true">교통편</span>
+            <RouterLink to="/destinations" class="btn btn-outline-secondary btn-sm">관광지 탐색</RouterLink>
+          </div>
+          <TripTransportPanel v-if="previous" :key="`${trip.id}-${previous.id}-${selected.id}`"
+            :trip="trip" :from="previous" :to="selected" :segment="savedSegment" :loading-segment="segmentsLoading"
+            :read-error="segmentsError" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+            @session-expired="requireLogin" @plan-conflict="scheduleConflict = true" @retry="loadSegments"
+            @saving="writingPlan = $event" @saved="applySegmentSelection" />
+          <p v-else class="text-secondary small mb-0">
+            {{ selected?.status === 'CANCELLED' ? '취소된 일정에는 이동 구간을 연결할 수 없어요.' : '이전 일정이 있는 항목을 선택해 교통편을 비교해 보세요.' }}
+          </p>
+        </section>
       </section>
     </div>
   </section>

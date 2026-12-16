@@ -11,7 +11,8 @@ from integrations.adapters.domestic.common import AdapterFailure, DomesticAdapte
 from integrations.policies import ProviderPolicy
 from .places import COUNTRIES, valid_place_id
 
-ROUTES_POLICY = ProviderPolicy()
+# Only for transient display on Google Maps. No cache, storage or AI export.
+ROUTES_POLICY = ProviderPolicy(display_fields=frozenset({"geometry", "warnings"}))
 MODES = {Mode.WALK: "WALK", Mode.CAR: "DRIVE", Mode.TRANSIT: "TRANSIT"}
 VEHICLES = {"BUS": Mode.BUS, "SUBWAY": Mode.SUBWAY, "TRAM": Mode.TRAM, "RAIL": Mode.RAIL,
             "HEAVY_RAIL": Mode.RAIL, "HIGH_SPEED_TRAIN": Mode.RAIL, "COMMUTER_TRAIN": Mode.RAIL}
@@ -119,7 +120,7 @@ class GoogleRoutesAdapter(DomesticAdapter):
             else:
                 warnings.append("ARRIVAL_DEADLINE_NOT_APPLIED")
         if self.include_geometry:
-            mask.append("routes.polyline.geoJsonLinestring")
+            mask.extend(["routes.polyline.geoJsonLinestring", "routes.warnings"])
             body["polylineEncoding"] = "GEO_JSON_LINESTRING"
         payload = self.client.request(self.url, params={}, body=body, headers={
             "X-Goog-Api-Key": self.key, "X-Goog-FieldMask": ",".join(mask),
@@ -129,6 +130,12 @@ class GoogleRoutesAdapter(DomesticAdapter):
         rows = payload.get("routes", [] if not payload else None)
         if not isinstance(rows, list):
             raise AdapterFailure(ErrorCode.INVALID_RESPONSE)
+        if self.include_geometry:
+            for row in rows:
+                notices = row.get("warnings", [])
+                if not isinstance(notices, list) or not all(isinstance(n, str) for n in notices):
+                    raise AdapterFailure(ErrorCode.INVALID_RESPONSE)
+                warnings.extend(notices)
         return [self.normalize(row, query, now, index) for index, row in enumerate(rows)], warnings
 
     def normalize(self, row, query, now, index):
