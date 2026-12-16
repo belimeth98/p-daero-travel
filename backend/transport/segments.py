@@ -37,15 +37,18 @@ def update_recalculation_flag(trip):
     trip.save(update_fields=["routes_need_recalculation"])
 
 
-def invalidate_segments(trip, *, itinerary_id=None, all_routes=False):
+def invalidate_segments(trip, *, itinerary_id=None, itinerary_ids=(), all_routes=False):
     """Remove displaced pairs and mark affected, still adjacent selections stale."""
     adjacent = active_pairs(trip)
+    affected = set(itinerary_ids)
+    if itinerary_id is not None:
+        affected.add(itinerary_id)
     selections = trip_segments(trip)
     removed, stale = [], []
     for pk, start, end in selections.values_list("pk", "from_itinerary_id", "to_itinerary_id"):
         if (start, end) not in adjacent:
             removed.append(pk)
-        elif all_routes or itinerary_id in (start, end):
+        elif all_routes or start in affected or end in affected:
             stale.append(pk)
     if removed:
         selections.filter(pk__in=removed).delete()

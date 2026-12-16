@@ -1,5 +1,4 @@
 import json
-import os
 
 from django.db import IntegrityError, transaction
 from django.db.models import Max
@@ -9,7 +8,8 @@ from rest_framework import generics, serializers
 from rest_framework.response import Response
 
 from community.courses import source_id
-from integrations.adapters.domestic.common import AdapterFailure, JsonClient
+from integrations.adapters.domestic.common import AdapterFailure
+from integrations.adapters.shared.chat import ChatProviderNotConfigured, GmsResponsesAdapter
 from trips.models import Trip
 from .models import ChecklistItem
 from .views import PrivateView
@@ -124,21 +124,17 @@ class Preferences(serializers.Serializer):
 
 def ai_labels(context):
     # Opt-in only. No names, dates, user notes, coordinates or provider content.
-    base, key, model = (os.getenv(name, "").strip() for name in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"))
-    if not (base.startswith("https://") and key and model):
-        return []
     try:
-        result = JsonClient().request(base.rstrip("/") + "/chat/completions", params={},
-            headers={"Authorization": "Bearer " + key}, body={"model": model, "messages": [
-                {"role": "system", "content": '여행 준비물 이름만 한국어로 10개 이하 추천하세요. '
-                 '개인정보, 입국 규정, 의약품 조언은 제외하고 {"items":["이름"]} JSON만 반환하세요.'},
-                {"role": "user", "content": json.dumps(context)},
-            ]})
-        names = json.loads(result["choices"][0]["message"]["content"])["items"]
+        reply = GmsResponsesAdapter.from_environment().reply([
+            {"role": "system", "content": '여행 준비물 이름만 한국어로 10개 이하 추천하세요. '
+             '개인정보, 입국 규정, 의약품 조언은 제외하고 {"items":["이름"]} JSON만 반환하세요.'},
+            {"role": "user", "content": json.dumps(context)},
+        ])
+        names = json.loads(reply)["items"]
         if isinstance(names, list):
             return [s.strip() for s in names[:10] if isinstance(s, str) and 0 < len(s.strip()) <= 150
                     and s.isprintable() and "://" not in s]
-    except (AdapterFailure, KeyError, IndexError, TypeError, ValueError, OSError):
+    except (ChatProviderNotConfigured, AdapterFailure, KeyError, TypeError, ValueError, OSError):
         pass
     return []
 

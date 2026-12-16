@@ -65,13 +65,17 @@ class ChecklistTests(APITestCase):
         self.assertEqual(added.data["duplicates"], ["옷"])
         self.assertEqual(self.summary()["total"], 1)
 
-    @patch.dict(os.environ, LLM_BASE_URL="https://example.invalid/v1", LLM_API_KEY="example", LLM_MODEL="test")
-    @patch("records.checklist.JsonClient.request")
+    @patch.dict(os.environ, GMS_BASE_URL="https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses",
+                GMS_API_KEY="example", GMS_MODEL="test")
+    @patch("integrations.adapters.shared.chat.JsonClient.request")
     def test_ai_consent_selection_and_fallback(self, mock):
         url = self.root + "-recommendations/"
         self.client.post(url, {}, format="json")
         mock.assert_not_called()
-        mock.return_value = {"choices": [{"message": {"content": '{"items":["우비","우비"]}'}}]}
+        mock.return_value = {"status": "completed", "output": [{
+            "type": "message", "status": "completed", "role": "assistant",
+            "content": [{"type": "output_text", "text": '{"items":["우비","우비"]}'}],
+        }]}
         data = self.client.post(url, {"use_ai": True}, format="json").data
         self.assertTrue(data["ai_available"])
         self.assertNotIn(self.trip.title, str(mock.call_args))

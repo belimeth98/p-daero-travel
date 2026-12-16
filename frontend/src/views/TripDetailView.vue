@@ -472,6 +472,7 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         <div class="section-heading">
           <h2>여행 일정</h2>
           <div class="d-flex gap-2 flex-wrap">
+            <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }" class="btn btn-outline-secondary btn-sm">AI 일정 제안</RouterLink>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="checkingSchedule || writingPlan || deleting || !items.length"
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"

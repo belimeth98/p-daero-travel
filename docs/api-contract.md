@@ -21,7 +21,10 @@
 
 - `GET/POST /api/v1/ai/sessions/`는 본인의 활성 대화 세션을 페이지로 조회하거나 만든다. 생성 입력은 선택적인 `title`과 본인 여행의 `trip_id`다. `GET/PATCH /api/v1/ai/sessions/{sid}/`에서 조회하고 제목만 수정한다. 타인 또는 만료 세션은 404를 반환하며 여행을 삭제하면 기존 대화의 여행 연결이 해제된다.
 - `GET /api/v1/ai/sessions/{sid}/messages/`는 메시지를 `sequence` 순으로 페이지 조회한다. `POST`는 `content`를 받고, 응답을 생성한 뒤 사용자·AI 메시지를 한 번에 저장해 201과 `user_message`, `assistant_message`를 반환한다. 동시 요청으로 대화가 바뀌면 409, 공급원 설정 누락·한도·인증 오류는 503, 타임아웃은 504, 기타 비정상 응답은 502다.
-- Chat Completions의 기본 URL과 모델은 백엔드의 `LLM_BASE_URL`, `LLM_MODEL`로 설정한다. `LLM_API_KEY`를 우선하며 `GMS_API_KEY`는 설정한 HTTPS 호스트가 `gms.ssafy.io`일 때만 사용한다. 전송에는 최근 대화와 본인이 연결한 여행의 기간·인원만 사용하고, 요청·응답의 인증정보와 예약번호는 가림 처리한다. [Chat Completions 응답 명세](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+- 백엔드의 `GMS_BASE_URL`, `GMS_MODEL`, `GMS_API_KEY`로 GMS Responses API를 설정한다. `GMS_BASE_URL`에는 `https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses` 전체 주소를 사용할 수 있다. 대화 전송에는 최근 대화와 본인이 연결한 여행의 기간·인원만 사용하고, 요청·응답의 인증정보와 예약번호는 가림 처리한다. [Responses API 명세](https://developers.openai.com/api/reference/resources/responses/methods/create)
+- `GET/POST /api/v1/trips/{tid}/ai-proposals/`와 `GET /api/v1/trips/{tid}/ai-proposals/{pid}/`는 본인 여행의 제안을 생성하고 조회한다. 요청은 `request_type`(GENERATE, REPLAN, PERSONALIZE), `expected_plan_version`, 선택적 `request_reason`·`constraints`를 받는다. 조건은 `from_day_index`, 기준 통화의 필수 `budget`, `required_destination_ids`를 지원한다. 최대 3개 후보에 변경 내용·검증 사유·선택 가능 여부를 담고, 생성 후 30분에 만료된다.
+- `POST .../ai-proposals/{pid}/approval/`은 `selected_key`와 `expected_plan_version`을 받는다. 반영 후 `plan_version`과 변경 전후 스냅샷을 반환하며, 같은 후보를 다시 승인하면 기존 반영 결과를 반환한다. `POST .../ai-proposals/{pid}/cancellation/`은 대기 중인 제안을 취소한다. 만료, 여행 버전 불일치, 승인된 다른 후보, 취소 상태 또는 조건 재검증 실패는 409로 응답한다.
+- `GET /api/v1/trips/{tid}/replan-history/`는 본인 여행에서 승인된 제안의 일시·사유·계획 버전·변경 전후 일정을 최신순으로 페이지 조회한다. 재계획 비용은 확인한 구간의 부분합을 표시하며, 필수 예산 충족을 확인할 수 없으면 제안에 사유를 표시하고 승인을 막는다.
 
 ## 외부 Adapter DTO v1.2
 

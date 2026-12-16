@@ -107,7 +107,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
                                        sort_order=attrs.get("sort_order", current.sort_order if current else None))
         if current is not None:
             slot = slot.exclude(pk=current.pk)
-        if slot.exists():
+        if self.context.get("check_slot", True) and slot.exists():
             raise serializers.ValidationError({"sort_order": "같은 일차에 이미 사용 중인 일정 순서예요."})
 
         return {**attrs, **fields, **resolve_times(trip, fields, flight=arrival_city is not None)}

@@ -1,0 +1,85 @@
+import { api } from './client.js'
+import { tripError, writeTrip } from './trips.js'
+import { allRows } from './viewHelpers.js'
+
+const collection = (id) => `trips/${id}/ai-proposals/`
+
+export const proposalTypes = {
+  GENERATE: '일정 생성', REPLAN: '일정 재계획', PERSONALIZE: '가져온 코스 개인화',
+}
+export const proposalStatuses = {
+  VALIDATED: '승인 대기', REJECTED: '승인 가능한 후보 없음', EXPIRED: '만료', APPROVED: '반영 완료', CANCELLED: '취소됨',
+}
+export const proposalMessages = {
+  UNKNOWN_REFERENCE: '참조한 장소나 일정을 확인할 수 없어요.',
+  ITINERARY_PROTECTED: '보호된 일정 또는 수정할 수 없는 일정이 포함됐어요.',
+  ITINERARY_HAS_RECORDS: '방문 또는 지출 기록이 있는 일정은 삭제할 수 없어요.',
+  DAY_OUTSIDE_REQUEST: '변경할 일차가 요청 범위를 벗어났어요.',
+  DESTINATION_UNAVAILABLE: '현재 이용할 수 없는 관광지가 포함됐어요.',
+  INVALID_ITINERARY_TIME_OR_LOCATION: '시간 또는 장소가 일정 조건에 맞지 않아요.',
+  NO_CHANGE: '기존 일정과 같은 변경이 포함됐어요.',
+  DUPLICATE_SLOT: '같은 일차의 일정 순서가 겹쳐요.',
+  REQUIRED_DESTINATION_MISSING: '필수 방문지가 빠져 있어요.',
+  TIME_OVERLAP: '다른 일정과 시간이 겹쳐요.',
+  TIME_UNVERIFIED: '시간이 정해지지 않은 일정이 있어요.',
+  OPENING_HOURS_UNVERIFIED: '관광지 운영 시간을 확인하지 못했어요.',
+  TRAVEL_TIME_UNVERIFIED: '일부 구간의 이동 시간을 확인하지 못했어요.',
+  BUDGET_EXCEEDED: '확인된 비용만으로도 필수 예산을 초과해요.',
+  BUDGET_UNVERIFIED: '필수 예산을 충족하는지 확인할 수 없어요.',
+  TOTAL_COST_UNVERIFIED: '전체 비용을 확인할 수 없어 확인된 부분합만 표시해요.',
+}
+
+export function listTripProposals(id, signal) {
+  return allRows(collection(id), { signal })
+}
+
+export async function getReplanHistory(id, page, signal) {
+  const { data } = await api.get(`trips/${id}/replan-history/`, { params: { page }, signal })
+  return data
+}
+
+export async function getTripProposal(id, proposalId, signal) {
+  const { data } = await api.get(`${collection(id)}${proposalId}/`, { signal })
+  return data
+}
+
+export async function generateTripProposal(id, version, data) {
+  const response = await writeTrip('post', collection(id), { version, data })
+  return response.data
+}
+
+export async function approveTripProposal(id, proposalId, version, key) {
+  const { data } = await writeTrip('post', `${collection(id)}${proposalId}/approval/`, {
+    version, data: { selected_key: key },
+  })
+  return data
+}
+
+export async function cancelTripProposal(id, proposalId) {
+  const { data } = await writeTrip('post', `${collection(id)}${proposalId}/cancellation/`, { data: {} })
+  return data
+}
+
+export function effectiveProposalStatus(proposal, now = Date.now()) {
+  if (['VALIDATED', 'REJECTED'].includes(proposal.status) && Date.parse(proposal.expires_at) <= now) return 'EXPIRED'
+  return proposal.status
+}
+
+export function canApproveProposal(proposal, version, key, now = Date.now()) {
+  return Boolean(proposal && effectiveProposalStatus(proposal, now) === 'VALIDATED'
+    && proposal.base_plan_version === version && proposal.candidates.some((candidate) => candidate.key === key && candidate.selectable))
+}
+
+export function proposalError(error) {
+  const status = error.response?.status
+  if (error.response?.data?.error?.code === 'PROPOSAL_CONFLICT') return '제안 상태나 여행 조건이 바뀌었어요. 최신 상태를 확인해 주세요.'
+  if (status === 504) return 'AI 일정 제안 요청 시간이 초과됐어요. 잠시 후 다시 시도해 주세요.'
+  if ([429, 502, 503].includes(status)) return 'AI 일정 제안을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+  return tripError(error)
+}
+
+export function scheduleSlot(day, start, end, order, endDay = day) {
+  const days = day === endDay ? `${day}일차` : `${day}~${endDay}일차`
+  const time = start && end ? `${start.slice(0, 5)}~${end.slice(0, 5)}` : '시간 미정'
+  return `${days} · ${time} · ${order}번째`
+}

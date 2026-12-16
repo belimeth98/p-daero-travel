@@ -10,8 +10,8 @@ class ChatProviderNotConfigured(Exception):
     pass
 
 
-class ChatCompletionAdapter:
-    """Plain-text messages for a configured Chat Completions endpoint."""
+class GmsResponsesAdapter:
+    """Plain-text messages through the SSAFY GMS Responses endpoint."""
 
     def __init__(self, endpoint, model, key, *, client=None):
         self.endpoint = endpoint
@@ -22,38 +22,47 @@ class ChatCompletionAdapter:
     @classmethod
     def from_environment(cls, env=None, *, client=None):
         env = os.environ if env is None else env
-        base = (env.get("LLM_BASE_URL") or "").strip().rstrip("/")
-        model = (env.get("LLM_MODEL") or "").strip()
+        base = (env.get("GMS_BASE_URL") or "").strip().rstrip("/")
+        model = (env.get("GMS_MODEL") or "").strip()
+        key = (env.get("GMS_API_KEY") or "").strip()
         try:
             parts = urlsplit(base)
             port = parts.port
         except ValueError:
             raise ChatProviderNotConfigured() from None
-        if (parts.scheme != "https" or not parts.hostname or parts.username is not None
-                or parts.query or parts.fragment or not model or any(char.isspace() for char in base)):
+        if (parts.scheme != "https" or parts.hostname != "gms.ssafy.io" or port not in {None, 443}
+                or parts.username is not None or parts.query or parts.fragment
+                or parts.path not in {"/gmsapi/api.openai.com/v1", "/gmsapi/api.openai.com/v1/responses"}
+                or not model or not key or any(char.isspace() for char in base)):
             raise ChatProviderNotConfigured()
-        key = (env.get("LLM_API_KEY") or "").strip()
-        if not key and parts.hostname == "gms.ssafy.io" and port in {None, 443}:
-            key = (env.get("GMS_API_KEY") or "").strip()
-        if not key:
-            raise ChatProviderNotConfigured()
-        path = parts.path if parts.path.endswith("/chat/completions") else f"{parts.path}/chat/completions"
+        path = parts.path if parts.path.endswith("/responses") else f"{parts.path}/responses"
         endpoint = parts._replace(path=path).geturl()
         return cls(endpoint, model, key, client=client)
 
-    def reply(self, messages):
+    def reply(self, messages, *, json_output=False, max_output_tokens=1200):
+        body = {"model": self.model, "input": messages, "store": False, "max_output_tokens": max_output_tokens}
+        if json_output:
+            body["text"] = {"format": {"type": "json_object"}}
         payload = self.client.request(
             self.endpoint, params={}, headers={"Authorization": f"Bearer {self.key}"},
-            body={"model": self.model, "messages": messages, "store": False},
+            body=body,
         )
         try:
-            choice = payload["choices"][0]
-            message = choice["message"]
-            content = message["content"]
-            if (message.get("role") != "assistant" or message.get("tool_calls") or message.get("function_call")
-                    or choice.get("finish_reason") in {"content_filter", "tool_calls", "function_call"}
-                    or not isinstance(content, str) or not content.strip() or len(content) > 8000):
+            if payload["status"] != "completed" or payload.get("error") or not isinstance(payload["output"], list):
                 raise ValueError
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            texts = []
+            for item in payload["output"]:
+                if item["type"] == "reasoning":
+                    continue
+                if item["type"] != "message" or item["role"] != "assistant" or item["status"] != "completed":
+                    raise ValueError
+                for part in item["content"]:
+                    if part["type"] != "output_text" or not isinstance(part["text"], str):
+                        raise ValueError
+                    texts.append(part["text"])
+            content = "\n".join(texts).strip()
+            if not content or len(content) > 8000:
+                raise ValueError
+        except (AttributeError, KeyError, TypeError, ValueError):
             raise AdapterFailure(ErrorCode.INVALID_RESPONSE) from None
-        return content.strip()
+        return content
