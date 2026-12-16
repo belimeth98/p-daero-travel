@@ -22,6 +22,7 @@ import TransportSearchView from '../views/TransportSearchView.vue'
 import AssistantView from '../views/AssistantView.vue'
 
 const AnalysisView = () => import('../views/AnalysisView.vue')
+const TripProposalView = () => import('../views/TripProposalView.vue')
 
 export default createRouter({
   history: createWebHistory(),
@@ -43,6 +44,7 @@ export default createRouter({
     { path: '/trips/new', name: 'trip-create', component: TripCreateView },
     { path: '/trips/:id(\\d+)/visits', name: 'visits', component: VisitsView },
     { path: '/trips/:id(\\d+)/analysis', name: 'trip-analysis', component: AnalysisView },
+    { path: '/trips/:id(\\d+)/ai-proposals', name: 'trip-proposals', component: TripProposalView },
     { path: '/travel-analysis', name: 'travel-analysis', component: AnalysisView },
     {
       path: '/trips/:id(\\d+)/edit',

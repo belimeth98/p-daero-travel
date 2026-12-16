@@ -14,7 +14,7 @@ const loginDestination = computed(() => {
   const next = route.query.next
   const catalog = catalogReturn(route.query)
   if (catalog) return catalog
-  if (typeof next === 'string' && /^\/(?:travel-analysis|trips\/\d+\/analysis)$/.test(next)) {
+  if (typeof next === 'string' && /^\/(?:travel-analysis|trips\/\d+\/(?:analysis|ai-proposals))$/.test(next)) {
     return { path: next }
   }
   if (typeof next === 'string' && /^\/(?:users\/\d+|courses\/\d+|challenges(?:\/\d+)?)$/.test(next)) {
