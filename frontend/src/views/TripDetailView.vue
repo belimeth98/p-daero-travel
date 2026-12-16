@@ -1,4 +1,5 @@
 <script setup>
+import TripExtras from '../components/TripExtras.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -6,6 +7,7 @@ import ApiNotice from '../components/ApiNotice.vue'
 import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import TripItineraryForm from '../components/TripItineraryForm.vue'
 import TripTransportPanel from '../components/TripTransportPanel.vue'
+import OverseasCityMap from '../components/OverseasCityMap.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
@@ -387,8 +389,8 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         <span v-if="trip" class="status-tag" :class="trip.status">{{ tripStatuses[trip.status] }}</span>
       </div>
       <div v-if="trip" class="page-heading-actions flex-wrap">
-        <button class="btn btn-outline-secondary" disabled>
-          <AppIcon name="route" />공유하기</button
+        <RouterLink class="btn btn-outline-secondary" :to="{ name: 'course-share', params: { id: trip.id } }">
+          <AppIcon name="route" />공유하기</RouterLink
         ><RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
           <AppIcon name="edit" />여행 수정</RouterLink
         ><button type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan || scheduleConflict" @click="confirmingDelete = true">여행 삭제</button>
@@ -416,6 +418,7 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         <button type="button" class="btn btn-outline-secondary btn-sm" @click="clearPlaceEntry">닫기</button>
       </div>
     </div>
+    <TripExtras v-if="trip && !loading" :key="trip.id" :id="trip.id" />
     <div v-if="trip && !loading" class="trip-detail-grid">
       <aside class="trip-side">
         <div class="panel">
@@ -451,6 +454,15 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
             :to="`/trips/${route.params.id}/expenses`"
             ><AppIcon name="wallet" />예산·지출</RouterLink
           >
+            <RouterLink class="sidebar-link" :to="`/trips/${route.params.id}/visits`">
+              <AppIcon name="pin" />방문 기록
+            </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'trip-analysis', params: { id: trip.id } }">
+              <AppIcon name="chart" />시간·동선 분석
+            </RouterLink>
+            <RouterLink class="sidebar-link" :to="{ name: 'checklist', params: { id: trip.id } }">
+              <AppIcon name="note" />준비물
+            </RouterLink>
         </nav>
       </aside>
       <section class="panel">
@@ -543,7 +555,8 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
       </section>
       <section v-else class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
-        <div class="map-placeholder">
+          <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
+          <div v-else class="map-placeholder">
           <AppIcon name="pin" :size="44" /><span
             >지도 미리보기를 준비하고 있어요.</span
           >

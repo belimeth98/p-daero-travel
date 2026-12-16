@@ -81,6 +81,9 @@ class TripSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         current = self.instance
+        if (current and "base_currency" in attrs and attrs["base_currency"].pk != current.base_currency_id
+                and current.expenses.exists()):
+            raise serializers.ValidationError({"base_currency_code": "실제 지출이 있는 여행의 기준 통화는 변경할 수 없어요."})
         if current is None and "city_ids" not in attrs:
             raise serializers.ValidationError({"city_ids": "방문 도시를 한 곳 이상 선택해 주세요."})
         if current is not None and "city_ids" in attrs:

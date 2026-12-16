@@ -12,6 +12,7 @@ const menus = {
   explore: [
     ['/destinations', '관광지 탐색', 'pin'],
     ['/recommendations', '맞춤 추천', 'compass'],
+    ['/travel-analysis', '여행 취향 분석', 'chart'],
     ['/favorites', '찜한 여행지', 'heart'],
   ],
   profile: [

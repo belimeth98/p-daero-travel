@@ -88,6 +88,38 @@ class CommunityTests(APITestCase):
         self.assertEqual(self.client.delete(self.comments + str(obj["id"]) + "/").status_code, 204)
         self.assertFalse(Comment.objects.exists())
 
+    def test_review_without_available_place_remains_editable(self):
+        self.client.force_login(self.writer)
+        place = Destination.objects.create(provider="TOURAPI", external_id="97", name="합성 전시관")
+        payload = {**self.payload, "destination_id": place.pk}
+        created = self.client.post("/api/v1/posts/", payload, format="json")
+        url = f"/api/v1/posts/{created.data['id']}/"
+        self.assertEqual(self.client.get(url).data["destination_id"], place.pk)
+        place.is_active = False
+        place.save(update_fields=["is_active"])
+        self.client.force_login(self.reader)
+        self.assertIsNone(self.client.get(url).data["destination_id"])
+        rows = self.client.get("/api/v1/posts/?board_type=REVIEW").data["results"]
+        self.assertIsNone(rows[0]["destination_id"])
+        self.client.force_login(self.writer)
+        response = self.client.patch(url, {**payload, "visibility": "PRIVATE"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIsNone(response.data["destination_id"])
+        self.assertEqual(Post.objects.get(pk=created.data["id"]).destination_id, place.pk)
+        self.assertEqual(self.client.patch(url, {"destination_id": None}, format="json").status_code, 200)
+        self.assertEqual(self.client.patch(url, {"destination_id": place.pk}, format="json").status_code, 400)
+
+    def test_member_actions_accept_options_without_modifying_relationships(self):
+        self.client.force_login(self.reader)
+        for path in (self.url + "like/", f"/api/v1/users/{self.writer.pk}/follow/",
+                     "/api/v1/challenges/1/participation/", "/api/v1/courses/1/copies/"):
+            with self.subTest(path=path):
+                result = self.client.options(path)
+                self.assertEqual(result.status_code, 200)
+                self.assertIn("OPTIONS", result["Allow"])
+        self.assertEqual(self.client.get(self.url).data["like_count"], 0)
+        self.assertFalse(self.writer.incoming_follows.exists())
+
     def test_validation_and_catalog(self):
         self.client.force_login(self.writer)
         place = Destination.objects.create(provider="TOURAPI", external_id="99", name="합성 장소")

@@ -265,7 +265,7 @@ function submit() {
         </div>
       </details>
       <div v-if="flight" class="row g-2">
-        <label class="col-6">예상 비용 (선택)
+        <label class="col-6">전체 인원 예상 항공비 (선택)
           <input v-model.trim="flightFields.estimated_amount" class="form-control" inputmode="decimal"
             pattern="[0-9]+([.][0-9]{1,4})?" />
         </label>
