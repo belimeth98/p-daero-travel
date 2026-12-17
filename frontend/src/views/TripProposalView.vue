@@ -48,8 +48,20 @@ let pageRequest
 let detailRequest
 let expiryTimer
 
+function clearTrip() {
+  trip.value = null
+  itineraryMap.value = {}
+  placeNames.value = {}
+  proposals.value = []
+  selected.value = null
+  chosenKey.value = ''
+}
+
 function requireLogin() {
   if (route.name !== 'trip-proposals') return
+  pageRequest?.abort()
+  detailRequest?.abort()
+  clearTrip()
   auth.account = null
   return router.replace({ name: 'login', query: { next: route.path } })
 }
@@ -86,7 +98,10 @@ async function openProposal(proposalId) {
   } catch (e) {
     if (request.signal.aborted) return
     if (e.response?.status === 401) await requireLogin()
-    else detailError.value = proposalError(e)
+    else {
+      if (e.response?.status === 404) proposals.value = proposals.value.filter(({ id }) => id !== proposalId)
+      detailError.value = proposalError(e)
+    }
   } finally {
     if (!request.signal.aborted) detailLoading.value = false
   }
@@ -117,7 +132,10 @@ async function load(proposalId = selected.value?.id) {
   } catch (e) {
     if (request.signal.aborted) return
     if (e.response?.status === 401) await requireLogin()
-    else error.value = proposalError(e)
+    else {
+      if ([403, 404].includes(e.response?.status)) clearTrip()
+      error.value = proposalError(e)
+    }
   } finally {
     if (!request.signal.aborted) loading.value = false
   }
@@ -143,7 +161,7 @@ async function generate() {
     if (e.response?.status === 401) await requireLogin()
     else {
       actionError.value = proposalError(e)
-      if (e.response?.status === 409) await load()
+      if ([404, 409].includes(e.response?.status)) await load()
     }
   } finally {
     operation.value = ''
@@ -155,9 +173,10 @@ async function decide(action) {
   const proposal = selected.value
   const tripId = trip.value.id
   const version = trip.value.plan_version
+  const key = chosenKey.value
   const approved = action === 'approve'
   if (approved) {
-    if (!canApprove.value || !canApproveProposal(proposal, version, chosenKey.value)) return
+    if (!canApprove.value || !canApproveProposal(proposal, version, key)) return
   } else if (!['VALIDATED', 'REJECTED'].includes(effectiveProposalStatus(proposal))) return
 
   const current = pageRequest
@@ -166,7 +185,7 @@ async function decide(action) {
   actionNotice.value = ''
   try {
     const result = approved
-      ? await approveTripProposal(tripId, proposal.id, version, chosenKey.value)
+      ? await approveTripProposal(tripId, proposal.id, version, key)
       : await cancelTripProposal(tripId, proposal.id)
     if (current.signal.aborted) return
     remember(result)
@@ -176,11 +195,25 @@ async function decide(action) {
     if (approved) await load(proposal.id)
   } catch (e) {
     if (current.signal.aborted) return
-    if (e.response?.status === 401) await requireLogin()
-    else {
+    const status = e.response?.status
+    if (status === 401) await requireLogin()
+    else if (!status && e.request) {
+      actionError.value = '요청 결과를 확인할 수 없어 최신 제안 상태를 다시 불러와요.'
+      const refreshing = load(proposal.id)
+      const refresh = pageRequest
+      await refreshing
+      if (refresh.signal.aborted || trip.value?.id !== tripId || selected.value?.id !== proposal.id) return
+      const completed = approved
+        ? selected.value.status === 'APPROVED' && selected.value.selected_key === key
+        : selected.value.status === 'CANCELLED'
+      if (completed) {
+        actionError.value = ''
+        actionNotice.value = approved ? '선택한 제안이 여행 일정에 반영됐어요.' : '제안이 취소됐어요.'
+      } else if (!error.value) actionError.value = '최신 제안 상태를 불러왔어요. 확인한 뒤 다시 시도해 주세요.'
+    } else {
       actionError.value = proposalError(e)
-      if (e.response?.status === 409) {
-        if (approved) blocked.add(proposal.id)
+      if ([404, 409].includes(status)) {
+        if (approved && status === 409) blocked.add(proposal.id)
         await load(proposal.id)
       }
     }
@@ -190,9 +223,7 @@ async function decide(action) {
 }
 
 watch(() => route.params.id, () => {
-  trip.value = null
-  proposals.value = []
-  placeNames.value = {}
+  clearTrip()
   actionError.value = ''
   actionNotice.value = ''
   blocked.clear()

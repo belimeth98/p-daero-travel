@@ -71,8 +71,11 @@ export function canApproveProposal(proposal, version, key, now = Date.now()) {
 }
 
 export function proposalError(error) {
-  const status = error.response?.status
-  if (error.response?.data?.error?.code === 'PROPOSAL_CONFLICT') return '제안 상태나 여행 조건이 바뀌었어요. 최신 상태를 확인해 주세요.'
+  const { status, data } = error.response ?? {}
+  const code = data?.error?.code
+  if (status === 404) return '여행 또는 제안을 찾을 수 없거나 접근 권한이 없어요.'
+  if (status === 403 && code === 'CSRF_FAILED') return '요청 인증이 만료됐어요. 잠시 후 다시 시도해 주세요.'
+  if (code === 'PROPOSAL_CONFLICT') return '제안 상태나 여행 조건이 바뀌었어요. 최신 상태를 확인해 주세요.'
   if (status === 504) return 'AI 일정 제안 요청 시간이 초과됐어요. 잠시 후 다시 시도해 주세요.'
   if ([429, 502, 503].includes(status)) return 'AI 일정 제안을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
   return tripError(error)
