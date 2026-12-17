@@ -56,10 +56,23 @@ export function routePlanConflict(error) {
     || (error.response?.status === 409 && error.response.data?.error?.code !== 'OPTION_CHANGED')
 }
 
-export function tripRouteError(error) {
-  const status = error.response?.status
-  if (error.response?.data?.error?.code === 'OPTION_CHANGED') return '교통편이 변경됐거나 선택 시간이 지났어요. 다시 비교해 주세요.'
-  if (status === 504) return '교통편 조회 응답이 지연됐어요. 잠시 후 다시 시도해 주세요.'
-  if ([429, 502, 503].includes(status)) return '일부 교통 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.'
+export function needsRoutePlanRefresh(error, saving = false) {
+  return routePlanConflict(error) || error.response?.status === 404
+    || (saving && !error.response && Boolean(error.request))
+}
+
+export function tripRouteError(error, saving = false) {
+  const { status, data } = error.response ?? {}
+  const code = data?.error?.code
+  if (code === 'OPTION_CHANGED') return '교통편이 변경됐거나 선택 시간이 지났어요. 다시 비교해 주세요.'
+  if (status === 404) return '여행 또는 이동 구간을 확인할 수 없어요. 최신 정보를 불러와 주세요.'
+  if (status === 403 && code === 'CSRF_FAILED') return '요청 인증이 만료됐어요. 잠시 후 다시 시도해 주세요.'
+  if (saving && !error.response && error.request) return '저장 결과를 확인할 수 없어요. 최신 정보를 불러와 주세요.'
+  if (status === 504) return saving
+    ? '저장 전 교통편 재조회가 지연됐어요. 잠시 후 다시 저장해 주세요.'
+    : '교통편 조회 응답이 지연됐어요. 잠시 후 다시 시도해 주세요.'
+  if ([429, 502, 503].includes(status)) return saving
+    ? '저장할 교통편 정보를 확인하지 못했어요. 잠시 후 다시 저장해 주세요.'
+    : '일부 교통 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.'
   return error.response || error.request ? tripError(error) : error.message
 }

@@ -628,7 +628,7 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
           <TripTransportPanel v-if="previous" :key="`${trip.id}-${previous.id}-${selected.id}`"
             :trip="trip" :from="previous" :to="selected" :segment="savedSegment" :loading-segment="segmentsLoading"
             :read-error="segmentsError" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
-            @session-expired="requireLogin" @plan-conflict="scheduleConflict = true" @retry="loadSegments"
+            @session-expired="requireLogin" @reload-needed="scheduleConflict = true" @retry="loadSegments"
             @saving="writingPlan = $event" @saved="applySegmentSelection" />
           <p v-else class="text-secondary small mb-0">
             {{ selected?.status === 'CANCELLED' ? '취소된 일정에는 이동 구간을 연결할 수 없어요.' : '이전 일정이 있는 항목을 선택해 교통편을 비교해 보세요.' }}

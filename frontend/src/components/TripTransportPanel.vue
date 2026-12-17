@@ -5,7 +5,7 @@ import TransportLocationFields from './TransportLocationFields.vue'
 import TransportResults from './TransportResults.vue'
 import { roadModes, timetableModes, transportCost, transportDistance, transportDuration, transportMode } from '../api/transport.js'
 import {
-  buildSegmentOverrides, routePlanConflict, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
+  buildSegmentOverrides, needsRoutePlanRefresh, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
 } from '../api/tripTransport.js'
 
 const props = defineProps({
@@ -17,7 +17,7 @@ const props = defineProps({
   readError: { type: String, default: '' },
   disabled: Boolean,
 })
-const emit = defineEmits(['session-expired', 'plan-conflict', 'saving', 'saved', 'retry'])
+const emit = defineEmits(['session-expired', 'reload-needed', 'saving', 'saved', 'retry'])
 
 const emptyLocation = (name) => ({ name, latitude: '', longitude: '', externalId: '' })
 const draft = reactive({
@@ -74,7 +74,7 @@ async function compare() {
   } catch (e) {
     if (disposed || props.trip.plan_version !== version) return
     if (e.response?.status === 401) emit('session-expired')
-    if (routePlanConflict(e)) emit('plan-conflict')
+    if (needsRoutePlanRefresh(e)) emit('reload-needed')
     error.value = tripRouteError(e)
   } finally {
     pending.value = false
@@ -100,9 +100,10 @@ async function save() {
   } catch (e) {
     if (disposed || props.trip.plan_version !== version) return
     if (e.response?.status === 401) emit('session-expired')
-    if (e.response?.status === 409) clearComparison()
-    if (routePlanConflict(e)) emit('plan-conflict')
-    error.value = tripRouteError(e)
+    const needsRefresh = needsRoutePlanRefresh(e, true)
+    if (needsRefresh || e.response?.status === 409) clearComparison()
+    if (needsRefresh) emit('reload-needed')
+    error.value = tripRouteError(e, true)
   } finally {
     saving.value = false
     if (!disposed) emit('saving', false)
