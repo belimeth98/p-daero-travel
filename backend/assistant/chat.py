@@ -20,14 +20,17 @@ SYSTEM_MESSAGE = (
 )
 LABELED_PRIVATE_VALUE = re.compile(
     r"(\b(?:api[ _-]?key|access[ _-]?token|booking[ _-]?(?:code|number|reference)|authorization)\b"
-    r"|예약\s*(?:번호|코드)|인증\s*토큰)(\s*[:=：]?\s*)(?:bearer\s+)?[A-Za-z0-9_+./=%-]{5,}", re.IGNORECASE,
+    r"|\b(?:[A-Z0-9]+_)+(?:API_KEY|APP_KEY|SECRET_KEY|JS_KEY|GO_KR_KEY)\b"
+    r"|예약[ \t]*(?:번호|코드)|인증[ \t]*토큰)"
+    r"""(["']?[ \t]*[:=：]?[ \t]*["']?)(?:bearer[ \t]+)?[A-Za-z0-9_+./=%-]{5,}""",
+    re.IGNORECASE,
 )
 PRIVATE_KEY_VALUE = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{12,}|bearer\s+[A-Za-z0-9._~+/=-]{12,})", re.IGNORECASE)
 
 
 def redact_private_text(text):
     for name, value in os.environ.items():
-        if name.endswith(("_API_KEY", "_APP_KEY", "_SECRET_KEY", "_REST_API_KEY", "_GO_KR_KEY")) and len(value) >= 8:
+        if name.endswith(("_API_KEY", "_APP_KEY", "_SECRET_KEY", "_JS_KEY", "_GO_KR_KEY")) and len(value) >= 8:
             text = text.replace(value, "[가림]")
     text = LABELED_PRIVATE_VALUE.sub(r"\1\2[가림]", text)
     return PRIVATE_KEY_VALUE.sub("[가림]", text).strip()

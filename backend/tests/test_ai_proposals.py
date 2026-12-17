@@ -4,6 +4,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -258,6 +259,22 @@ class ProposalApprovalTests(ProposalApiTestCase):
         token = browser.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
         response = browser.post(approve, approval, format="json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(response.status_code, 200, response.data)
+
+    def test_expired_login_cannot_read_or_approve_an_existing_proposal(self):
+        proposal_id = self.proposal_id()
+        browser = APIClient(enforce_csrf_checks=True)
+        browser.force_login(self.user)
+        token = browser.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
+        session_key = browser.cookies[settings.SESSION_COOKIE_NAME].value
+        Session.objects.filter(session_key=session_key).update(expire_date=timezone.now() - timedelta(seconds=1))
+
+        approval = self.decision_url("approval", proposal_id)
+        response = browser.post(approval, {"selected_key": "1", "expected_plan_version": 1},
+                                format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(browser.get(reverse("replan-history", args=[self.tid])).status_code, 401)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
 
 
 class ProposalHistoryTests(ProposalApiTestCase):
