@@ -68,13 +68,11 @@ class AvatarTests(TestCase):
         self.assertEqual(file_response.status_code, 200)
         self.assertEqual(file_response["Content-Type"], "image/png")
         self.assertIn("no-store", file_response["Cache-Control"])
-        try:
-            with Image.open(BytesIO(b"".join(file_response.streaming_content))) as photo:
-                self.assertEqual(photo.size, (512, 128))
-                self.assertEqual(photo.format, "PNG")
-                self.assertNotIn("Comment", photo.info)
-        finally:
-            file_response.close()
+        with Image.open(BytesIO(b"".join(file_response.streaming_content))) as photo:
+            self.assertEqual(photo.size, (512, 128))
+            self.assertEqual(photo.format, "PNG")
+            self.assertNotIn("Comment", photo.info)
+        self.assertTrue(file_response.closed)
 
         unauthenticated = APIClient().get(photo_url, HTTP_ACCEPT="image/png")
         self.assertEqual(unauthenticated.status_code, 401)

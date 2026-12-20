@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from transport.segments import invalidate_segments
@@ -104,7 +105,7 @@ def cancel_proposal(trip, proposal):
     now = timezone.now()
     proposals = trip.ai_proposals.filter(pk=proposal.pk)
     proposals.filter(status__in=PENDING, expires_at__gt=now).update(status=AIProposal.Status.CANCELLED, updated_at=now)
-    current = proposals.get()
+    current = get_object_or_404(proposals)
     if current.status != AIProposal.Status.CANCELLED:
         raise ProposalConflict()
     return current

@@ -6,7 +6,7 @@ P대로는 가고 싶은 곳을 먼저 고르고 여행하며 일정을 바꾸�
 
 | 담당 | 계획 | 구현 및 확인 범위 |
 | --- | --- | --- |
-| A | 계정, 여행 계획, 교통편 비교, AI 일정 제안 | 회원·여행·일정 관리, 수동 항공편, 교통 후보 선택과 저장. AI 일정 제안·승인은 최종 확인 대상 |
+| A | 계정, 여행 계획, 교통편 비교, AI 일정 제안 | 회원·여행·일정 관리, 수동 항공편, 교통 후보 선택과 저장, AI 일정 제안·승인·취소·이력과 승인 후 영향 구간 재선택 검증 |
 | B | 탐색·추천, 해외 지도, 여행 기록, 커뮤니티, 공통 UI | 국내외 관광지, 찜·추천, 지도·경로, 방문·지출·준비물, 글·댓글·좋아요·팔로우, 코스 복제, 챌린지 참여와 취소 |
 | 공동 | 통합 검증 | 새 DB 설치, 회귀 테스트, API 계약 확인 |
 
@@ -59,6 +59,28 @@ npm.cmd run dev
 
 `verify_install.py`는 임시 SQLite에서 전체 마이그레이션을 실행하고 기본 데이터와 데모 커뮤니티를 두 번 적재합니다. 국내 원본 fixture의 SHA-256, 지역·관광지 ID, 외래 키, 글·댓글 작성자와 최소 수량을 검사하고 임시 DB를 정리합니다. 개발 DB를 수정하지 않습니다.
 
+SQLite 동시 요청 테스트는 두 연결이 같은 임시 파일 DB를 사용할 때 실행합니다. 백엔드 디렉터리에서 아래 명령으로 재현할 수 있습니다.
+
+```powershell
+@'
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+
+import django
+from django.conf import settings
+from django.core.management import call_command
+
+with TemporaryDirectory(prefix="pdaero-races-") as folder:
+    settings.DATABASES["default"]["TEST"] = {"NAME": str(Path(folder) / "test.sqlite3")}
+    django.setup()
+    call_command("test", "tests.test_sqlite_concurrency", interactive=False)
+'@ | .\.venv\Scripts\python.exe -
+```
+
 프론트엔드 디렉터리에서 `node --test tests/catalogRoute.test.js tests/communityRoute.test.js`와 `npm.cmd run build`를 실행합니다.
 
 ## 추천 방식과 생성형 AI 활용
@@ -67,7 +89,7 @@ npm.cmd run dev
 
 문화시설을 선호하고 박물관 한 곳을 찜한 뒤 다른 전시관을 두 번 방문했다면 새 문화시설의 점수는 5점입니다. 한 장소를 여러 번 방문해도 한 곳으로 셉니다. 기록이 없으면 조건에 맞는 목록과 일반 안내가 표시됩니다. 개인 메모는 점수 계산에서 제외합니다.
 
-개발 과정에서 Codex를 사용해 화면과 API를 연결하고 실패 사례를 재현할 테스트를 작성했습니다. 서비스 내 생성형 AI는 준비물 추천에서 사용자가 선택했을 때만 요청합니다. 기본 준비물 추천과 관광지 점수 계산은 로컬에서 동작합니다.
+개발 과정에서 Codex를 사용해 화면과 API를 연결하고 실패 사례를 재현할 테스트를 작성했습니다. 서비스는 여행 AI 대화, 일정 제안, 선택형 준비물 추천에 GMS를 사용합니다. 일정 제안은 30분 동안 유효하며 사용자가 승인하면 여행 계획에 반영됩니다. 기본 준비물 추천과 관광지 점수 계산은 로컬에서 동작합니다.
 
 ## 핵심 데이터 관계
 

@@ -11,7 +11,7 @@ from integrations.adapters.domestic.road import ROAD_POLICIES
 from transport.models import RouteSegment
 from trips.models import FlightSchedule, Itinerary, Trip
 
-from .test_route_search import NOW, route_option, successful, transport_stub
+from .test_route_search import NOW, failed, route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
 
 
@@ -159,6 +159,42 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
             response = self.client.put(self.selection_url, {**body, "option_id": token}, format="json")
         self.assertEqual(response.status_code, 409)
         self.assertFalse(RouteSegment.objects.exists())
+
+    def test_tago_timeout_preserves_saved_route_and_retry_can_replace_it(self):
+        body = self.selection_body()
+        adapter = transport_stub({})
+        adapter.search.side_effect = lambda _, query: self.rail(query, fare=0)
+        with patch("transport.search.DomesticTransport", return_value=adapter):
+            search = self.client.post(self.search_url, body, format="json")
+            token = search.data["options"][0]["option_id"]
+            saved = self.client.put(self.selection_url, {**body, "option_id": token}, format="json")
+            self.assertEqual(saved.status_code, 200, saved.data)
+            previous = RouteSegment.objects.values().get()
+            body["expected_plan_version"] = 2
+
+            def new_route(_, query):
+                return self.rail(query, fare=1000)
+
+            adapter.search.side_effect = new_route
+            search = self.client.post(self.search_url, body, format="json")
+            self.assertEqual(search.status_code, 200, search.data)
+            selection = {**body, "option_id": search.data["options"][0]["option_id"]}
+            timeout = failed("UPSTREAM_TIMEOUT")
+            timeout.error.message = "synthetic-tago-detail"
+            adapter.search.side_effect = lambda *_: timeout
+            with self.assertLogs("django.request", level="ERROR") as logs:
+                response = self.client.put(self.selection_url, selection, format="json")
+            self.assertEqual(response.status_code, 504, response.data)
+            self.assertNotIn("synthetic-tago-detail", response.content.decode())
+            self.assertNotIn("synthetic-tago-detail", "\n".join(logs.output))
+            self.assertEqual(RouteSegment.objects.values().get(), previous)
+            self.assertEqual(Trip.objects.get(pk=self.trip["id"]).plan_version, 2)
+            adapter.search.side_effect = new_route
+            retry = self.client.put(self.selection_url, selection, format="json")
+        self.assertEqual(retry.status_code, 200, retry.data)
+        self.assertEqual(retry.data["id"], previous["id"])
+        self.assertEqual(retry.data["amount"], "1000.0000")
+        self.assertEqual(retry.data["plan_version"], 3)
 
     def test_fixed_deadline_cannot_be_loosened(self):
         self.end.is_fixed = True

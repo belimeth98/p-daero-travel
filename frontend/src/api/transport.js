@@ -17,10 +17,34 @@ export const timetableModes = {
 
 const serviceLabels = { EXPRESS_BUS: '고속버스', INTERCITY_BUS: '시외버스', CITY_BUS: '시내버스' }
 const priceLabels = { REFERENCE: '참고', ESTIMATE: '예상' }
+const warningLabels = {
+  CURRENT_ROAD_ESTIMATE: '자동차 예상 시간은 조회 시점의 교통 상황을 기준으로 해요.',
+  TRANSIT_TIME_NOT_DATE_SPECIFIC: '대중교통 예상 시간에는 입력한 날짜의 운행 여부가 반영되지 않아요.',
+  TAGO_INVALID_ROWS_SKIPPED: '시간을 확인할 수 없는 일부 운행편은 결과에서 제외됐어요.',
+  TAGO_RESULTS_TRUNCATED: '조회 한도에 도달해 일부 운행편만 표시해요.',
+  OPINET_PRICE_DATE_UNAVAILABLE: '오피넷 유가 기준일을 확인할 수 없어요.',
+  FUEL_PRICE_UNAVAILABLE: '유가를 확인할 수 없어요.',
+  CAR_TOTAL_UNAVAILABLE: '일부 자동차 경로의 전체 비용을 확인할 수 없어요.',
+  UNSUPPORTED_MODE: '선택한 조건에서 조회할 수 없는 교통수단이 있어요.',
+  UPSTREAM_TIMEOUT: '일부 교통편의 응답을 받는 데 시간이 오래 걸려요. 잠시 후 다시 조회해 주세요.',
+  RATE_LIMITED: '조회 요청이 많아요. 잠시 후 다시 조회해 주세요.',
+  NO_COMPATIBLE_ROUTES: '선택한 조건에 맞는 교통편을 찾지 못했어요.',
+  WALK_SEARCH_SUGGESTED: '가까운 구간이에요. 도보 경로를 함께 조회해 보세요.',
+  AUTH_ERROR: '일부 교통 서비스를 이용할 수 없어요.',
+}
+const unknownWarning = '일부 교통편 정보를 확인하지 못했어요.'
 const koreanClock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 })
 const distance = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 })
+
+export function transportWarningMessages(values) {
+  if (!Array.isArray(values)) return []
+  const messages = values.filter((value) => typeof value === 'string' && value.trim()).map((value) => (
+    Object.hasOwn(warningLabels, value) ? warningLabels[value] : unknownWarning
+  ))
+  return [...new Set(messages)]
+}
 
 export function transportTime(value) {
   const timestamp = value ? Date.parse(value) : NaN

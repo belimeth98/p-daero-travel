@@ -107,6 +107,17 @@ class ChatMessageTests(TripApiTestCase):
             self.assertNotIn(secret, history)
         self.assertIn("[가림]", history)
 
+    def test_redacts_pasted_json_and_environment_credentials(self):
+        self.provider.reply.return_value = '{"api_key":"synthetic-returned-value"}'
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            response = self.post('{"api_key":"synthetic-quoted-value"}\nGMS_API_KEY=synthetic-pasted-value')
+        self.assertEqual(response.status_code, 201, response.data)
+        outbound = str(self.provider.reply.call_args.args)
+        stored = " ".join(self.session.messages.values_list("content", flat=True))
+        for secret in ("synthetic-quoted-value", "synthetic-pasted-value", "synthetic-returned-value"):
+            self.assertNotIn(secret, outbound)
+            self.assertNotIn(secret, stored)
+
     def test_owner_expiry_validation_and_csrf_gate_before_provider_call(self):
         other = ChatSession.objects.create(user=self.other)
         expired = ChatSession.objects.create(user=self.user, expires_at=timezone.now() - timedelta(seconds=1))
@@ -140,6 +151,18 @@ class ChatMessageTests(TripApiTestCase):
         self.session.refresh_from_db()
         self.assertEqual(self.session.updated_at, before)
         self.assertFalse(self.session.messages.exists())
+
+    def test_gms_timeout_preserves_previous_turn_and_excludes_upstream_detail(self):
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            self.assertEqual(self.post("첫 질문").status_code, 201)
+            previous = list(self.session.messages.values())
+            self.provider.reply.side_effect = AdapterFailure(ErrorCode.UPSTREAM_TIMEOUT, message="synthetic-gms-detail")
+            with self.assertLogs("django.request", level="ERROR") as logs:
+                response = self.post("두 번째 질문")
+        self.assertEqual(response.status_code, 504)
+        self.assertEqual(list(self.session.messages.values()), previous)
+        self.assertNotIn("synthetic-gms-detail", response.content.decode())
+        self.assertNotIn("synthetic-gms-detail", "\n".join(logs.output))
 
     def test_concurrent_history_change_returns_conflict_and_keeps_winning_turn(self):
         def concurrent_reply(history):

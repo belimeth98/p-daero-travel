@@ -4,6 +4,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -15,6 +16,7 @@ from transport.models import RouteSegment
 from trips.versioning import PlanConflict, change_plan
 from trips.models import Itinerary, Trip
 
+from .test_route_search import NOW, route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
 
 
@@ -231,6 +233,87 @@ class ProposalApprovalTests(ProposalApiTestCase):
             self.client.post(self.decision_url("cancellation", proposal_id), {}, format="json").status_code, 409,
         )
 
+    def test_approved_move_refreshes_only_the_affected_saved_route(self):
+        first = self.itinerary(sort_order=1, start_at=NOW - timedelta(hours=1), end_at=NOW)
+        middle = self.itinerary(sort_order=2)
+        third = self.itinerary(sort_order=3, is_fixed=True)
+        search_url = reverse("trip-route-search", args=[self.tid])
+        selection_url = reverse("trip-route-selection", args=[self.tid])
+        list_url = reverse("trip-route-list", args=[self.tid])
+        summary_url = reverse("trip-route-summary", args=[self.tid])
+
+        def search(start, end, version, **times):
+            body = {
+                "from_itinerary_id": start.pk, "to_itinerary_id": end.pk, "expected_plan_version": version,
+                "query": {
+                    "origin": {"name": "출발역", "location_type": "STATION", "provider": "TAGO",
+                               "external_id": str(start.pk)},
+                    "destination": {"name": "도착역", "location_type": "STATION", "provider": "TAGO",
+                                    "external_id": str(end.pk)},
+                    "allowed_modes": ["RAIL"], **times,
+                },
+            }
+            response = self.client.post(search_url, body, format="json")
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data["plan_version"], version)
+            return {**body, "option_id": response.data["options"][0]["option_id"]}
+
+        def save(selection, version):
+            response = self.client.put(selection_url, selection, format="json")
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data["plan_version"], version)
+            return response.data
+
+        def fetch(_, query):
+            fare = 0
+            if query.origin.external_id == str(first.pk):
+                fare = 100 if query.departure_at == NOW else 250
+            return successful([route_option(query, "train", mode="RAIL", fare=fare)])
+
+        adapter = transport_stub({})
+        adapter.search.side_effect = fetch
+        with patch("transport.search.DomesticTransport", return_value=adapter):
+            affected = save(search(first, middle, 1), 2)
+            unaffected = save(search(middle, third, 2, departure_at=NOW.isoformat()), 3)
+            old_selection = search(first, middle, 3)
+            before = self.client.get(summary_url).data
+            self.assertEqual((before["stale_count"], before["cost"]["known_count"], before["cost"]["subtotal"]),
+                             (0, 2, "100.0000"))
+
+            proposal_id = self.proposal_id([{"changes": [
+                {"action": "MOVE", "ref": "I1", "day_index": 1, "sort_order": 1, "start": "09:00", "end": "10:00"},
+            ]}], request_type="REPLAN", expected_plan_version=3)
+            approved = self.approve(proposal_id, version=3)
+            self.assertEqual(approved.status_code, 200, approved.data)
+            self.assertEqual(approved.data["plan_version"], 4)
+            self.assertTrue(self.client.get(self.trip_url(self.trip)).data["routes_need_recalculation"])
+
+            routes = self.client.get(list_url).data["results"]
+            self.assertEqual([(row["id"], row["status"]) for row in routes],
+                             [(affected["id"], "STALE"), (unaffected["id"], "VALID")])
+            summary = self.client.get(summary_url).data
+            self.assertEqual((summary["stale_count"], summary["missing_count"]), (1, 0))
+            self.assertEqual((summary["cost"]["known_count"], summary["cost"]["unknown_count"],
+                              summary["cost"]["subtotal"]), (1, 1, "0.0000"))
+
+            self.assertEqual(self.client.put(selection_url, old_selection, format="json").status_code, 409)
+            reused = self.client.put(selection_url, {**old_selection, "expected_plan_version": 4}, format="json")
+            self.assertEqual(reused.status_code, 409)
+            refreshed = save(search(first, middle, 4), 5)
+
+        self.assertEqual((refreshed["id"], refreshed["status"], refreshed["amount"]),
+                         (affected["id"], "VALID", "250.0000"))
+        self.assertEqual(adapter.search.call_args.args[1].departure_at, NOW + timedelta(hours=1))
+        after = self.client.get(summary_url).data
+        self.assertEqual((after["plan_version"], after["stale_count"], after["missing_count"]), (5, 0, 0))
+        self.assertEqual((after["cost"]["known_count"], after["cost"]["subtotal"]), (2, "250.0000"))
+        self.assertFalse(self.client.get(self.trip_url(self.trip)).data["routes_need_recalculation"])
+        saved_routes = self.client.get(list_url).data["results"]
+        self.assertEqual(saved_routes[1], {key: value for key, value in unaffected.items() if key != "plan_version"})
+        history = self.client.get(reverse("replan-history", args=[self.tid])).data["results"]
+        self.assertEqual([(row["id"], row["base_plan_version"], row["applied_plan_version"]) for row in history],
+                         [(proposal_id, 3, 4)])
+
     def test_approval_arriving_during_another_approval_replays_same_result(self):
         proposal_id = self.proposal_id()
 
@@ -258,6 +341,22 @@ class ProposalApprovalTests(ProposalApiTestCase):
         token = browser.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
         response = browser.post(approve, approval, format="json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(response.status_code, 200, response.data)
+
+    def test_expired_login_cannot_read_or_approve_an_existing_proposal(self):
+        proposal_id = self.proposal_id()
+        browser = APIClient(enforce_csrf_checks=True)
+        browser.force_login(self.user)
+        token = browser.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
+        session_key = browser.cookies[settings.SESSION_COOKIE_NAME].value
+        Session.objects.filter(session_key=session_key).update(expire_date=timezone.now() - timedelta(seconds=1))
+
+        approval = self.decision_url("approval", proposal_id)
+        response = browser.post(approval, {"selected_key": "1", "expected_plan_version": 1},
+                                format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(browser.get(reverse("replan-history", args=[self.tid])).status_code, 401)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
 
 
 class ProposalHistoryTests(ProposalApiTestCase):
