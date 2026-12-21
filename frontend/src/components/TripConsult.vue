@@ -13,7 +13,7 @@ import {
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
 
 const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean })
-const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing'])
+const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing', 'transport'])
 const route = useRoute()
 
 const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null)
@@ -361,6 +361,7 @@ watch(() => props.trip.id, load, { immediate: true })
             <button v-if="!candidate && days.length" type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="startArranging">
               {{ approved ? '일정 다시 수정하기' : '저장된 일정 수정하기' }}
             </button>
+            <button v-if="approved" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">다음 단계 · 교통편 정하기</button>
             <button v-if="approved" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('packing')">다음 단계 · 준비물 추천</button>
           </template>
         </footer>
