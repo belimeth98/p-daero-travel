@@ -40,6 +40,7 @@ export default createRouter({
     { path: '/trips/:id(\\d+)/checklist', name: 'checklist', component: ChecklistView },
     { path: '/courses', name: 'courses', component: CommunityView },
     { path: '/courses/:id(\\d+)', name: 'course', component: CourseView },
+    { path: '/trips/:id(\\d+)/manage', name: 'trip-manual', component: TripDetailView, props: { manualPage: true } },
     { path: '/trips', name: 'trips', component: TripListView },
     { path: '/trips/new', name: 'trip-create', component: TripCreateView },
     { path: '/trips/:id(\\d+)/visits', name: 'visits', component: VisitsView },

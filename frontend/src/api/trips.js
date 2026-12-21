@@ -21,7 +21,11 @@ export function tripDestinationQuery(value) {
 }
 
 export function tripLoginTarget(route) {
-  return { name: 'login', query: { next: route.path, ...tripDestinationQuery(route.query.destination) } }
+  return { name: 'login', query: { next: route.path, ...tripDestinationQuery(route.query.destination), ...tripPhaseQuery(route.query.phase) } }
+}
+
+export function tripPhaseQuery(value) {
+  return typeof value === 'string' && ['before', 'during', 'after'].includes(value) ? { phase: value } : {}
 }
 
 export async function writeTrip(method, url, { version, data, params } = {}) {

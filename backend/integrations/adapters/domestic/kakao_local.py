@@ -9,7 +9,7 @@ from .common import AdapterFailure, DomesticAdapter
 
 
 KAKAO_LOCAL_POLICY = ProviderPolicy(
-    display_fields=frozenset({"name", "address", "coordinate", "provider"}),
+    display_fields=frozenset({"name", "address", "coordinate", "provider", "map_url"}),
     calculation_fields=frozenset({"coordinate"}),
 )
 

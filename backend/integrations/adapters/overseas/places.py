@@ -1,15 +1,34 @@
 """Read-only Google Places (New) requests. Results stay inside the service boundary."""
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
-from common.dto import CoordinateDTO, LocationDTO, PlaceDTO
+from common.dto import CoordinateDTO, LocationDTO, PlaceDTO, PlaceAttributionDTO
 from common.enums import ErrorCode, LocationType
 from integrations.adapters.domestic.common import AdapterFailure, DomesticAdapter
 from integrations.policies import ProviderPolicy
 
 COUNTRIES = frozenset({"US", "JP", "AU", "IT", "CH", "SG", "TW", "VN"})
-PLACE_POLICY = ProviderPolicy(persist_fields=frozenset({"external_id"}))
-FIELDS = ("id", "displayName", "formattedAddress", "location", "types", "primaryType", "addressComponents")
+PLACE_POLICY = ProviderPolicy(persist_fields=frozenset({"external_id"}),
+                             display_fields=frozenset({"name", "address", "provider", "map_url", "attributions"}))
+FIELDS = ("id", "displayName", "formattedAddress", "location", "types", "primaryType", "addressComponents", "attributions")
+
+
+def place_attributions(rows):
+    if not isinstance(rows, list):
+        raise AdapterFailure(ErrorCode.INVALID_RESPONSE)
+    results = []
+    for row in rows:
+        uri = row.get("providerUri")
+        if uri:
+            try:
+                parts = urlsplit(uri)
+                if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+                    uri = None
+            except ValueError:
+                uri = None
+        results.append(PlaceAttributionDTO(provider=row["provider"], provider_uri=uri or None))
+    return results
 
 
 @dataclass(frozen=True)
@@ -43,7 +62,8 @@ def normalize_place(row, now):
         coordinate=CoordinateDTO.model_validate(row["location"]) if "location" in row else None,
     )
     return PlaceDTO(provider=location.provider, external_id=identifier, location=location,
-                    category=row.get("primaryType"), source_categories=row.get("types", []), fetched_at=now)
+                    category=row.get("primaryType"), source_categories=row.get("types", []),
+                    attributions=place_attributions(row.get("attributions", [])), fetched_at=now)
 
 
 class GooglePlacesAdapter(DomesticAdapter):

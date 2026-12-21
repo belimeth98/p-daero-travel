@@ -115,3 +115,45 @@
 - `actual`은 현지 방문일 기준의 방문 횟수와 장소 수다. 연결한 장소는 관광지 ID, 직접 입력한 장소는 도시와 이름으로 구분한다. 실제 이동 거리·시간·비중은 측정 자료가 없어 null이다.
 - `accounts/me/travel-analysis/`는 현지 방문일과 한국 시간 기준 찜 저장일을 적용한다. 현재 유효한 카탈로그의 지원 유형만 집계한다. 같은 관광지는 방문·찜에 각각 최대 1회 반영한다. `categories`에는 유형별 방문·찜 수와 합계가, `top_categories`에는 공동 최다 유형이 모두 들어간다. 기록이 없으면 두 배열 모두 비어 있다. 추천 가중치는 적용하지 않는다.
 - 관광지 목록·추천의 기존 `search`에 연결된 도시의 한국어 이름도 포함한다. 국가·도시·유형 조건은 계속 함께 적용한다.
+
+## 여행 단계별 AI 안내 (2026-12-21, A)
+
+모든 경로는 본인 여행의 세션 인증을 요구하고, 쓰기는 CSRF를 검증한다. 응답은 캐시하지 않는다. 상세 화면은 기존 여행 상태와 현지 날짜로 기본 탭만 제안하며 실제 상태를 자동 변경하지 않는다.
+
+- `GET/PATCH trips/{tid}/guide/`: 안내 조회/저장. 최초 GET은 기본값만 반환하고 행을 생성하지 않는다. PATCH는 `expected_revision`, `purpose`(GENERATE/REPLAN), `step`(0~3), `answers`, `skipped_steps`(0~2 배열), `paused`, `finished`를 받는다. `answers`는 `pace`(RELAXED/BALANCED/ACTIVE 또는 null), `category`(ATTRACTION/CULTURE/LEISURE/FOOD 또는 null), `required_destination_ids`(최대12), `note`(최대500자), `delay_minutes`(0~1440), `manual_places`(이름·여행 도시 ID·LLM_UNVERIFIED 출처), `checklist_done`(기본false)를 허용한다. DB 필수 장소와 AI 후보의 합계는 최대12곳이다. 본인·유효한 새 장소·형식 검증은 서버에서 수행한다. 기존 선택이 만료되더라도 안내를 되돌아가 수정할 수 있으며, 실제 제안에서는 다시 검증한다.
+- 안내 `revision`은 최초0이며 저장 시 증가한다. `plan_version`과 별개로 관리한다. 같은 안내 버전 동시 저장은 하나만 성공하고 나머지는409다. 응답에는 `trip_id`, `revision`, 위 상태값, 읽기 전용 `last_proposal_id`, 현재 `plan_version`이 있다.
+- `GET trips/{tid}/guide/places/?category=...&q=...`: 현재 여행 도시의 활성 카탈로그 장소 최대12개. 본인의 찜을 먼저 표시하고 이름/ID로 안정 정렬한다. 표시 허용 이름·분류·도시·출처만 반환한다. q(최대120자)가 있으면 이름·주소를 검색하고 category 제한보다 검색어를 우선한다.
+- `POST trips/{tid}/guide/recommendations/`: `expected_revision`, 선택적 `note`를 받고 step0에서 `{kind:"style",options}`(최대3개 pace·category·reason), step1에서 `{kind:"places",places}`(최대6개 실제 DB 장소·reason)를 반환한다. 다른 단계는400이다. 장소 추천은 LLM의 유형 제안을 서버 카탈로그에서 해석하며 정한 여행 속도를 수정하지 않는다. GMS에는 사용자 조건만 보내고 카탈로그 이름·좌표·원본·외부 식별자는 보내지 않는다. JSON 스키마 오류502, 공급원 설정·한도503, 시간 초과504, 답변 버전 변경409다. 추천만으로 답변이나 여행을 자동 수정하지 않는다.
+- `POST trips/{tid}/guide/proposals/`: 마지막 단계에서 `expected_revision`, `expected_plan_version`, 선택적 `delay_minutes`로 요청한다. 답변과 기존 여행 제약으로 초안을 생성하며201 `{guide,proposal}`를 반환한다. 초안·안내 연결을 원자적으로 저장하고 안내 revision을 증가시킨다. 실제 반영은 기존 `ai-proposals/{pid}/approval/`에서 명시적으로 승인해야 한다.
+- 기존 제안 `constraints`에 `pace`(기본BALANCED), `preferred_categories`(기본[]), offset 포함 `not_before`(기본null)를 추가했다. 여유/균형/활동 속도에 따른 새 장소 추가 상한은 일차당3/5/8개다. `not_before`가 있으면 현재 시각 이전·시각 미정·고정·완료 일정을 바꾸지 못하며 새 시각도 검증한다. 추가 위반 코드는 `BEFORE_ALLOWED_TIME`, `PACE_LIMIT_EXCEEDED`다.
+
+기존 API 필수 필드와 승인·만료·예산 미확인 제한을 유지했다. 기존 호출자는 새 조건 없이 사용할 수 있다. [상세 구현 기록](trip-guide-implementation.md)
+
+### 여행 전 안내 1차 수정 (2026-12-21, A)
+
+- 여행 전 step은 0방식 → 1장소 → 2약속 → 3초안이다. `assistant.0004_reorder_guide_steps`가 기존 1↔2 및 건너뛴 단계 번호를 변환하고 안내 revision을 증가시킨다. 답변과 여행 계획 버전은 보존한다.
+- `POST trips/{tid}/guide/place-search/`: 장소 선택 단계에서 `{expected_revision,query,city_id?}`를 받는다. 검색어는2~120자이며 city_id는 본인 여행의 활성 방문 도시다(생략 시 첫 활성 도시). 선택 도시의 DB를 우선 검색해 있으면 `{source:"DB",results,search_city_id}`를 반환하고 외부 호출을 하지 않는다. 없으면 국내는 기존 Kakao Local, 해외는 Google Places New Text Search를 호출한다. `{source:"KAKAO_LOCAL"|"GOOGLE_PLACES",results,fetched_at,search_city_id,search_city_name,attribution,notice}`를 반환한다. 외부 결과는 최대10개이며 Google은 selectable:true 및 google_place_id, Kakao는 selectable:false 및 등록 제한 이유를 가진다. Google 일정 등록은 별도 전용 API를 사용한다. 검색 응답은 표시 허용 이름·주소·지도 링크·Google 제3자 출처만 포함한다. 좌표·원본·전화번호·사진 등은 제외한다. 검색만으로 결과나 ID를 저장하지 않으며 상세를 DB·캐시·안내 답변·AI 제안으로 복제하거나 GMS로 보내지 않는다. Google ID의 명시적 일정 등록은 아래 별도 계약을 따른다. 도중 안내 revision/여행 plan_version 변경409, 잘못된 입력/미지원400, 공급원 한도429, 형식/연결502, 키/권한503, 시간 초과504를 구분한다. 오류는 공통 error/ request_id 형식이며 인증 오류에 설정 이름만 추가한다. 이전 LLM 지식 후보 자동 검색은 이 실시간 조회로 대체했다.
+- `constraints.manual_places`는 선택한 미확인 후보 배열이며 기본값[]이다. 내부 ADD는 D/M 참조를 받는다. M 변경은 `manual_place:{name,city_id,source:"LLM_UNVERIFIED"}`로 반환하고, 승인 시 선택한 후보·도시를 재검사한다. Destination을 새로 만들지 않고 이름·미확인 메모를 가진 일정만 생성한다. 추가 검증 코드는 `REQUIRED_MANUAL_PLACE_MISSING`, 경고는 `UNVERIFIED_PLACE`다. 기존 시간·보호·계획 버전·예산 검증은 유지한다.
+- 일정 승인/미반영 종료 뒤에는 기존 checklist 추천·요약·bulk-add API를 사용한다. 실제 준비물 저장은 선택 항목의 명시적 확인으로만 수행한다. 안내의 `finished`는 일정 안내 종료, `answers.checklist_done`은 준비물 안내 확인 완료다. 체크리스트 실제 완료 상태와 구분한다.
+- 직접 작성은 `/trips/:id/manage`에서 표시하고 `AI 추천으로 돌아가기`를 제공한다. 약속 등록은 상세 화면 URL을 바꾸지 않는 모달에서만 처리한다.
+
+[요청별 동작·한계·검증·적용 기록](trip-guide-first-revision.md)
+
+### 실시간 장소 조회 경계 (2026-12-21, A)
+
+- `PlaceDTO.attributions`는 기본[]인 선택적 조회 필드다. 항목은 `{provider,provider_uri}`이며 Google의 attributions/providerUri를 정규화한다. 안전하지 않은 링크는 제거하고 출처명은 표시한다. DB 필드·기존 필수 DTO 필드·스키마 마이그레이션은 변경하지 않는다.
+- `PLACE_POLICY`는 이름·주소·공급원·지도 링크·출처의 DISPLAY만 허용하고 기존 Google Place ID PERSIST 예외 및 상세/CACHE/AI_EXPORT 차단을 유지한다. Kakao도 지도 링크 DISPLAY만 추가하며 기존 저장·AI 차단을 유지한다. DTO 필드 추가를 저장 허용으로 해석하지 않는다.
+- 외부 검색은 요청당 조회하며 private/no-store를 유지한다. UI에는 공급원·조회 시각과 지도 확인 링크를 표시하고 DB 장소의 기존 선택과 분리한다. 해외 지원은 기존 Google 어댑터의8개 국가 범위다.
+- 서버 설정은 기존 `KAKAO_REST_API_KEY`, `GOOGLE_MAPS_SERVER_KEY`를 재사용한다. 현재 환경에서 두 실제 엔드포인트 호출·DTO 호환이 모두 성공했다. 키 값과 결과 원문은 기록하지 않았다.
+
+[검색 동작·정책 경계·설정·실행 검증](trip-live-place-search.md)
+
+### 외부 검색 장소 일정 등록 (2026-12-21, A)
+
+- `POST trips/{tid}/external-place-itineraries/`: expected_plan_version, google_place_id, city_id, day_index, confirm_location:true 및 선택적 local_start_time/local_end_time·UTC 오프셋을 받는다. 외부 이름·주소·좌표·메모·범용 provider는 거부한다. Google Place Details로 ID/국가를 검증한 뒤 Place ID와 자체 일정만 저장한다. 응답201은 기존 일정+plan_version+휘발성 place_preview다. 기본 title은 자체 상수 `Google 장소 방문`, is_fixed=true이며 Destination을 생성하지 않는다.
+- `GET trips/{tid}/itineraries/{pk}/external-place/`: 본인 일정에 연결된 Google ID의 상세를 요청마다 재조회한다. private/no-store 표시 응답만 반환하며 일정·계획 버전을 변경하지 않는다. 실패해도 연결은 유지한다.
+- `Itinerary.google_place_id`는 nullable·최대255자·읽기 전용 응답 필드다. 일반 일정 API에서 주입/교체를 거부하고 연결된 도시/DB 관광지 덮어쓰기를 막는다. 전용 등록은 계획 버전 CAS·시간/도시 검증·세션/CSRF를 적용한다. 동시 변경409와 반복 제출을 통해 중복/덮어쓰기를 막는다.
+- 마이그레이션 `trips.0005_itinerary_google_place_id`는 기존 행의 값을 NULL로 유지한다. 개발 DB는 백업 후 이 한 개를 적용해 기존 일정 필드·계획 버전 보존 및 migrate --check를 확인했다.
+- 카카오는 현재 정책상 ID·상세의 영구 저장 근거 미확인으로 연결 등록을 제공하지 않는다. UI에는 이유와 외부 정보를 채우지 않는 일반 일정 작성 대안을 제공한다. DB 카탈로그 선택은 유지한다. Google 이름·주소·좌표·출처도 등록으로 저장 허용되지 않는다.
+
+[등록 흐름·공급원별 제한과 대안·검증](external-place-itinerary-registration.md)
