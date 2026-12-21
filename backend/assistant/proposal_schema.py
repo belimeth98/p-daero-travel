@@ -19,6 +19,8 @@ class ManualPlace(ProposalSchema):
     name: str = Field(min_length=1, max_length=120)
     city_id: RecordID
     source: Literal["LLM_UNVERIFIED"] = "LLM_UNVERIFIED"
+    day_index: Day | None = None
+    meal: Literal["BREAKFAST", "LUNCH", "DINNER"] | None = None
 
     @field_validator("name")
     @classmethod

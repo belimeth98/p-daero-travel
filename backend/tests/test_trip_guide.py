@@ -237,7 +237,7 @@ class TripGuideTests(TripApiTestCase):
         self.assertEqual(self.save(answers={"manual_places": rows, "required_destination_ids": [self.place.pk]}).status_code, 400)
         saved = self.save(answers={"manual_places": [place, place]})
         self.assertEqual(saved.status_code, 200, saved.data)
-        self.assertEqual(saved.data["answers"]["manual_places"], [place])
+        self.assertEqual(saved.data["answers"]["manual_places"], [{**place, "day_index": None, "meal": None}])
 
     @patch("assistant.proposals.request_reply")
     def test_selected_model_place_flows_through_proposal_and_approval_as_unverified_itinerary(self, provider):

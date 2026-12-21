@@ -81,8 +81,23 @@ class ProposalDetailView(PrivateProposalView):
         return Response(self.get_serializer(self.get_proposal(self.get_trip(), pid)).data)
 
 
+class EditInput(serializers.Serializer):
+    index = serializers.IntegerField(min_value=0, max_value=63, required=False)
+    itinerary_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    day_index = serializers.IntegerField(min_value=1, max_value=2147483647)
+    sort_order = serializers.IntegerField(min_value=1, max_value=2147483647)
+    start = serializers.TimeField(allow_null=True)
+    end = serializers.TimeField(allow_null=True)
+
+    def validate(self, attrs):
+        if ("index" in attrs) == ("itinerary_id" in attrs):
+            raise serializers.ValidationError("수정할 일정을 하나만 지정해 주세요.")
+        return attrs
+
+
 class ApprovalInput(PlanVersionSerializer):
     selected_key = serializers.CharField(max_length=64)
+    edits = EditInput(many=True, required=False, max_length=64)
 
 
 class ProposalApprovalView(PrivateProposalView):
@@ -92,7 +107,8 @@ class ProposalApprovalView(PrivateProposalView):
         payload = ApprovalInput(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        approved = approve_proposal(trip, proposal, data["selected_key"], data["expected_plan_version"])
+        approved = approve_proposal(trip, proposal, data["selected_key"], data["expected_plan_version"],
+                                    data.get("edits", ()))
         return Response({
             **self.get_serializer(approved).data, "plan_version": approved.applied_plan_version,
             "before_snapshot": approved.before_snapshot, "after_snapshot": approved.after_snapshot,

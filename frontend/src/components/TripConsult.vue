@@ -5,9 +5,10 @@ import ApiNotice from './ApiNotice.vue'
 import AssistantConversation from './AssistantConversation.vue'
 import TripPackingGuide from './TripPackingGuide.vue'
 import { api } from '../api/client.js'
+import { defaultEndTime } from '../api/trips.js'
 import { chatError } from '../api/assistant.js'
 import {
-  changeLabels, conditionChips, consultError, consultPreview, createDraft, draftError, firstSelectable, getConditions,
+  arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
   listTripSessions, mealLabels, paceChipLabels, placeInput, saveConditions, scheduleView, startTripSession, withoutChip,
 } from '../api/tripConsult.js'
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
@@ -19,6 +20,7 @@ const route = useRoute()
 const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null)
 const chosen = ref(''), placeNames = ref({})
 const loading = ref(true), operation = ref(''), error = ref(''), notice = ref(''), dateNotice = ref(false)
+const placeNotes = ref([]), arranging = ref(false), working = ref([]), editingKey = ref(''), editNotice = ref('')
 const conversationBusy = ref(false), packingDone = ref(false), now = ref(Date.now()), noteDraft = ref('')
 let disposed = false, token = 0
 const readRequest = new AbortController()
@@ -35,11 +37,42 @@ const selectable = computed(() => (proposal.value?.candidates ?? []).filter((can
 const candidate = computed(() => (status.value === 'VALIDATED' && !stale.value
   ? proposal.value.candidates.find((row) => row.key === chosen.value) ?? null : null))
 const changedIds = computed(() => (approved.value ? (proposal.value.after_snapshot?.items ?? []).map((row) => row.id) : []))
-const days = computed(() => scheduleView(props.items, candidate.value, placeNames.value, changedIds.value))
+const editing = computed(() => !!candidate.value || arranging.value)
+const days = computed(() => (editing.value
+  ? groupRows(working.value, placeNames.value)
+  : scheduleView(props.items, null, placeNames.value, changedIds.value)))
+const edits = computed(() => (editing.value ? buildEdits(working.value) : []))
 const messages = computed(() => {
   const source = candidate.value ?? (status.value === 'REJECTED' ? proposal.value?.candidates?.[0] : null)
   return [...new Set([...(source?.issues ?? []), ...(source?.warnings ?? [])])].map((code) => proposalMessages[code] ?? '일부 일정 조건을 확인하지 못했어요.')
 })
+// The editable list is rebuilt only when a different draft (or candidate) is shown, never while it is being edited.
+watch(() => [candidate.value?.key, proposal.value?.id, props.trip.plan_version, arranging.value], resetWorking, { immediate: true })
+function resetWorking() {
+  working.value = candidate.value ? draftRows(props.items, candidate.value, placeNames.value)
+    : arranging.value ? draftRows(props.items, null) : []
+  editingKey.value = ''; editNotice.value = ''
+}
+function applyEdit(result) {
+  working.value = result.rows
+  editNotice.value = result.blocked ?? ''
+}
+const shift = (row, direction) => applyEdit(moveRow(working.value, row.key, direction))
+const retime = (row, values) => applyEdit(retimeRow(working.value, row.key, values))
+const toggleTime = (row) => { editingKey.value = editingKey.value === row.key ? '' : row.key }
+function startArranging() { if (!locked.value) { arranging.value = true; notice.value = '' } }
+const stopArranging = () => { arranging.value = false }
+async function saveArrangement() {
+  if (!edits.value.length) return
+  await run('arrange', async () => {
+    const data = await arrangeSchedule(session.value.id, props.trip.plan_version, edits.value)
+    if (disposed) return
+    conditions.value = data.conditions
+    arranging.value = false
+    await loadProposal(data.proposal.id)
+    emit('changed')
+  }, (issue) => editError(issue) ?? proposalError(issue))
+}
 const canApply = computed(() => !!candidate.value && canApproveProposal(proposal.value, props.trip.plan_version, chosen.value, now.value))
 const dayOptions = computed(() => Array.from({ length: Math.min(props.trip.duration_days, 60) }, (_, index) => index + 1))
 
@@ -55,7 +88,7 @@ async function run(name, action, describe) {
   if (operation.value || props.disabled || disposed) return
   operation.value = name
   emit('busy', true)
-  error.value = ''; notice.value = ''
+  error.value = ''; notice.value = ''; placeNotes.value = []
   try { await action() } catch (issue) { fail(issue, describe) }
   finally { if (!disposed) { operation.value = ''; emit('busy', false) } }
 }
@@ -148,6 +181,7 @@ async function makeDraft() {
     const data = await createDraft(session.value.id, conditions.value.revision, props.trip.plan_version)
     if (disposed) return
     conditions.value = data.conditions
+    placeNotes.value = placeCheckNotes(data.place_checks)
     await loadProposal(data.proposal.id)
     if (!selectable.value.length) notice.value = '조건에 맞는 승인 가능한 일정을 찾지 못했어요. 조건을 바꿔 다시 만들어 보세요.'
   }, draftError)
@@ -157,11 +191,11 @@ async function makeDraft() {
 async function apply() {
   if (!canApply.value) return
   await run('apply', async () => {
-    const result = await approveTripProposal(props.trip.id, proposal.value.id, props.trip.plan_version, chosen.value)
+    const result = await approveTripProposal(props.trip.id, proposal.value.id, props.trip.plan_version, chosen.value, edits.value)
     if (disposed) return
     proposal.value = result
     emit('changed')
-  }, proposalError)
+  }, (issue) => editError(issue) ?? proposalError(issue))
 }
 
 watch(() => props.trip.id, load, { immediate: true })
@@ -201,7 +235,7 @@ watch(() => props.trip.id, load, { immediate: true })
                 </div>
                 <ul v-if="chips.length" class="consult-chips" aria-label="반영한 조건 목록">
                   <li v-for="chip in chips" :key="chip.key" :class="{ unresolved: chip.unresolved }">
-                    <span>{{ chip.label }}<small v-if="chip.unresolved" class="d-block">장소를 찾지 못해 초안에는 반영되지 않아요</small></span>
+                    <span>{{ chip.label }}<small v-if="chip.unresolved" class="d-block">카카오맵에서 확인</small></span>
                     <button type="button" :aria-label="`${chip.label} 조건 빼기`" :disabled="locked" @click="dropChip(chip)">×</button>
                   </li>
                 </ul>
@@ -255,6 +289,9 @@ watch(() => props.trip.id, load, { immediate: true })
         <p v-if="stale" class="notice-panel consult-notice">여행 일정이 바뀌었거나 승인 기한이 지났어요. 조건을 확인하고 초안을 다시 만들어 주세요.</p>
         <p v-else-if="status === 'EXPIRED'" class="notice-panel consult-notice">승인 기한이 지났어요. 초안을 다시 만들어 주세요.</p>
         <p v-if="notice" class="small text-secondary" role="status">{{ notice }}</p>
+        <ul v-if="placeNotes.length" class="small text-secondary ps-3 mb-2" role="status">
+          <li v-for="note in placeNotes" :key="note">{{ note }}</li>
+        </ul>
         <div v-if="selectable.length > 1 && candidate" class="consult-options" role="group" aria-label="초안 후보">
           <button v-for="(row, index) in selectable" :key="row.key" type="button" :class="{ selected: chosen === row.key }" :aria-pressed="chosen === row.key" :disabled="locked" @click="chosen = row.key">안 {{ index + 1 }}</button>
         </div>
@@ -263,14 +300,34 @@ watch(() => props.trip.id, load, { immediate: true })
           <section v-for="group in days" :key="group.day" class="consult-day">
             <h3>{{ group.day }}일차</h3>
             <ol>
-              <li v-for="row in group.rows" :key="row.key" :class="{ changed: row.change && row.change !== 'REMOVE', removed: row.change === 'REMOVE' }">
+              <li v-for="(row, position) in group.rows" :key="row.key" :class="{ changed: row.change && row.change !== 'REMOVE', removed: row.change === 'REMOVE', editable: editing && row.movable && !row.removed }">
                 <span class="consult-dot" aria-hidden="true"></span>
-                <time class="consult-time">{{ row.time || '시간 미정' }}</time>
+                <button v-if="editing && row.movable && !row.removed" type="button" class="consult-time consult-time-btn" :aria-expanded="editingKey === row.key" :aria-label="`${row.title} 시간과 일차 바꾸기`" :disabled="locked" @click="toggleTime(row)">{{ row.time || '시간 미정' }}</button>
+                <time v-else class="consult-time">{{ row.time || '시간 미정' }}</time>
                 <span class="consult-title">{{ row.title }}
                   <em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
                 </span>
+                <span v-if="editing && row.movable && !row.removed" class="consult-move">
+                  <button type="button" :disabled="locked || position === 0" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>
+                  <button type="button" :disabled="locked || position === group.rows.length - 1" :aria-label="`${row.title} 아래로`" @click="shift(row, 1)">↓</button>
+                </span>
+                <div v-if="editingKey === row.key" class="consult-retime">
+                  <label>일차
+                    <select class="form-select form-select-sm" :value="row.day" :disabled="locked" @change="retime(row, { day: $event.target.value })">
+                      <option v-for="day in dayOptions" :key="day" :value="day">{{ day }}일차</option>
+                    </select>
+                  </label>
+                  <label>시작
+                    <input class="form-control form-control-sm" type="time" :value="row.start ?? ''" :disabled="locked" @change="retime(row, { start: $event.target.value })" />
+                  </label>
+                  <label>종료
+                    <input class="form-control form-control-sm" type="time" :value="row.end ?? ''" :disabled="locked || !row.start" @change="retime(row, { end: $event.target.value })" />
+                  </label>
+                  <p class="small text-secondary mb-0">시간을 정하지 않으면 기본 1시간으로 잡아요.</p>
+                  <button v-if="row.start" type="button" class="btn btn-sm btn-outline-secondary" :disabled="locked" @click="retime(row, { start: '' })">시간 지우기</button>
+                </div>
               </li>
             </ol>
           </section>
@@ -280,14 +337,31 @@ watch(() => props.trip.id, load, { immediate: true })
         </p>
         <p v-if="!proposal && days.length" class="small text-secondary">지금 저장된 일정이에요. 초안을 만들면 바뀌는 부분을 표시해 드려요.</p>
 
+        <p v-if="editNotice" class="small text-danger" role="alert">{{ editNotice }}</p>
+        <p v-if="edits.length" class="small text-secondary">
+          순서나 시간을 직접 바꿨어요. 승인하면 이 내용으로 저장돼요.
+          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" :disabled="locked" @click="resetWorking">처음 초안으로 되돌리기</button>
+        </p>
         <ul v-if="messages.length" class="consult-messages small text-secondary" aria-label="확인할 내용"><li v-for="text in messages" :key="text">{{ text }}</li></ul>
 
         <footer class="consult-footer">
-          <p v-if="approved" class="small text-secondary mb-2">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
-          <p v-else class="small text-secondary mb-2">승인하면 여행 일정에 저장돼요. 그 전에는 지금 일정이 바뀌지 않아요.</p>
-          <button type="button" class="btn btn-guide-primary w-100 consult-apply" :disabled="locked || !canApply" @click="apply">
-            {{ operation === 'apply' ? '반영 중…' : approved ? '반영 완료' : '이 일정 반영하기' }}
-          </button>
+          <template v-if="arranging">
+            <p class="small text-secondary mb-2">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
+            <button type="button" class="btn btn-guide-primary w-100 consult-apply" :disabled="locked || !edits.length" @click="saveArrangement">
+              {{ operation === 'arrange' ? '저장 중…' : '수정 내용 저장하기' }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="stopArranging">수정 취소</button>
+          </template>
+          <template v-else>
+            <p v-if="approved" class="small text-secondary mb-2">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
+            <p v-else class="small text-secondary mb-2">승인하면 여행 일정에 저장돼요. 그 전에는 지금 일정이 바뀌지 않아요.</p>
+            <button type="button" class="btn btn-guide-primary w-100 consult-apply" :disabled="locked || !canApply" @click="apply">
+              {{ operation === 'apply' ? '반영 중…' : approved ? '반영 완료' : '이 일정 반영하기' }}
+            </button>
+            <button v-if="!candidate && days.length" type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="startArranging">
+              {{ approved ? '일정 다시 수정하기' : '저장된 일정 수정하기' }}
+            </button>
+          </template>
         </footer>
       </section>
     </div>
@@ -337,7 +411,7 @@ watch(() => props.trip.id, load, { immediate: true })
 
 .consult-day h3 { font-size: 1.05rem; font-weight: 700; margin: 1rem 0 .35rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
 .consult-day ol { list-style: none; margin: 0; padding: 0; }
-.consult-day li { position: relative; display: grid; grid-template-columns: 1.5rem 4.2rem minmax(0, 1fr); align-items: start; gap: .25rem; padding: .55rem .5rem; border-radius: .6rem; }
+.consult-day li { position: relative; display: grid; grid-template-columns: 1.5rem 4.2rem minmax(0, 1fr) auto; align-items: start; gap: .25rem; padding: .55rem .5rem; border-radius: .6rem; }
 .consult-day li + li::before { content: ''; position: absolute; left: calc(.5rem + .4rem - 1px); top: -.55rem; height: 1.1rem; border-left: 2px solid #c8ced6; }
 .consult-dot { width: .8rem; height: .8rem; margin-top: .4rem; border-radius: 50%; background: #aab2bc; justify-self: center; position: relative; z-index: 1; }
 .consult-day li.changed { background: var(--accent); }
@@ -345,6 +419,14 @@ watch(() => props.trip.id, load, { immediate: true })
 .consult-day li.removed { opacity: .6; }
 .consult-day li.removed .consult-title { text-decoration: line-through; }
 .consult-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+.consult-time-btn { border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; border-bottom: 1px dashed var(--muted); width: fit-content; }
+.consult-time-btn:hover:not(:disabled), .consult-time-btn[aria-expanded='true'] { color: #1f3f7a; border-bottom-color: #1f3f7a; }
+.consult-move { display: inline-flex; gap: .2rem; }
+.consult-move button { border: 1px solid var(--line); background: var(--white); border-radius: .4rem; width: 1.8rem; height: 1.8rem; line-height: 1; padding: 0; }
+.consult-move button:disabled { opacity: .35; }
+.consult-retime { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-top: .4rem; padding: .6rem; background: var(--white); border: 1px solid var(--line); border-radius: .6rem; }
+.consult-retime label { display: grid; gap: .15rem; font-size: .8rem; }
+.consult-retime p { flex-basis: 100%; }
 .consult-change { white-space: nowrap; font-style: normal; font-size: .75rem; margin-left: .35rem; padding: .05rem .45rem; border-radius: .4rem; background: rgba(0, 0, 0, .07); }
 .consult-placeholder { padding: 1.5rem 0; }
 .consult-messages { padding-left: 1.1rem; margin: .75rem 0 0; }
@@ -357,6 +439,6 @@ watch(() => props.trip.id, load, { immediate: true })
   .consult-grid > .panel { padding: 1.1rem; }
   .consult-head h2 { font-size: 1.35rem; }
   .consult-place { grid-template-columns: minmax(0, 1fr); }
-  .consult-day li { grid-template-columns: 1.5rem 3.8rem minmax(0, 1fr); }
+  .consult-day li { grid-template-columns: 1.5rem 3.8rem minmax(0, 1fr) auto; }
 }
 </style>

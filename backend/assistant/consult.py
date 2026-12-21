@@ -1,5 +1,6 @@
 """Trip-linked scheduling consultation: chat, confirmed conditions and draft creation."""
 import json
+import os
 from typing import Literal
 
 from django.db import transaction
@@ -13,13 +14,16 @@ from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 
 from destinations.catalog import catalog_queryset
-from trips.versioning import PlanVersionSerializer
+from integrations.adapters.domestic.kakao_local import KakaoLocalAdapter, LocalSearchQuery
+from trips.versioning import PlanConflict, PlanVersionSerializer
 
 from .chat import HISTORY_MESSAGE_LIMIT, ChatChanged, redact_private_text, request_reply, save_turn
 from .models import ChatSession
-from .proposal_schema import Constraints, Day, DayHint, ProposalSchema
-from .proposal_views import ProposalSerializer
-from .proposals import available_places, generate_proposal
+from .proposal_schema import Constraints, Day, DayHint, ManualPlace, ProposalSchema
+from .approval import EditsRejected, approve_proposal
+from .models import AIProposal
+from .proposal_views import EditInput, ProposalSerializer
+from .proposals import PROPOSAL_TTL, available_places, eligible_trip, evaluate_candidate, generate_proposal
 from .serializers import ChatInputSerializer, ChatMessageSerializer
 from .views import PrivateChatView
 
@@ -300,18 +304,78 @@ class DraftInput(PlanVersionSerializer):
 
 
 def build_constraints(trip, conditions):
-    """Turn only confirmed, still-available conditions into the regular proposal constraints."""
+    """Turn only confirmed, still-available conditions into the regular proposal constraints.
+
+    Returns the constraints plus the places that are not in the catalog; those are checked separately.
+    """
     available = set(available_places(trip).filter(
         pk__in=[place.destination_id for place in conditions.places if place.destination_id],
     ).values_list("pk", flat=True))
-    ids, hints = [], []
+    ids, hints, unresolved = [], [], []
     for place in conditions.places:
-        if place.destination_id in available and place.destination_id not in ids:
-            ids.append(place.destination_id)
-            if place.day_index:
-                hints.append(DayHint(destination_id=place.destination_id, day_index=place.day_index, meal=place.meal))
+        if place.destination_id in available:
+            if place.destination_id not in ids:
+                ids.append(place.destination_id)
+                if place.day_index:
+                    hints.append(DayHint(destination_id=place.destination_id, day_index=place.day_index, meal=place.meal))
+        elif all(place.query != known.query for known in unresolved):
+            unresolved.append(place)
     pace = conditions.pace or ("RELAXED" if conditions.walk_less else "BALANCED")
-    return Constraints(required_destination_ids=ids, day_hints=hints, pace=pace, minimize_walking=conditions.walk_less)
+    return Constraints(required_destination_ids=ids, day_hints=hints, pace=pace,
+                       minimize_walking=conditions.walk_less), unresolved
+
+
+def compact(text):
+    return "".join(text.split()).lower()
+
+
+def kakao_confirms(city, query):
+    """Live Kakao Local existence check. Nothing from the response is stored or forwarded; only True/False/None."""
+    result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(f"{city.name_ko} {query}", size=10))
+    if not result.ok:
+        return None
+    wanted = compact(query)
+    return any(len(name) >= 2 and (wanted in name or name in wanted)
+               for name in (compact(row.name) for row in result.data))
+
+
+def check_unresolved(trip, constraints, places):
+    """Add places missing from the catalog as the user's own named places when Kakao confirms they exist.
+
+    Only the name the user typed is kept (as an unverified manual place); no Kakao id, address or coordinates.
+    The requested day and meal travel with it, so the draft can honour them like any other place.
+    """
+    cities = [visit.city for visit in trip.cities.select_related("city").order_by("visit_order")
+              if visit.city.is_enabled and visit.city.country_id == "KR"]
+    scheduled = {(item.city_id, item.title) for item in trip.itineraries.exclude(status="CANCELLED")}
+    checks = []
+    room = 12 - len(constraints.required_destination_ids)
+    for place in places:
+        query = place.query
+        if not cities:
+            checks.append({"query": query, "status": "unsupported"})
+            continue
+        if any((city.pk, redact_private_text(query)) in scheduled for city in cities):
+            # Already on the schedule (for example from an earlier approval): never add it a second time.
+            checks.append({"query": query, "status": "exists"})
+            continue
+        if len(constraints.manual_places) >= room:
+            checks.append({"query": query, "status": "skipped"})
+            continue
+        found, failed = None, False
+        for city in cities:
+            answer = kakao_confirms(city, query)
+            failed = failed or answer is None
+            if answer:
+                found = city
+                break
+        if found:
+            constraints.manual_places.append(ManualPlace(
+                name=redact_private_text(query), city_id=found.pk, day_index=place.day_index, meal=place.meal))
+            checks.append({"query": query, "status": "added"})
+        else:
+            checks.append({"query": query, "status": "unavailable" if failed else "not_found"})
+    return checks
 
 
 class DraftView(ConsultView):
@@ -328,7 +392,8 @@ class DraftView(ConsultView):
         if trip.start_date is None:
             raise serializers.ValidationError({"trip": "여행 날짜를 먼저 정하면 일정 초안을 만들 수 있어요."})
         conditions = stored_conditions(session)
-        constraints = build_constraints(trip, conditions)
+        constraints, unresolved = build_constraints(trip, conditions)
+        checks = check_unresolved(trip, constraints, unresolved)
         reason = redact_private_text("; ".join(conditions.notes))[:500]
 
         def attach(proposal):
@@ -340,5 +405,58 @@ class DraftView(ConsultView):
         proposal = generate_proposal(trip, "GENERATE", reason, constraints, data["expected_plan_version"],
                                      on_created=attach)
         session.refresh_from_db()
-        return Response({"proposal": self.get_serializer(proposal).data,
+        return Response({"proposal": self.get_serializer(proposal).data, "place_checks": checks,
                          "conditions": represent(session, trip, request.user)}, status=status.HTTP_201_CREATED)
+
+
+class ArrangeInput(PlanVersionSerializer):
+    edits = EditInput(many=True, min_length=1, max_length=64)
+
+    def validate_edits(self, edits):
+        if any("itinerary_id" not in edit for edit in edits):
+            raise serializers.ValidationError("저장된 일정만 수정할 수 있어요.")
+        if len({edit["itinerary_id"] for edit in edits}) != len(edits):
+            raise serializers.ValidationError("같은 일정을 두 번 수정할 수 없어요.")
+        return edits
+
+
+class ArrangeView(ConsultView):
+    """Reorder or retime the saved schedule by hand. No AI call: the edits become a proposal that is
+    validated and approved through the same rules (fixed items, overlaps, plan version) as any draft."""
+    serializer_class = ProposalSerializer
+
+    def post(self, request, pk):
+        session = self.get_consult(pk)
+        payload = ArrangeInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        trip = session.trip
+        if data["expected_plan_version"] != trip.plan_version:
+            raise PlanConflict()
+        if not eligible_trip(trip):
+            raise serializers.ValidationError({"trip": "시작일이 있는 활성 여행에서 일정을 수정할 수 있어요."})
+        changes = [{
+            "action": "MOVE", "itinerary_id": edit["itinerary_id"], "day_index": edit["day_index"],
+            "sort_order": edit["sort_order"], "start": edit["start"].isoformat() if edit["start"] else None,
+            "end": edit["end"].isoformat() if edit["end"] else None,
+            "start_offset_minutes": None, "end_offset_minutes": None,
+        } for edit in data["edits"]]
+        constraints = Constraints()
+        candidate = evaluate_candidate(trip, constraints, changes)
+        if candidate.issues:
+            raise EditsRejected({"edits": sorted(set(candidate.issues))})
+        proposal = AIProposal.objects.create(
+            trip=trip, request_type=AIProposal.RequestType.GENERATE, request_reason="직접 수정",
+            base_plan_version=trip.plan_version, constraints=constraints.model_dump(mode="json"),
+            candidates=[{"key": "1", "changes": changes, "selectable": True,
+                         "issues": [], "warnings": list(dict.fromkeys(candidate.warnings)),
+                         "known_cost": None, "currency_code": trip.base_currency_id}],
+            expires_at=timezone.now() + PROPOSAL_TTL, status=AIProposal.Status.VALIDATED,
+        )
+        approved = approve_proposal(trip, proposal, "1", data["expected_plan_version"])
+        ChatSession.objects.filter(pk=session.pk).update(last_proposal=approved, updated_at=timezone.now())
+        session.refresh_from_db()
+        trip.refresh_from_db()
+        return Response({"proposal": self.get_serializer(approved).data,
+                         "after_snapshot": approved.after_snapshot, "plan_version": trip.plan_version,
+                         "conditions": represent(session, trip, request.user)})

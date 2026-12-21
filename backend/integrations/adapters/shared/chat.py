@@ -17,7 +17,7 @@ class GmsResponsesAdapter:
         self.endpoint = endpoint
         self.model = model
         self.key = key
-        self.client = client if client is not None else JsonClient(timeout=20)
+        self.client = client if client is not None else JsonClient(timeout=45)
 
     @classmethod
     def from_environment(cls, env=None, *, client=None):

@@ -53,9 +53,9 @@ export async function generateTripProposal(id, version, data) {
   return response.data
 }
 
-export async function approveTripProposal(id, proposalId, version, key) {
+export async function approveTripProposal(id, proposalId, version, key, edits = []) {
   const { data } = await writeTrip('post', `${collection(id)}${proposalId}/approval/`, {
-    version, data: { selected_key: key },
+    version, data: { selected_key: key, ...(edits.length ? { edits } : {}) },
   })
   return data
 }

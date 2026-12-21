@@ -1,4 +1,6 @@
 import json
+from datetime import datetime, timezone as utc
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.urls import reverse
@@ -301,3 +303,214 @@ class TripConsultTests(TripApiTestCase):
         self.assertEqual(result.status_code, 201, result.data)
         self.assertEqual(AIProposal.objects.get().constraints["required_destination_ids"], [])
         self.assertIsNone(result.data["conditions"]["places"][0]["destination_id"])
+
+
+class KakaoPlaceCheckTests(TripConsultTests):
+    """A place missing from the catalog is confirmed live and joins the draft as the user's own named place."""
+
+    def run(self, result=None):
+        if type(self) is KakaoPlaceCheckTests and self._testMethodName in TripConsultTests.__dict__:
+            return None
+        return super().run(result)
+
+    def unknown_place(self, name="금진항"):
+        self.provider.reply.return_value = consult_reply(places=[{"query": name, "day_index": 2, "meal": None}])
+        self.assertEqual(self.consult().status_code, 201)
+
+    def kakao(self, *names, ok=True):
+        adapter = Mock()
+        adapter.fetch.return_value = Mock(ok=ok, data=[SimpleNamespace(name=name) for name in names])
+        return patch("assistant.consult.KakaoLocalAdapter", return_value=adapter), adapter
+
+    def manual_output(self):
+        return json.dumps({"candidates": [{"changes": [
+            {"action": "ADD", "ref": "M1", "day_index": 2, "sort_order": 1, "start": "10:00", "end": "11:00"}]}]})
+
+    def test_place_confirmed_by_kakao_is_added_by_the_users_own_name_only(self):
+        self.unknown_place()
+        patcher, adapter = self.kakao("금진항", "다른 가게")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.manual_output()) as gms:
+            result = self.draft()
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["place_checks"], [{"query": "금진항", "status": "added"}])
+        self.assertIn("금진항", adapter.fetch.call_args.args[0].text)
+        proposal = AIProposal.objects.get()
+        self.assertEqual([place["name"] for place in proposal.constraints["manual_places"]], ["금진항"])
+        self.assertEqual(proposal.status, "VALIDATED")
+        self.assertNotIn("다른 가게", json.dumps(proposal.constraints, ensure_ascii=False))
+        self.assertNotIn("다른 가게", self.sent(gms.call_args.args[0]))
+        self.assertEqual(Itinerary.objects.count(), 0)
+
+    def test_place_kakao_cannot_find_or_cannot_check_is_left_out_with_a_reason(self):
+        self.unknown_place("없는 장소 이름")
+        patcher, _ = self.kakao("전혀 다른 곳")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            missing = self.draft()
+        self.assertEqual(missing.data["place_checks"], [{"query": "없는 장소 이름", "status": "not_found"}])
+        self.assertEqual(AIProposal.objects.latest("pk").constraints["manual_places"], [])
+        patcher, _ = self.kakao(ok=False)
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            failed = self.draft()
+        self.assertEqual(failed.status_code, 201)
+        self.assertEqual(failed.data["place_checks"], [{"query": "없는 장소 이름", "status": "unavailable"}])
+
+    def test_catalog_places_never_call_kakao(self):
+        self.consult()
+        patcher, adapter = self.kakao("해운대")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            result = self.draft()
+        self.assertEqual(result.data["place_checks"], [])
+        adapter.fetch.assert_not_called()
+
+    def test_directly_named_place_carries_its_day_and_meal_to_the_model(self):
+        self.provider.reply.return_value = consult_reply(places=[{"query": "금진항", "day_index": 2, "meal": "LUNCH"}])
+        self.consult()
+        patcher, _ = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.manual_output()) as gms:
+            self.assertEqual(self.draft().status_code, 201)
+        sent = self.sent(gms.call_args.args[0])
+        self.assertIn('"ref": "M1"', sent)
+        self.assertIn('"preferred_day": 2', sent)
+        self.assertNotIn("금진항", sent)
+        place = AIProposal.objects.get().constraints["manual_places"][0]
+        self.assertEqual((place["day_index"], place["meal"]), (2, "LUNCH"))
+
+    def test_manual_place_on_the_wrong_day_is_warned_not_blocked(self):
+        self.provider.reply.return_value = consult_reply(places=[{"query": "금진항", "day_index": 1, "meal": None}])
+        self.consult()
+        patcher, _ = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.manual_output()):
+            proposal = self.draft().data["proposal"]
+        self.assertIn("DAY_HINT_NOT_MET", proposal["candidates"][0]["warnings"])
+        self.assertTrue(proposal["candidates"][0]["selectable"])
+
+    def test_place_already_on_the_schedule_is_not_added_twice(self):
+        self.unknown_place()
+        Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="금진항", day_index=1, end_day_index=1,
+                                 sort_order=1, start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        patcher, adapter = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            result = self.draft(expected_plan_version=1)
+        self.assertEqual(result.data["place_checks"], [{"query": "금진항", "status": "exists"}])
+        adapter.fetch.assert_not_called()
+
+    # --- 초안 편집 후 승인 ---------------------------------------------------------------------
+
+    def approve(self, proposal, edits=None, version=1):
+        body = {"selected_key": proposal["candidates"][0]["key"], "expected_plan_version": version}
+        if edits is not None:
+            body["edits"] = edits
+        return self.client.post(reverse("ai-proposal-approval", args=[self.tid, proposal["id"]]), body, format="json")
+
+    def two_adds(self):
+        output = json.dumps({"candidates": [{"changes": [
+            {"action": "ADD", "ref": "D1", "day_index": 1, "sort_order": 1, "start": "10:00", "end": "11:00"},
+            {"action": "ADD", "ref": "M1", "day_index": 1, "sort_order": 2, "start": "12:00", "end": "13:00"}]}]})
+        self.provider.reply.return_value = consult_reply(places=[
+            {"query": "해운대", "day_index": 1}, {"query": "금진항", "day_index": 1}])
+        self.consult()
+        patcher, _ = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=output):
+            return self.draft().data["proposal"]
+
+    def test_edited_order_day_and_time_are_validated_and_applied(self):
+        proposal = self.two_adds()
+        edits = [{"index": 0, "day_index": 2, "sort_order": 2, "start": "15:00", "end": None},
+                 {"index": 1, "day_index": 2, "sort_order": 1, "start": "09:30", "end": "10:30"}]
+        result = self.approve(proposal, edits)
+        self.assertEqual(result.status_code, 200, result.data)
+        rows = {item.title: item for item in Itinerary.objects.all()}
+        self.assertEqual((rows["금진항"].day_index, rows["금진항"].sort_order, rows["금진항"].local_start_time.isoformat()),
+                         (2, 1, "09:30:00"))
+        self.assertEqual((rows[HAEUNDAE].sort_order, rows[HAEUNDAE].local_end_time.isoformat()), (2, "16:00:00"))
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
+
+    def test_edits_that_break_the_schedule_are_rejected_and_nothing_changes(self):
+        proposal = self.two_adds()
+        overlap = [{"index": 0, "day_index": 1, "sort_order": 1, "start": "12:00", "end": "13:00"}]
+        result = self.approve(proposal, overlap)
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("TIME_OVERLAP", json.dumps(result.data, ensure_ascii=False))
+        for bad in ([{"index": 9, "day_index": 1, "sort_order": 1, "start": None, "end": None}],
+                    [{"index": 0, "day_index": 99, "sort_order": 1, "start": None, "end": None}],
+                    [{"index": 0, "itinerary_id": 1, "day_index": 1, "sort_order": 1, "start": None, "end": None}]):
+            self.assertEqual(self.approve(proposal, bad).status_code, 400)
+        self.assertEqual(Itinerary.objects.count(), 0)
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        self.assertEqual(self.approve(proposal).status_code, 200)
+
+    def test_an_existing_item_can_be_moved_but_a_fixed_one_cannot(self):
+        loose = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="기존 산책", day_index=1,
+                                         end_day_index=1, sort_order=8, start_timezone="Asia/Seoul",
+                                         end_timezone="Asia/Seoul")
+        fixed = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="고정 약속", day_index=1,
+                                         end_day_index=1, sort_order=9, is_fixed=True, start_timezone="Asia/Seoul",
+                                         end_timezone="Asia/Seoul")
+        Trip.objects.filter(pk=self.tid).update(plan_version=1)
+        proposal = self.two_adds()
+        shift = {"day_index": 1, "sort_order": 5, "start": None, "end": None}
+        blocked = self.approve(proposal, [{"itinerary_id": fixed.pk, **shift}])
+        self.assertEqual(blocked.status_code, 400, (blocked.data, proposal["status"], proposal["candidates"][0]["issues"]))
+        edits = [{"index": 0, "day_index": 1, "sort_order": 3, "start": "10:00", "end": "11:00"},
+                 {"index": 1, "day_index": 1, "sort_order": 4, "start": "12:00", "end": "13:00"},
+                 {"itinerary_id": loose.pk, "day_index": 2, "sort_order": 1, "start": None, "end": None}]
+        result = self.approve(proposal, edits)
+        self.assertEqual(result.status_code, 200, result.data)
+        loose.refresh_from_db()
+        self.assertEqual((loose.day_index, loose.sort_order), (2, 1))
+
+    # --- AI 없이 저장된 일정 직접 수정 -----------------------------------------------------------
+
+    def make_items(self):
+        first = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="첫 일정", day_index=1, end_day_index=1,
+                                         sort_order=1, local_start_time="09:00", local_end_time="10:00",
+                                         start_at=datetime(2027, 1, 5, 0, tzinfo=utc.utc), end_at=datetime(2027, 1, 5, 1, tzinfo=utc.utc),
+                                         start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        second = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="둘째 일정", day_index=1, end_day_index=1,
+                                          sort_order=2, local_start_time="11:00", local_end_time="12:00",
+                                          start_at=datetime(2027, 1, 5, 2, tzinfo=utc.utc), end_at=datetime(2027, 1, 5, 3, tzinfo=utc.utc),
+                                          start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        fixed = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="고정", day_index=1, end_day_index=1,
+                                         sort_order=3, is_fixed=True, local_start_time="18:00", local_end_time="19:00",
+                                         start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        return first, second, fixed
+
+    def arrange(self, edits, version=1):
+        return self.client.post(reverse("ai-consult-arrange", args=[self.session.pk]),
+                                {"expected_plan_version": version, "edits": edits}, format="json")
+
+    def test_saved_schedule_can_be_rearranged_without_calling_ai(self):
+        first, second, fixed = self.make_items()
+        with patch("assistant.proposals.request_reply") as gms, patch("assistant.chat.request_reply") as chat:
+            result = self.arrange([
+                {"itinerary_id": first.pk, "day_index": 1, "sort_order": 2, "start": "13:00:00", "end": None},
+                {"itinerary_id": second.pk, "day_index": 1, "sort_order": 1, "start": "09:00", "end": "10:00"}])
+            gms.assert_not_called()
+            chat.assert_not_called()
+        self.assertEqual(result.status_code, 200, result.data)
+        first.refresh_from_db(); second.refresh_from_db()
+        self.assertEqual((first.sort_order, first.local_start_time.isoformat(), first.local_end_time.isoformat()),
+                         (2, "13:00:00", "14:00:00"))
+        self.assertEqual((second.sort_order, second.local_start_time.isoformat()), (1, "09:00:00"))
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
+        proposal = AIProposal.objects.get()
+        self.assertEqual((proposal.status, proposal.request_reason), ("APPROVED", "직접 수정"))
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.last_proposal_id, proposal.pk)
+        self.assertEqual(result.data["plan_version"], 2)
+
+    def test_arrange_rejects_overlap_fixed_items_stale_versions_and_foreign_ids(self):
+        first, second, fixed = self.make_items()
+        overlap = self.arrange([{"itinerary_id": first.pk, "day_index": 1, "sort_order": 1, "start": "11:30", "end": "12:30"}])
+        self.assertEqual(overlap.status_code, 400)
+        self.assertIn("TIME_OVERLAP", json.dumps(overlap.data, ensure_ascii=False))
+        locked = self.arrange([{"itinerary_id": fixed.pk, "day_index": 2, "sort_order": 1, "start": None, "end": None}])
+        self.assertEqual(locked.status_code, 400)
+        self.assertEqual(self.arrange([{"itinerary_id": 999999, "day_index": 1, "sort_order": 9, "start": None, "end": None}]).status_code, 400)
+        self.assertEqual(self.arrange([{"itinerary_id": first.pk, "day_index": 2, "sort_order": 1, "start": None, "end": None}], version=5).status_code, 409)
+        self.assertEqual(self.arrange([{"index": 0, "day_index": 1, "sort_order": 1, "start": None, "end": None}]).status_code, 400)
+        self.assertEqual(self.arrange([]).status_code, 400)
+        self.assertFalse(AIProposal.objects.filter(status="APPROVED").exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.arrange([{"itinerary_id": first.pk, "day_index": 1, "sort_order": 9, "start": None, "end": None}]).status_code, 404)

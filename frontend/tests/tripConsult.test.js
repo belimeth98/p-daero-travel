@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { api } from '../src/api/client.js'
+import { placeCheckNotes } from '../src/api/tripConsult.js'
 import { defaultEndTime } from '../src/api/trips.js'
 import {
-  conditionChips, consultError, consultPreview, createDraft, draftError, firstSelectable, getConditions,
+  arrangeSchedule, conditionChips, consultError, consultPreview, createDraft, draftError, firstSelectable, getConditions,
   listTripSessions, saveConditions, scheduleView, sendConsultMessage, withoutChip,
 } from '../src/api/tripConsult.js'
 
@@ -81,11 +82,15 @@ test('상담 API는 CSRF를 거쳐 조건 버전과 계획 버전을 함께 보�
   await saveConditions(5, 3, { pace: null })
   await sendConsultMessage(5, '안녕')
   await createDraft(5, 4, 8)
+  await arrangeSchedule(5, 8, [{ itinerary_id: 3, day_index: 1, sort_order: 2, start: '10:00', end: '11:00' }])
   const writes = calls.filter((call) => call.method !== 'get' || call.url.startsWith('ai/'))
   assert.deepEqual(calls.find((call) => call.url === 'ai/sessions/').params, { trip: 9, page_size: 20 })
   assert.deepEqual(writes.find((call) => call.url.endsWith('conditions/') && call.method === 'patch').data, { expected_revision: 3, pace: null })
   assert.deepEqual(writes.find((call) => call.url.endsWith('consult/')).data, { content: '안녕' })
   assert.deepEqual(writes.find((call) => call.url.endsWith('draft/')).data, { expected_revision: 4, expected_plan_version: 8 })
+  const arranged = writes.find((call) => call.url.endsWith('arrange/')).data
+  assert.equal(arranged.expected_plan_version, 8)
+  assert.equal(arranged.edits[0].itinerary_id, 3)
 })
 
 test('실패 안내는 입력과 조건이 유지됨을 알려준다', () => {
@@ -104,4 +109,72 @@ test('시작 시각만 있으면 종료는 1시간 뒤이고 하루를 넘기지
   assert.equal(defaultEndTime('23:30'), '23:59')
   assert.equal(defaultEndTime(''), null)
   assert.equal(defaultEndTime(null), null)
+})
+
+test('카카오맵 확인 결과를 장소별 문장으로 보여 준다', () => {
+  const notes = placeCheckNotes([{ query: '금진항', status: 'added' }, { query: '없는곳', status: 'not_found' }])
+  assert.match(notes[0], /^금진항: 카카오맵에서 확인해/)
+  assert.match(notes[1], /^없는곳: 카카오맵에서 찾지 못해/)
+  assert.deepEqual(placeCheckNotes(), [])
+})
+
+import { buildEdits, draftRows, groupRows, moveRow, retimeRow, editError } from '../src/api/tripConsult.js'
+
+const savedItems = [
+  { id: 1, title: '기존 산책', day_index: 1, sort_order: 1, local_start_time: '09:00:00', local_end_time: '10:00:00', status: 'PLANNED', kind: 'VISIT' },
+  { id: 2, title: '고정 약속', day_index: 1, sort_order: 2, local_start_time: '18:00:00', local_end_time: '19:00:00', status: 'PLANNED', kind: 'VISIT', is_fixed: true },
+]
+const draft = { changes: [
+  { action: 'ADD', manual_place: { name: '금진항' }, day_index: 1, sort_order: 3, start: '11:00:00', end: '12:00:00' },
+  { action: 'ADD', destination_id: 7, day_index: 2, sort_order: 1, start: '10:00:00', end: '11:30:00' },
+] }
+const names = { 7: '헌화로' }
+
+test('초안 목록은 기존 일정과 추가 일정을 일차·순서대로 묶는다', () => {
+  const days = groupRows(draftRows(savedItems, draft, {}), names)
+  assert.deepEqual(days.map((d) => d.rows.map((r) => r.title)), [['기존 산책', '고정 약속', '금진항'], ['헌화로']])
+  assert.equal(days[0].rows[2].time, '11:00')
+})
+
+test('순서를 바꾸면 두 일정이 자리와 시작 시각을 맞바꾸고 각자의 길이를 유지한다', () => {
+  const rows = draftRows([{ ...savedItems[0] }], { changes: [draft.changes[0], { ...draft.changes[0], manual_place: { name: '다른곳' }, sort_order: 4, start: '13:00:00', end: '15:00:00' }] }, {})
+  const moved = moveRow(rows, 'add-1', -1)
+  const sorted = groupRows(moved.rows)[0].rows
+  assert.deepEqual(sorted.map((r) => [r.title, r.start, r.end, r.order]), [
+    ['기존 산책', '09:00', '10:00', 1], ['다른곳', '11:00', '13:00', 3], ['금진항', '13:00', '14:00', 4],
+  ])
+})
+
+test('고정된 일정과는 순서를 바꾸거나 그 순서를 밀어낼 수 없다', () => {
+  const rows = draftRows(savedItems, draft, {})
+  const blocked = moveRow(rows, 'add-0', -1)
+  assert.match(blocked.blocked, /고정/)
+  assert.equal(blocked.rows, rows)
+  const pushed = retimeRow(rows, 'add-0', { day: 1 })
+  assert.deepEqual(buildEdits(pushed.rows), [])
+})
+
+test('시작 시각만 넣으면 종료는 1시간 뒤이고, 비우면 시간 미정이 된다', () => {
+  const rows = draftRows(savedItems, draft, {})
+  const timed = retimeRow(rows, 'add-1', { start: '14:30', end: '' }).rows.find((r) => r.key === 'add-1')
+  assert.deepEqual([timed.start, timed.end], ['14:30', '15:30'])
+  const cleared = retimeRow(rows, 'add-1', { start: '' }).rows.find((r) => r.key === 'add-1')
+  assert.deepEqual([cleared.start, cleared.end], [null, null])
+})
+
+test('수정한 항목만 서버에 보내고 기존 일정은 itinerary_id로 보낸다', () => {
+  const rows = draftRows(savedItems, draft, {})
+  assert.deepEqual(buildEdits(rows), [])
+  const edited = retimeRow(rows, 'add-0', { day: 2, start: '12:00' })
+  assert.deepEqual(buildEdits(edited.rows), [{ index: 0, day_index: 2, sort_order: 2, start: '12:00', end: '13:00' }])
+  const loose = retimeRow(rows, 'item-1', { day: 2 })
+  assert.equal(loose.blocked, undefined)
+  const edits = buildEdits(loose.rows)
+  assert.ok(edits.some((edit) => edit.itinerary_id === 1 && edit.day_index === 2))
+})
+
+test('수정 거부 사유를 장소 이름 없이 안내한다', () => {
+  const error = { response: { status: 400, data: { error: { fields: { edits: ['TIME_OVERLAP'] } } } } }
+  assert.match(editError(error), /겹쳐요/)
+  assert.equal(editError({ response: { status: 409, data: {} } }), null)
 })

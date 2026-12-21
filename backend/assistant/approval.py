@@ -3,6 +3,7 @@ from collections import defaultdict
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework import serializers
 
 from transport.segments import invalidate_segments
 from trips.models import Itinerary
@@ -62,7 +63,37 @@ def apply_candidate(trip, candidate):
     return before, snapshot(saved)
 
 
-def approve_proposal(trip, proposal, key, version):
+class EditsRejected(serializers.ValidationError):
+    pass
+
+
+def with_edits(changes, edits):
+    """Apply the user's reordering and time edits to a stored candidate before it is validated and applied.
+
+    An edit either names a position in the candidate (``index``) or an existing itinerary (``itinerary_id``),
+    which becomes a move. Only day, order and local times can change; everything else comes from the candidate.
+    """
+    result = [dict(change) for change in changes]
+    targeted = {change["itinerary_id"] for change in result if "itinerary_id" in change}
+    seen = set()
+    for edit in edits:
+        values = {name: edit[name] for name in ("day_index", "sort_order", "start", "end")}
+        values["start_offset_minutes"] = values["end_offset_minutes"] = None
+        if "index" in edit:
+            if edit["index"] in seen or edit["index"] >= len(result) or result[edit["index"]]["action"] == "REMOVE":
+                raise EditsRejected({"edits": "수정할 수 없는 일정이 포함됐어요."})
+            seen.add(edit["index"])
+            result[edit["index"]].update(values)
+        else:
+            item_id = edit["itinerary_id"]
+            if item_id in targeted:
+                raise EditsRejected({"edits": "같은 일정을 두 번 수정할 수 없어요."})
+            targeted.add(item_id)
+            result.append({"action": "MOVE", "itinerary_id": item_id, **values})
+    return result
+
+
+def approve_proposal(trip, proposal, key, version, edits=()):
     if proposal.status == AIProposal.Status.APPROVED:
         if proposal.selected_key == key:
             return proposal
@@ -77,8 +108,11 @@ def approve_proposal(trip, proposal, key, version):
             chosen = next((row for row in locked.candidates if row["key"] == key and row["selectable"]), None)
             if chosen is None:
                 raise ProposalConflict()
-            candidate = evaluate_candidate(trip, Constraints.model_validate(locked.constraints), chosen["changes"])
+            changes = with_edits(chosen["changes"], edits) if edits else chosen["changes"]
+            candidate = evaluate_candidate(trip, Constraints.model_validate(locked.constraints), changes)
             if candidate.issues:
+                if edits:
+                    raise EditsRejected({"edits": sorted(set(candidate.issues))})
                 raise ProposalConflict()
             locked.before_snapshot, locked.after_snapshot = apply_candidate(trip, candidate)
             locked.approved_at = timezone.now()

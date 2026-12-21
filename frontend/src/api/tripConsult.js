@@ -1,7 +1,7 @@
 import { api } from './client.js'
 import { chatError, newChatSession } from './assistant.js'
 import { proposalError } from './tripProposals.js'
-import { writeTrip } from './trips.js'
+import { defaultEndTime, writeTrip } from './trips.js'
 
 const sessionUrl = (id) => `ai/sessions/${id}/`
 
@@ -38,6 +38,12 @@ export async function createDraft(sessionId, revision, planVersion) {
   const { data } = await writeTrip('post', `${sessionUrl(sessionId)}draft/`, {
     version: planVersion, data: { expected_revision: revision },
   })
+  return data
+}
+
+// Saves reordered/retimed saved items directly. No AI call is made, so it cannot time out on the model.
+export async function arrangeSchedule(sessionId, planVersion, edits) {
+  const { data } = await writeTrip('post', `${sessionUrl(sessionId)}arrange/`, { version: planVersion, data: { edits } })
   return data
 }
 
@@ -149,4 +155,142 @@ export function consultPreview(proposal) {
     EXPIRED: { label: '만료', tone: 'blocked' },
     CANCELLED: { label: '취소됨', tone: 'blocked' },
   }[proposal.status] ?? { label: '확인 필요', tone: 'blocked' }
+}
+
+const checkLabels = {
+  added: '카카오맵에서 확인해 초안에 넣었어요',
+  exists: '이미 일정에 있어서 다시 넣지 않았어요',
+  not_found: '카카오맵에서 찾지 못해 초안에서 제외했어요',
+  unavailable: '카카오맵 확인이 지연돼 초안에서 제외했어요. 다시 만들면 한 번 더 확인해요',
+  unsupported: '이 여행 도시는 장소 확인을 지원하지 않아 제외했어요',
+  skipped: '한 번에 넣을 수 있는 장소 수를 넘어 제외했어요',
+}
+
+// One line per place that was not in the catalog, telling whether the live map check put it in the draft.
+export function placeCheckNotes(checks = []) {
+  return checks.map(({ query, status }) => `${query}: ${checkLabels[status] ?? checkLabels.not_found}`)
+}
+
+// --- Editable draft -------------------------------------------------------------------------------
+// The draft is shown as one working list. Reordering and time changes stay in the browser until the
+// user approves; the server then validates exactly the values that were sent.
+
+const minutes = (value) => (value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5)) : null)
+const clock = (total) => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+const movable = (item) => !item.is_fixed && item.status === 'PLANNED' && item.kind !== 'FLIGHT'
+
+export function draftRows(items, candidate, names = {}) {
+  const rows = new Map(items.filter((item) => item.status !== 'CANCELLED').map((item) => {
+    const row = {
+      key: `item-${item.id}`, source: { itemId: item.id }, day: item.day_index, order: item.sort_order,
+      start: hhmm(item.local_start_time), end: hhmm(item.local_end_time), title: item.title || `일정 ${item.id}`,
+      change: null, movable: movable(item), removed: false,
+    }
+    return [item.id, { ...row, original: { day: row.day, order: row.order, start: row.start, end: row.end } }]
+  }))
+  const added = []
+  for (const [index, change] of (candidate?.changes ?? []).entries()) {
+    const values = { day: change.day_index, order: change.sort_order, start: hhmm(change.start), end: hhmm(change.end) }
+    if (change.action === 'ADD') {
+      added.push({
+        key: `add-${index}`, source: { index }, ...values, original: values, change: 'ADD', movable: true, removed: false,
+        title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
+        unverified: Boolean(change.manual_place), destinationId: change.destination_id ?? null,
+      })
+      continue
+    }
+    const current = rows.get(change.itinerary_id)
+    if (!current) continue
+    if (change.action === 'REMOVE') rows.set(change.itinerary_id, { ...current, change: 'REMOVE', removed: true, source: { ...current.source, index } })
+    else {
+      rows.set(change.itinerary_id, {
+        ...current, ...values, original: values, change: 'MOVE', source: { ...current.source, index },
+        from: `${current.day}일차${current.start ? ` ${current.start}` : ''}`,
+      })
+    }
+  }
+  return [...rows.values(), ...added]
+}
+
+const live = (rows) => rows.filter((row) => !row.removed)
+const sortRows = (rows) => [...rows].sort((a, b) => a.day - b.day || a.order - b.order)
+
+export function groupRows(rows, names = {}) {
+  const days = new Map()
+  for (const row of sortRows(rows)) {
+    if (!days.has(row.day)) days.set(row.day, [])
+    days.get(row.day).push({ ...row, time: row.start, title: (row.destinationId && names[row.destinationId]) || row.title })
+  }
+  return [...days].map(([day, list]) => ({ day, rows: list }))
+}
+
+export function moveRow(rows, key, direction) {
+  const row = rows.find((entry) => entry.key === key)
+  if (!row || row.removed || !row.movable) return { rows }
+  const list = sortRows(live(rows).filter((entry) => entry.day === row.day))
+  const at = list.findIndex((entry) => entry.key === key)
+  const other = list[at + direction]
+  if (!other) return { rows }
+  if (!other.movable) return { rows, blocked: '고정된 일정과는 순서를 바꿀 수 없어요.' }
+  // Only the two rows involved change; every other item keeps its saved order and times.
+  // The two rows trade places and trade start times, each keeping its own length.
+  const lengthOf = (entry) => (entry.start && entry.end ? minutes(entry.end) - minutes(entry.start) : null)
+  const retime = (entry, from) => {
+    if (!entry.start || !from.start) return { start: entry.start, end: entry.end }
+    const length = lengthOf(entry)
+    return { start: from.start, end: length !== null && minutes(from.start) + length < 1440 ? clock(minutes(from.start) + length) : entry.end }
+  }
+  const next = rows.map((entry) => {
+    if (entry.key === row.key) return { ...entry, ...retime(row, other), order: other.order }
+    if (entry.key === other.key) return { ...entry, ...retime(other, row), order: row.order }
+    return entry
+  })
+  return { rows: next }
+}
+
+// Day and times for one row. A start without an end falls back to the one-hour default; clearing the
+// start clears the whole time so the item is simply unscheduled for that day.
+export function retimeRow(rows, key, { day, start, end }) {
+  const row = rows.find((entry) => entry.key === key)
+  if (!row || !row.movable) return { rows }
+  const target = Number(day ?? row.day)
+  const nextStart = start === undefined ? row.start : start || null
+  let nextEnd = end === undefined ? row.end : end || null
+  if (!nextStart) nextEnd = null
+  else if (!nextEnd || minutes(nextEnd) <= minutes(nextStart)) nextEnd = defaultEndTime(nextStart)
+  const last = Math.max(0, ...live(rows).filter((entry) => entry.day === target && entry.key !== key).map((entry) => entry.order))
+  const next = rows.map((entry) => (entry.key !== key ? entry : {
+    ...entry, day: target, start: nextStart, end: nextEnd, order: target === entry.day ? entry.order : last + 1,
+  }))
+  return { rows: next }
+}
+
+export function buildEdits(rows) {
+  const edits = []
+  for (const row of live(rows)) {
+    const { original } = row
+    if (row.day === original.day && row.order === original.order && row.start === original.start && row.end === original.end) continue
+    edits.push({
+      ...(row.source.index !== undefined ? { index: row.source.index } : { itinerary_id: row.source.itemId }),
+      day_index: row.day, sort_order: row.order, start: row.start, end: row.end,
+    })
+  }
+  return edits
+}
+
+export function editError(error) {
+  const detail = error.response?.data?.error?.fields?.edits
+  if (error.response?.status !== 400 || !detail) return null
+  const codes = (Array.isArray(detail) ? detail : [detail]).map(String)
+  return `수정한 일정을 저장하지 못했어요. ${codes.map((code) => editMessages[code] ?? '일정 조건을 다시 확인해 주세요.').join(' ')}`
+}
+
+const editMessages = {
+  TIME_OVERLAP: '다른 일정과 시간이 겹쳐요.',
+  INVALID_ITINERARY_TIME_OR_LOCATION: '시간이 올바르지 않아요.',
+  DUPLICATE_SLOT: '같은 일차의 순서가 겹쳐요.',
+  ITINERARY_PROTECTED: '고정된 일정은 옮길 수 없어요.',
+  PACE_LIMIT_EXCEEDED: '하루에 넣을 수 있는 장소 수를 넘었어요.',
+  DAY_OUTSIDE_REQUEST: '여행 기간 밖의 일차예요.',
+  BEFORE_ALLOWED_TIME: '이미 지난 시각이에요.',
 }
