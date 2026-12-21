@@ -24,13 +24,12 @@ const auth = useAuthStore()
           <AppIcon name="settings" :size="22" aria-hidden="true" />
           여행 설정
         </RouterLink>
+        <RouterLink class="profile-menu-item" :to="{ name: 'travel-analysis' }">
+          <AppIcon name="chart" :size="22" />여행 취향 분석
+        </RouterLink>
         <RouterLink class="profile-menu-item profile-saved-link" :to="{ name: 'favorites' }">
           <span class="profile-icon profile-icon-bookmark" aria-hidden="true"></span>
           저장한 여행지
-          <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
-        </RouterLink>
-        <RouterLink class="profile-menu-item" to="/travel-analysis">
-          <AppIcon name="chart" :size="22" />여행 취향 분석
           <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
         </RouterLink>
         <RouterLink class="profile-menu-item" to="/challenges?status=JOINED">

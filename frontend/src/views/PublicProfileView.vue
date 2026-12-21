@@ -19,6 +19,9 @@ const data = ref(null)
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
+const avatarFailed = ref(false)
+// Only the owner's own photo is served by the API, so other members keep the initial.
+const avatarSrc = computed(() => member.value?.is_self && !avatarFailed.value ? auth.account?.avatar_url : null)
 let version = 0
 
 function select(name, number = 1) {
@@ -71,7 +74,8 @@ async function follow(user) {
     <ApiNotice :error="error" :loading="loading" @retry="load"/>
     <template v-if="member && !loading">
       <header class="panel identity mt-4">
-        <span class="initial" aria-hidden="true">{{ Array.from(member.nickname)[0] }}</span>
+        <img v-if="avatarSrc" class="initial avatar" :src="avatarSrc" alt="" @error="avatarFailed = true" />
+        <span v-else class="initial" aria-hidden="true">{{ Array.from(member.nickname)[0] }}</span>
         <div>
           <h1>{{ member.nickname }}</h1>
           <p class="mb-0 text-secondary">팔로워 {{ member.follower_count }}명 · 팔로잉 {{ member.following_count }}명</p>
@@ -121,6 +125,7 @@ async function follow(user) {
 .identity,.profile-tabs,.entry { display:flex; flex-wrap:wrap; align-items:center; gap:16px }
 .identity h1 { font-size:clamp(24px,4vw,34px); margin-bottom:5px }
 .identity .btn { margin-left:auto }
+.initial.avatar { object-fit:cover }
 .initial { display:grid; place-items:center; background:var(--accent); width:70px; height:70px; border-radius:50%; font-size:28px; font-weight:700 }
 .profile-tabs { margin:28px 0 18px; gap:6px; border-bottom:1px solid var(--line) }
 .profile-tabs .btn { border-radius:12px 12px 0 0 }

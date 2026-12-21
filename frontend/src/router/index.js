@@ -48,7 +48,7 @@ export default createRouter({
     { path: '/trips/:id(\\d+)/visits', name: 'visits', component: VisitsView, meta: { area: 'travel', sidebar: 'trip' } },
     { path: '/trips/:id(\\d+)/analysis', name: 'trip-analysis', component: AnalysisView, meta: { area: 'travel', sidebar: 'trip' } },
     { path: '/trips/:id(\\d+)/ai-proposals', name: 'trip-proposals', component: TripProposalView, meta: { area: 'travel', sidebar: 'trip' } },
-    { path: '/travel-analysis', name: 'travel-analysis', component: AnalysisView, meta: { area: 'explore', sidebar: 'explore' } },
+    { path: '/travel-analysis', name: 'travel-analysis', component: AnalysisView, meta: { area: 'profile' } },
     {
       path: '/trips/:id(\\d+)/edit',
       name: 'trip-edit',

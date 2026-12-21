@@ -379,6 +379,7 @@ watch(() => props.trip.id, load, { immediate: true })
 .consult-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 .consult-head h2 { margin: 0; font-size: 1.6rem; }
 .consult-tools { display: flex; align-items: center; gap: .5rem; max-width: 100%; }
+.consult-tools .btn { flex: none; white-space: nowrap; }
 .consult-tools select { min-width: 0; max-width: 12rem; }
 .consult-empty { padding: 1.25rem; border-radius: var(--radius); background: var(--soft); }
 

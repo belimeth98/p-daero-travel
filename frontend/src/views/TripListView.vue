@@ -114,10 +114,10 @@ onMounted(load)
               <h2>{{ trip.title }}</h2>
               <p class="trip-meta">{{ trip.cities.map((visit) => visit.name_ko).join(' → ') }}</p>
               <p class="trip-meta">
-                <AppIcon name="calendar" :size="18" />{{
+                <AppIcon name="calendar" :size="18" />
+                <span><span class="text-nowrap">{{
                   trip.start_date ? `${trip.start_date} ~ ${trip.end_date}` : '날짜 미정'
-                }}
-                · {{ trip.duration_days }}일
+                }}</span> <span class="text-nowrap">· {{ trip.duration_days }}일</span></span>
               </p>
               <p class="trip-meta">
                 <AppIcon name="users" :size="18" />{{ trip.party_size }}명
