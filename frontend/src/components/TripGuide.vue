@@ -11,7 +11,7 @@ import { approveTripProposal, canApproveProposal, getTripProposal, proposalError
 
 const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true },
   purpose: { type: String, default: 'GENERATE' }, disabled: Boolean })
-const emit = defineEmits(['changed', 'manual', 'flight', 'busy', 'session-expired'])
+const emit = defineEmits(['changed', 'manual', 'flight', 'busy', 'session-expired', 'external-place', 'manual-place'])
 const state = ref(null), loading = ref(true), operation = ref(''), error = ref(''), suggestionError = ref('')
 const suggestions = ref([]), places = ref([]), placesError = ref(''), proposal = ref(null), placeNames = ref({}), chosen = ref('')
 const acknowledged = ref(false), now = ref(Date.now()), note = ref('')
@@ -272,7 +272,7 @@ watch(() => props.trip.id, load, { immediate: true })
             </template>
             <template v-else-if="state.step === 1">
               <h3>가고 싶은 곳을 골라 볼까요?</h3>
-              <p class="text-secondary">검색은 선택한 도시의 DB를 먼저 확인하고, 없으면 국내는 카카오·해외는 Google Maps에서 조회해요. DB 장소는 최대 12곳까지 선택할 수 있고, 외부 결과는 지도 확인용이에요.</p>
+              <p class="text-secondary">DB 장소를 먼저 찾고, 없으면 국내는 카카오·해외는 Google Maps에서 조회해요. Google 장소는 ID만 연결해 일정에 등록할 수 있어요. 카카오는 지도 확인 또는 장소 연결 없는 일정 작성을 지원해요.</p>
               <p v-if="placesError" class="text-danger" role="alert">{{ placesError }} <button type="button" class="btn btn-sm btn-guide-outline" @click="loadPlaces">다시 시도</button></p>
               <p v-else-if="!places.length" class="text-secondary">등록된 장소가 없어요. 아래 검색에서 원하는 장소를 찾아보세요.</p>
               <div v-if="searchCities.length > 1" class="d-grid gap-1 mt-3"><label for="guide-search-city">검색할 도시</label>
@@ -285,7 +285,9 @@ watch(() => props.trip.id, load, { immediate: true })
               </form>
               <p v-if="searchError" role="alert" class="text-danger">{{ searchError }}</p>
               <PlaceSearchResults v-if="searchResults" :result="searchResults" :selected-ids="state.answers.required_destination_ids"
-                :full="selectedCount >= 12" :disabled="pending || disabled" @choose="togglePlace" />
+                :full="selectedCount >= 12" :disabled="pending || disabled" @choose="togglePlace"
+                @register="place => emit('external-place', { place, city_id: searchCityId, preview: { ...searchResults, results: [place] } })"
+                @manual="emit('manual-place', searchCityId)" />
               <details class="guide-catalog my-3" :open="!searchResults && !recommendedPlaces.length">
                 <summary>등록된 장소 {{ places.length }}곳에서 직접 고르기</summary>
               <fieldset :disabled="pending || disabled" class="guide-places mt-3">

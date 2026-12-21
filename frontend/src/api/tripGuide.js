@@ -53,6 +53,17 @@ export async function searchGuidePlaces(id, revision, query, cityId) {
   return (await writeTrip('post', `${root(id)}place-search/`, { data: { expected_revision: revision, query, ...(cityId != null ? { city_id: cityId } : {}) } })).data
 }
 
+export async function registerExternalPlace(id, version, input) {
+  const fields = ['google_place_id', 'city_id', 'day_index', 'local_start_time', 'local_end_time',
+    'start_utc_offset_minutes', 'end_utc_offset_minutes', 'confirm_location']
+  const data = Object.fromEntries(fields.filter(key => Object.hasOwn(input, key)).map(key => [key, input[key]]))
+  return (await writeTrip('post', `trips/${id}/external-place-itineraries/`, { version, data })).data
+}
+
+export async function getExternalPlace(id, itemId, signal) {
+  return (await api.get(`trips/${id}/itineraries/${itemId}/external-place/`, { signal })).data
+}
+
 export async function proposeGuide(id, revision, version, delay = 0) {
   return (await writeTrip('post', `${root(id)}proposals/`, { version,
     data: { expected_revision: revision, delay_minutes: delay },

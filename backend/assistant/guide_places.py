@@ -1,14 +1,12 @@
 """DB-first lookup with request-only Kakao / Google place previews."""
 import os
-from urllib.parse import quote, urlencode
 
 from rest_framework import serializers
 from rest_framework.response import Response
 
-from common.exceptions import error_payload
 from integrations.adapters.domestic.kakao_local import KAKAO_LOCAL_POLICY, KakaoLocalAdapter, LocalSearchQuery
 from integrations.adapters.overseas.places import COUNTRIES, PLACE_POLICY, GooglePlacesAdapter, PlaceQuery
-from integrations.policies import DataUse
+from integrations.place_previews import preview, search_error
 
 from .chat import redact_private_text
 from .guide import GuideConflict, RevisionInput, current_guide, place_rows
@@ -18,31 +16,6 @@ from .proposal_views import PrivateProposalView
 class SearchInput(RevisionInput):
     query = serializers.CharField(min_length=2, max_length=120, trim_whitespace=True)
     city_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
-
-
-def search_error(provider, status, code, message, setting=None):
-    payload = error_payload(status, error=(code, message))
-    payload.update(source=provider, results=[])
-    if setting:
-        payload["error"]["setting"] = setting
-    return Response(payload, status=status)
-
-
-def preview(place, provider, policy):
-    location = place if provider == "KAKAO_LOCAL" else place.location
-    # Display-only projection: no cache, database write or LLM export.
-    values = {"name": location.name, "address": location.address, "provider": provider}
-    if provider == "KAKAO_LOCAL":
-        values["map_url"] = "https://map.kakao.com/link/search/" + quote(location.name, safe="")
-        values["attributions"] = []
-    else:
-        values["map_url"] = "https://www.google.com/maps/search/?" + urlencode({
-            "api": 1, "query": location.name, "query_place_id": place.external_id,
-        })
-        values["attributions"] = [row.model_dump() for row in place.attributions]
-    return {"source": provider, "selectable": False, **{
-        key: value for key, value in values.items() if policy.allows(key, DataUse.DISPLAY)
-    }}
 
 
 class GuidePlaceSearchView(PrivateProposalView):
@@ -97,6 +70,7 @@ class GuidePlaceSearchView(PrivateProposalView):
             "source": provider, "results": [preview(row, provider, policy) for row in result.data],
             "fetched_at": result.fetched_at.isoformat(), "search_city_id": city.pk, "search_city_name": city.name_ko,
             "attribution": "카카오맵" if provider == "KAKAO_LOCAL" else "Google Maps",
-            "notice": "실시간 조회 결과예요. 인근 도시가 포함될 수 있으니 주소를 확인해 주세요. "
-                      "외부 결과는 조회용이며 일정에 자동 저장되지 않아요.",
+            "notice": "실시간 조회 결과예요. 인근 도시가 포함될 수 있으니 주소를 확인해 주세요. " +
+                      ("Google 장소는 Place ID만 저장해 일정에 등록할 수 있어요." if provider == "GOOGLE_PLACES"
+                       else "카카오 장소는 연결 저장이 제한되어 있어요. 일반 일정은 별도로 작성할 수 있어요."),
         })

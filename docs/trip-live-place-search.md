@@ -1,5 +1,7 @@
 # 국내외 실시간 장소 검색 연결
 
+> 후속 변경: Google 결과는 [Place ID만 저장하는 일정 등록](external-place-itinerary-registration.md)을 지원한다. 카카오는 연결 저장 제한과 일반 일정 작성 대안을 제공한다. 아래의 전체 조회 전용 설명은 최초 검색 구현 기준이다.
+
 - 작성일: 2026-12-21
 - 담당: 팀원 A
 - 브랜치: `feature/trip-guided-planning`

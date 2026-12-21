@@ -1,6 +1,7 @@
 <script setup>
-const props = defineProps({ result: { type: Object, required: true }, selectedIds: { type: Array, required: true }, full: Boolean, disabled: Boolean })
-const emit = defineEmits(['choose'])
+const props = defineProps({ result: { type: Object, required: true }, selectedIds: { type: Array, required: true }, full: Boolean, disabled: Boolean,
+  registrationActions: { type: Boolean, default: true } })
+const emit = defineEmits(['choose', 'register', 'manual'])
 const labels = { DB: 'DB 검색 결과', KAKAO_LOCAL: '카카오 실시간 검색 결과', GOOGLE_PLACES: 'Google Maps 실시간 검색 결과' }
 </script>
 
@@ -22,6 +23,11 @@ const labels = { DB: 'DB 검색 결과', KAKAO_LOCAL: '카카오 실시간 검�
         <ul v-if="place.attributions?.length" class="small mt-2 mb-0 ps-3" aria-label="장소 데이터 출처">
           <li v-for="(credit, number) in place.attributions" :key="number"><a v-if="credit.provider_uri" :href="credit.provider_uri" target="_blank" rel="noopener noreferrer">{{ credit.provider }}</a><span v-else>{{ credit.provider }}</span></li>
         </ul>
+        <button v-if="registrationActions && place.source === 'GOOGLE_PLACES' && place.selectable" type="button" class="btn btn-guide-primary btn-sm d-block mt-2" :disabled="disabled" @click="emit('register', place)">선택해서 일정 등록</button>
+        <template v-else-if="registrationActions && place.source === 'KAKAO_LOCAL'">
+          <p class="small text-secondary mt-2 mb-1">{{ place.registration_unavailable_reason }}</p>
+          <button type="button" class="btn btn-guide-outline btn-sm" :disabled="disabled" @click="emit('manual')">장소 연결 없이 일정 작성</button>
+        </template>
       </template>
       <button v-else type="button" class="btn btn-guide-outline btn-sm mt-2" :disabled="disabled || (!selectedIds.includes(place.id) && full)" :aria-pressed="selectedIds.includes(place.id)" @click="emit('choose', place)">{{ selectedIds.includes(place.id) ? '선택 취소' : '이 장소 선택' }}</button>
     </article>

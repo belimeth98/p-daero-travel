@@ -12,6 +12,7 @@ const props = defineProps({
   flight: Boolean,
   fixed: Boolean,
   initialDay: { type: Number, default: 1 },
+  initialCityId: { type: Number, default: null },
   saving: Boolean,
   error: String,
   conflict: Boolean,
@@ -27,7 +28,7 @@ const standAloneDeparture = computed(() => props.trip.departure_city_id && !prop
 const draft = reactive({
   visit: original ? original.trip_city_id ?? ''
     : props.flight && standAloneDeparture.value ? 'departure'
-    : props.trip.cities.find(({ city_id }) => city_id === props.destination?.city_id)?.id ?? props.trip.cities[0]?.id ?? '',
+    : props.trip.cities.find(({ city_id }) => city_id === (props.destination?.city_id ?? props.initialCityId))?.id ?? props.trip.cities[0]?.id ?? '',
   title: original?.title ?? '',
   kind: original?.kind ?? (props.flight ? 'FLIGHT' : 'VISIT'),
   day_index: startDay,

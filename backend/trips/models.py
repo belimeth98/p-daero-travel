@@ -97,6 +97,7 @@ class Itinerary(models.Model):
     city = models.ForeignKey("destinations.City", on_delete=models.PROTECT, related_name="itineraries")
     destination = models.ForeignKey("destinations.Destination", on_delete=models.PROTECT, null=True, blank=True,
                                     related_name="itineraries")
+    google_place_id = models.CharField(max_length=255, null=True, blank=True)
     title = models.CharField(max_length=200)
     kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.VISIT)
     day_index = models.PositiveIntegerField(validators=[MinValueValidator(1)])

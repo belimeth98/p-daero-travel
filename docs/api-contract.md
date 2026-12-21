@@ -132,7 +132,7 @@
 ### 여행 전 안내 1차 수정 (2026-12-21, A)
 
 - 여행 전 step은 0방식 → 1장소 → 2약속 → 3초안이다. `assistant.0004_reorder_guide_steps`가 기존 1↔2 및 건너뛴 단계 번호를 변환하고 안내 revision을 증가시킨다. 답변과 여행 계획 버전은 보존한다.
-- `POST trips/{tid}/guide/place-search/`: 장소 선택 단계에서 `{expected_revision,query,city_id?}`를 받는다. 검색어는2~120자이며 city_id는 본인 여행의 활성 방문 도시다(생략 시 첫 활성 도시). 선택 도시의 DB를 우선 검색해 있으면 `{source:"DB",results,search_city_id}`를 반환하고 외부 호출을 하지 않는다. 없으면 국내는 기존 Kakao Local, 해외는 Google Places New Text Search를 호출한다. `{source:"KAKAO_LOCAL"|"GOOGLE_PLACES",results,fetched_at,search_city_id,search_city_name,attribution,notice}`를 반환한다. 외부 결과는 최대10개·조회 전용(selectable:false)이며 표시 허용 이름·주소·지도 링크·Google 제3자 출처만 포함한다. 좌표·원본·전화번호·사진 등은 제외한다. 결과와 Google Place ID를 DB·캐시·안내 답변·AI 제안에 저장하지 않고 GMS로 보내지 않는다. 도중 안내 revision/여행 plan_version 변경409, 잘못된 입력/미지원400, 공급원 한도429, 형식/연결502, 키/권한503, 시간 초과504를 구분한다. 오류는 공통 error/ request_id 형식이며 인증 오류에 설정 이름만 추가한다. 이전 LLM 지식 후보 자동 검색은 이 실시간 조회로 대체했다.
+- `POST trips/{tid}/guide/place-search/`: 장소 선택 단계에서 `{expected_revision,query,city_id?}`를 받는다. 검색어는2~120자이며 city_id는 본인 여행의 활성 방문 도시다(생략 시 첫 활성 도시). 선택 도시의 DB를 우선 검색해 있으면 `{source:"DB",results,search_city_id}`를 반환하고 외부 호출을 하지 않는다. 없으면 국내는 기존 Kakao Local, 해외는 Google Places New Text Search를 호출한다. `{source:"KAKAO_LOCAL"|"GOOGLE_PLACES",results,fetched_at,search_city_id,search_city_name,attribution,notice}`를 반환한다. 외부 결과는 최대10개이며 Google은 selectable:true 및 google_place_id, Kakao는 selectable:false 및 등록 제한 이유를 가진다. Google 일정 등록은 별도 전용 API를 사용한다. 검색 응답은 표시 허용 이름·주소·지도 링크·Google 제3자 출처만 포함한다. 좌표·원본·전화번호·사진 등은 제외한다. 검색만으로 결과나 ID를 저장하지 않으며 상세를 DB·캐시·안내 답변·AI 제안으로 복제하거나 GMS로 보내지 않는다. Google ID의 명시적 일정 등록은 아래 별도 계약을 따른다. 도중 안내 revision/여행 plan_version 변경409, 잘못된 입력/미지원400, 공급원 한도429, 형식/연결502, 키/권한503, 시간 초과504를 구분한다. 오류는 공통 error/ request_id 형식이며 인증 오류에 설정 이름만 추가한다. 이전 LLM 지식 후보 자동 검색은 이 실시간 조회로 대체했다.
 - `constraints.manual_places`는 선택한 미확인 후보 배열이며 기본값[]이다. 내부 ADD는 D/M 참조를 받는다. M 변경은 `manual_place:{name,city_id,source:"LLM_UNVERIFIED"}`로 반환하고, 승인 시 선택한 후보·도시를 재검사한다. Destination을 새로 만들지 않고 이름·미확인 메모를 가진 일정만 생성한다. 추가 검증 코드는 `REQUIRED_MANUAL_PLACE_MISSING`, 경고는 `UNVERIFIED_PLACE`다. 기존 시간·보호·계획 버전·예산 검증은 유지한다.
 - 일정 승인/미반영 종료 뒤에는 기존 checklist 추천·요약·bulk-add API를 사용한다. 실제 준비물 저장은 선택 항목의 명시적 확인으로만 수행한다. 안내의 `finished`는 일정 안내 종료, `answers.checklist_done`은 준비물 안내 확인 완료다. 체크리스트 실제 완료 상태와 구분한다.
 - 직접 작성은 `/trips/:id/manage`에서 표시하고 `AI 추천으로 돌아가기`를 제공한다. 약속 등록은 상세 화면 URL을 바꾸지 않는 모달에서만 처리한다.
@@ -147,3 +147,13 @@
 - 서버 설정은 기존 `KAKAO_REST_API_KEY`, `GOOGLE_MAPS_SERVER_KEY`를 재사용한다. 현재 환경에서 두 실제 엔드포인트 호출·DTO 호환이 모두 성공했다. 키 값과 결과 원문은 기록하지 않았다.
 
 [검색 동작·정책 경계·설정·실행 검증](trip-live-place-search.md)
+
+### 외부 검색 장소 일정 등록 (2026-12-21, A)
+
+- `POST trips/{tid}/external-place-itineraries/`: expected_plan_version, google_place_id, city_id, day_index, confirm_location:true 및 선택적 local_start_time/local_end_time·UTC 오프셋을 받는다. 외부 이름·주소·좌표·메모·범용 provider는 거부한다. Google Place Details로 ID/국가를 검증한 뒤 Place ID와 자체 일정만 저장한다. 응답201은 기존 일정+plan_version+휘발성 place_preview다. 기본 title은 자체 상수 `Google 장소 방문`, is_fixed=true이며 Destination을 생성하지 않는다.
+- `GET trips/{tid}/itineraries/{pk}/external-place/`: 본인 일정에 연결된 Google ID의 상세를 요청마다 재조회한다. private/no-store 표시 응답만 반환하며 일정·계획 버전을 변경하지 않는다. 실패해도 연결은 유지한다.
+- `Itinerary.google_place_id`는 nullable·최대255자·읽기 전용 응답 필드다. 일반 일정 API에서 주입/교체를 거부하고 연결된 도시/DB 관광지 덮어쓰기를 막는다. 전용 등록은 계획 버전 CAS·시간/도시 검증·세션/CSRF를 적용한다. 동시 변경409와 반복 제출을 통해 중복/덮어쓰기를 막는다.
+- 마이그레이션 `trips.0005_itinerary_google_place_id`는 기존 행의 값을 NULL로 유지한다. 개발 DB는 백업 후 이 한 개를 적용해 기존 일정 필드·계획 버전 보존 및 migrate --check를 확인했다.
+- 카카오는 현재 정책상 ID·상세의 영구 저장 근거 미확인으로 연결 등록을 제공하지 않는다. UI에는 이유와 외부 정보를 채우지 않는 일반 일정 작성 대안을 제공한다. DB 카탈로그 선택은 유지한다. Google 이름·주소·좌표·출처도 등록으로 저장 허용되지 않는다.
+
+[등록 흐름·공급원별 제한과 대안·검증](external-place-itinerary-registration.md)

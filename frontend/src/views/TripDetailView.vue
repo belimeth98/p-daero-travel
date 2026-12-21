@@ -1,7 +1,9 @@
 <script setup>
 import TripExtras from '../components/TripExtras.vue'
 import TripGuide from '../components/TripGuide.vue'
-import { phaseLabels, phaseFromQuery, suggestedPhase, tripDay } from '../api/tripGuide.js'
+import ExternalPlaceRegistrationForm from '../components/ExternalPlaceRegistrationForm.vue'
+import ExternalPlaceDetails from '../components/ExternalPlaceDetails.vue'
+import { phaseLabels, phaseFromQuery, suggestedPhase, tripDay, registerExternalPlace } from '../api/tripGuide.js'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -53,6 +55,47 @@ function aiTarget() {
 const editingSchedule = ref(false)
 const schedulePanel = ref(null)
 const scheduleDialog = ref(null)
+const scheduleCityId = ref(null)
+const externalSelection = ref(null), externalDialog = ref(null), externalError = ref(''), externalConflict = ref(false)
+const externalPreviews = ref({})
+
+function itineraryTitle(item) {
+  return externalPreviews.value[item?.id]?.results?.[0]?.name || item?.title || '일정을 선택해 주세요.'
+}
+
+async function openExternalPlace(selection) {
+  if (writingPlan.value || deleting.value || scheduleConflict.value || tripConflict.value) return
+  externalError.value = ''; externalConflict.value = false; externalSelection.value = selection
+  await nextTick()
+  externalDialog.value?.showModal()
+  externalDialog.value?.querySelector('input')?.focus()
+}
+
+function closeExternalPlace() {
+  externalDialog.value?.close(); externalSelection.value = null
+}
+
+async function saveExternalPlace(input) {
+  if (!trip.value || writingPlan.value || deleting.value || externalConflict.value) return
+  const current = trip.value
+  writingPlan.value = true; externalError.value = ''
+  try {
+    const response = await registerExternalPlace(current.id, current.plan_version, input)
+    if (trip.value !== current) return
+    const { place_preview, ...saved } = response
+    items.value = [...items.value, saved].sort((a, b) => a.day_index - b.day_index || a.sort_order - b.sort_order)
+    current.plan_version = saved.plan_version; current.routes_need_recalculation = true
+    externalPreviews.value[saved.id] = place_preview
+    selected.value = saved; scheduleReport.value = null
+    if (selectedDay.value) selectedDay.value = saved.day_index
+    if (filterCity.value && filterCity.value !== saved.city_id) filterCity.value = ''
+    closeExternalPlace()
+  } catch (issue) {
+    if (trip.value !== current) return
+    externalError.value = tripError(issue); externalConflict.value = issue.response?.status === 409
+    if (issue.response?.status === 401) await requireLogin()
+  } finally { writingPlan.value = false }
+}
 const editingFlight = ref(false)
 const editingFixed = ref(false)
 const draftItem = ref(null)
@@ -146,7 +189,7 @@ async function showTransport() {
   linkedInfo.value?.scrollIntoView({ block: 'nearest' })
 }
 
-async function openSchedule(item = null, place = null, flight = false, fixed = false) {
+async function openSchedule(item = null, place = null, flight = false, fixed = false, cityId = null) {
   if (writingPlan.value || deleting.value || scheduleConflict.value) return
   scheduleError.value = ''
   removingItem.value = null
@@ -154,6 +197,7 @@ async function openSchedule(item = null, place = null, flight = false, fixed = f
   selectedPlace.value = place
   editingFlight.value = flight
   editingFixed.value = fixed
+  scheduleCityId.value = cityId
   editingSchedule.value = true
   await nextTick()
   if (!manual.value) {
@@ -200,6 +244,7 @@ async function load() {
   confirmingDelete.value = false
   tripActionError.value = ''
   tripConflict.value = false
+  externalSelection.value = null; externalPreviews.value = {}; externalError.value = ''
   trip.value = null
   items.value = []
   selected.value = null
@@ -471,7 +516,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>
       <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
-      <TripGuide v-if="!manual && phase === 'before'" :key="`${trip.id}-prepare`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @manual="openSchedule(null, null, false, true)" @flight="openSchedule(null, null, true)" @session-expired="requireLogin" />
+      <TripGuide v-if="!manual && phase === 'before'" :key="`${trip.id}-prepare`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @manual="openSchedule(null, null, false, true)" @flight="openSchedule(null, null, true)" @session-expired="requireLogin" @external-place="openExternalPlace" @manual-place="cityId => openSchedule(null, null, false, false, cityId)" />
       <section v-if="!manual && phase === 'during'" class="panel mb-4" aria-labelledby="today-title">
         <h2 id="today-title">오늘 여행에 집중해요</h2>
         <p>{{ today >= 1 && today <= trip.duration_days ? `여행 ${today}일차 · 예정된 일정 ${todayItems.length}개` : '현재 날짜가 여행 기간 밖이에요. 일차를 선택해 일정을 확인할 수 있어요.' }}</p>
@@ -617,7 +662,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               item.local_start_time?.slice(0, 5) || '미정'
             }}</span
             ><AppIcon :name="item.kind === 'FLIGHT' ? 'plane' : 'pin'" :size="20" />
-            <span><strong>{{ item.title }}</strong><small class="d-block text-secondary">{{ cityName(item.city_id) }} · {{ itineraryStatuses[item.status] }}{{ item.is_fixed ? ' · 고정' : '' }}</small></span>
+            <span><strong>{{ itineraryTitle(item) }}</strong><small class="d-block text-secondary">{{ cityName(item.city_id) }} · {{ itineraryStatuses[item.status] }}{{ item.is_fixed ? ' · 고정' : '' }}</small></span>
           </button>
           <p v-if="!filteredItems.some((item) => item.day_index === day)" class="text-secondary mt-3 mb-0">등록된 일정이 없어요.</p>
         </div>
@@ -626,7 +671,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <TripItineraryForm
           :key="`${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? selectedPlace?.id ?? 'new'}`"
           :trip="trip" :items="items" :item="draftItem"
-          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1"
+          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId"
           :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
           @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
         />
@@ -641,7 +686,11 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </div>
         <hr />
         <h3><AppIcon name="pin" /> 일정 정보</h3>
-        <p class="mt-3">{{ selected?.title || '일정을 선택해 주세요.' }}</p>
+        <p class="mt-3">{{ itineraryTitle(selected) }}</p>
+        <ExternalPlaceDetails v-if="selected?.google_place_id" :key="`${trip.id}-${selected.id}`" :trip-id="trip.id" :item-id="selected.id"
+          :preview="externalPreviews[selected.id]" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+          @busy="writingPlan = $event" @session-expired="requireLogin"
+          @loaded="({ itemId, preview }) => externalPreviews[itemId] = preview" />
         <p class="text-secondary">
           {{ selected?.local_start_time?.slice(0, 5) || '—' }} ~
           {{ selected?.local_end_time?.slice(0, 5) || '—' }}
@@ -710,12 +759,17 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </section>
       </section>
     </div>
+    <dialog v-if="trip && externalSelection" ref="externalDialog" class="panel appointment-dialog" aria-labelledby="external-place-register-title" @cancel.prevent="!writingPlan && closeExternalPlace()">
+      <ExternalPlaceRegistrationForm :trip="trip" :selection="externalSelection" :initial-day="selectedDay || 1"
+        :saving="writingPlan" :error="externalError" :conflict="externalConflict"
+        @save="saveExternalPlace" @close="closeExternalPlace" @reload="load" />
+    </dialog>
     <dialog v-if="trip && !manual && editingSchedule" ref="scheduleDialog" class="panel appointment-dialog" aria-labelledby="appointment-dialog-title" @cancel.prevent="!writingPlan && closeSchedule()">
-      <h2 id="appointment-dialog-title" class="visually-hidden">{{ editingFlight ? '확정 항공편 등록' : '약속 직접 등록' }}</h2>
+      <h2 id="appointment-dialog-title" class="visually-hidden">{{ editingFlight ? '확정 항공편 등록' : editingFixed ? '약속 직접 등록' : '일정 직접 등록' }}</h2>
       <TripItineraryForm
         :key="`modal-${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? 'new'}`"
         :trip="trip" :items="items" :item="draftItem" :destination="selectedPlace"
-        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1"
+        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId"
         :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
         @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
       />
