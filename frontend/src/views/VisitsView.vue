@@ -45,6 +45,7 @@ const options = computed(() => [...new Map(cities.value.map(c => [c.city_id, c])
 let serial = 0
 
 function localTime(item) {
+  if (!item.visited_at) return ''
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: item.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
@@ -58,7 +59,7 @@ function reset(row = null) {
   issue.value = ''
   Object.assign(form, {
     city_id: row?.city_id ?? options.value[0]?.city_id ?? '',
-    place_label: row?.place_label || '', visited_at: row ? localTime(row) : '',
+    place_label: row?.place_label || '',
     note: row?.note || '', itinerary_id: row?.itinerary_id || null, destination_id: row?.destination_id || null,
   })
 }
@@ -99,10 +100,8 @@ async function submit(remove = null) {
   const id = remove?.id || editing.value?.id
   const path = root.value
   const data = { ...form, timezone: city.value?.timezone }
-  if (editing.value && data.visited_at === localTime(editing.value) && data.city_id === editing.value.city_id) {
-    data.visited_at = editing.value.visited_at
-    data.timezone = editing.value.timezone
-  }
+  // The visit time is no longer edited here; an existing time stays as saved.
+  if (editing.value && data.city_id === editing.value.city_id) data.timezone = editing.value.timezone
   saving.value = true
   issue.value = ''
   try {
@@ -137,6 +136,7 @@ watch(root, load, { immediate: true })
               <option :value="null">일정 없이 기록</option>
               <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.day_index }}일차 · {{ p.title }}</option>
             </select>
+            <small class="d-block mt-2 text-secondary">일정을 선택하면 방문 기록이 자동으로 채워집니다</small>
           </label>
           <label>방문 도시
             <select v-model="form.city_id" required class="form-select mt-2" @change="choosePlace(null)">
@@ -158,9 +158,6 @@ watch(root, load, { immediate: true })
             <button v-for="place in optionsFound" :key="place.id" type="button"
               class="btn btn-sm btn-outline-secondary me-2 mb-2" @click="choosePlace(place)">{{ place.name }}</button>
           </div>
-          <label>현지 방문 시각 · {{ city?.timezone }}
-            <input v-model="form.visited_at" type="datetime-local" step="1" required class="form-control mt-2" />
-          </label>
           <label>나만의 메모<textarea v-model="form.note" maxlength="5000" class="form-control mt-2" rows="3"></textarea></label>
           <p v-if="issue" class="notice-panel" role="alert">{{ issue }}</p>
           <button class="btn btn-primary" :disabled="saving || !city">{{ saving ? '저장 중…' : '기록 저장' }}</button>
@@ -172,7 +169,7 @@ watch(root, load, { immediate: true })
           <h2 class="h4">다녀온 장소 {{ records.length }}곳</h2>
           <p v-if="!records.length" class="text-secondary mt-4">첫 방문 기록을 남겨 보세요. 계획한 일정은 그대로 유지됩니다.</p>
           <article v-for="row in records" :key="row.id" class="border-top py-3 text-break">
-            <small>{{ row.city_name }} · {{ localTime(row).replace('T',' ') }} ({{ row.timezone }})</small>
+            <small>{{ row.city_name }}<template v-if="row.visited_at"> · {{ localTime(row).replace('T',' ') }} ({{ row.timezone }})</template></small>
             <h3 class="h5 mt-2">{{ row.place_label }}</h3>
             <p v-if="row.note" class="text-break">{{ row.note }}</p>
             <button class="btn btn-outline-secondary btn-sm me-2" :disabled="saving" @click="reset(row)">수정</button>

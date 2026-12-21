@@ -24,7 +24,7 @@ class VisitRecord(Record):
     city = models.ForeignKey(City, on_delete=models.PROTECT)
     destination = models.ForeignKey(Destination, on_delete=models.PROTECT, null=True, blank=True)
     place_label = models.CharField(max_length=200)
-    visited_at = models.DateTimeField()
+    visited_at = models.DateTimeField(null=True, blank=True)
     timezone = models.CharField(max_length=64, validators=[validate_timezone])
 
     class Meta:

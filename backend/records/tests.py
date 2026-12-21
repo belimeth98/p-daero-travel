@@ -33,6 +33,25 @@ class RecordsTests(APITestCase):
     def setUp(self):
         self.client.force_authenticate(self.user)
 
+    def test_visit_time_is_optional(self):
+        body = {k: v for k, v in self.visit.items() if k != "visited_at"}
+        saved = self.client.post(self.visits, body, format="json")
+        self.assertEqual(saved.status_code, 201, saved.data)
+        self.assertIsNone(saved.data["visited_at"])
+        cleared = self.client.post(self.visits, dict(self.visit, visited_at=None), format="json")
+        self.assertEqual(cleared.status_code, 201, cleared.data)
+        timed = self.client.post(self.visits, self.visit, format="json")
+        self.assertEqual(timed.status_code, 201, timed.data)
+        url = self.visits + str(timed.data["id"]) + "/"
+        patched = self.client.patch(url, {"visited_at": None}, format="json")
+        self.assertEqual(patched.status_code, 200, patched.data)
+        self.assertIsNone(patched.data["visited_at"])
+        analysis = self.client.get(self.root + "analysis/")
+        self.assertEqual(analysis.status_code, 200, analysis.data)
+        self.assertEqual(analysis.data["actual"]["visit_count"], 3)
+        ranged = self.client.get(self.root + "analysis/", {"start_date": "2000-01-01", "end_date": "2000-12-31"})
+        self.assertEqual(ranged.data["actual"]["visit_count"], 0)
+
     def test_visits_preserve_actual_record(self):
         saved = self.client.post(self.visits, self.visit, format="json")
         self.assertEqual(saved.status_code, 201, saved.data)

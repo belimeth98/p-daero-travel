@@ -40,7 +40,7 @@ class VisitSerializer(RecordSerializer):
     city_name = serializers.CharField(source="city.name_ko", read_only=True)
     destination_id = serializers.PrimaryKeyRelatedField(
         source="destination", queryset=Destination.objects.none(), required=False, allow_null=True)
-    visited_at = serializers.DateTimeField(default_timezone=UTC)
+    visited_at = serializers.DateTimeField(default_timezone=UTC, required=False, allow_null=True)
 
     class Meta:
         model = VisitRecord
@@ -57,7 +57,7 @@ class VisitSerializer(RecordSerializer):
         destination = self.value(attrs, "destination")
         if destination and destination.city_id != city.pk:
             raise serializers.ValidationError({"destination_id": "관광지와 방문 도시가 다릅니다."})
-        if "visited_at" in attrs:
+        if attrs.get("visited_at") is not None:
             # datetime-local is a wall clock reading in the selected city's zone.
             raw = parse_datetime(str(self.initial_data["visited_at"]))
             if raw is None:
