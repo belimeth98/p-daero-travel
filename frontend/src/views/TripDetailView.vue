@@ -1,7 +1,6 @@
 <script setup>
 import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import TripExtras from '../components/TripExtras.vue'
-import TripGuide from '../components/TripGuide.vue'
 import TripConsult from '../components/TripConsult.vue'
 import TripPackingGuide from '../components/TripPackingGuide.vue'
 import TripDestinationPicker from '../components/TripDestinationPicker.vue'
@@ -556,11 +555,11 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <div class="d-flex gap-2 flex-wrap mt-3">
           <RouterLink class="btn btn-guide-primary" :to="`/trips/${trip.id}/visits`">다녀온 장소 기록</RouterLink>
           <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/expenses`">지출 기록</RouterLink>
-          <button type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" :aria-expanded="duringGuide" @click="duringGuide = !duringGuide">{{ duringGuide ? 'AI 조정 안내 닫기' : '일정이 밀렸어요 · AI와 조정' }}</button>
+          <button type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" :aria-expanded="duringGuide" @click="duringGuide = !duringGuide">{{ duringGuide ? 'AI 조정 닫기' : '일정이 밀렸어요 · AI와 조정' }}</button>
         </div>
         <p class="small text-secondary mt-3 mb-0">방문 기록과 지출은 실제 경험으로 남겨요. 기존 계획은 자동으로 완료 처리하지 않아요.</p>
       </section>
-      <TripGuide v-if="!manual && phase === 'during' && duringGuide" :key="`${trip.id}-replan`" purpose="REPLAN" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @manual="openSchedule()" @flight="openSchedule(null, null, true)" @session-expired="requireLogin" />
+      <TripConsult v-if="!manual && phase === 'during' && duringGuide" :key="`${trip.id}-replan`" purpose="REPLAN" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @session-expired="requireLogin" />
       <section v-if="!manual && phase === 'after'" class="panel mb-4" aria-labelledby="review-title">
         <h2 id="review-title">다녀온 여행을 정리해요</h2><p class="text-secondary">남겨 둔 기록을 확인하고 빠진 내용만 보완해 보세요. 공유할 코스는 따로 고를 수 있어요.</p>
         <div class="trip-review-actions">

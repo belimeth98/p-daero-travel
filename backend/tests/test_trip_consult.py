@@ -217,6 +217,39 @@ class TripConsultTests(TripApiTestCase):
         self.assertEqual(Itinerary.objects.count(), 0)
         self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
 
+    def start_trip_yesterday(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        start = timezone.localdate() - timedelta(days=1)
+        Trip.objects.filter(pk=self.tid).update(start_date=start)
+
+    def test_replan_purpose_tells_the_model_the_trip_is_underway(self):
+        self.start_trip_yesterday()
+        url = reverse("ai-consult-message", args=[self.session.pk])
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            result = self.client.post(url, {"content": "일정이 밀렸어요", "purpose": "REPLAN"}, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        sent = self.sent(self.provider.reply.call_args.args[0])
+        self.assertIn('"today_day_index": 2', sent)
+        self.assertIn("남은 일정을 조정", sent)
+        self.consult()
+        self.assertNotIn("today_day_index", self.sent(self.provider.reply.call_args.args[0]))
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            bad = self.client.post(url, {"content": "안녕", "purpose": "OTHER"}, format="json")
+        self.assertEqual(bad.status_code, 400)
+
+    def test_replan_draft_is_a_replan_proposal_limited_to_days_ahead(self):
+        self.start_trip_yesterday()
+        self.consult()
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output(day=3)):
+            result = self.draft(purpose="REPLAN")
+        self.assertEqual(result.status_code, 201, result.data)
+        proposal = AIProposal.objects.get()
+        self.assertEqual(proposal.request_type, "REPLAN")
+        self.assertEqual(proposal.constraints["from_day_index"], 2)
+        self.assertIsNotNone(proposal.constraints["not_before"])
+        self.assertEqual(self.draft(purpose="NOPE").status_code, 400)
+
     def test_draft_requires_date_and_current_versions_and_valid_trip(self):
         self.consult()
         Trip.objects.filter(pk=self.tid).update(start_date=None)

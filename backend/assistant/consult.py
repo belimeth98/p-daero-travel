@@ -49,6 +49,22 @@ CONSULT_PROMPT = (
 )
 
 
+REPLAN_PROMPT = (
+    " 이 여행은 이미 진행 중이거나 곧 시작하며, 목적은 남은 일정을 조정하는 것입니다. trip.today_day_index부터의 "
+    "일정만 바꿀 수 있고 지나간 일정과 고정 일정은 바꿀 수 없다고 안내하세요. 일정이 밀린 이유, 남은 시간과 체력, "
+    "빼거나 옮기고 싶은 일정, 새로 넣고 싶은 곳을 한두 가지씩 물어보세요. 초안은 '일정 초안 만들기'로 만든다고 안내하세요."
+)
+PURPOSES = ["GENERATE", "REPLAN"]
+
+
+def replan_window(trip):
+    """First adjustable day and the instant before which nothing may change, once the trip has started."""
+    today = timezone.localdate()
+    if trip.start_date is None or today < trip.start_date:
+        return 1, None
+    return min((today - trip.start_date).days + 1, trip.duration_days), timezone.now()
+
+
 class ConditionsConflict(APIException):
     status_code = 409
     default_detail = "다른 곳에서 상담 조건이 바뀌었어요. 최신 조건을 불러와 주세요."
@@ -165,7 +181,7 @@ def represent(session, trip, user):
     }
 
 
-def trip_context(trip):
+def trip_context(trip, purpose="GENERATE"):
     items = [{"day_index": item.day_index, "start": item.local_start_time.isoformat() if item.local_start_time else None,
               "end": item.local_end_time.isoformat() if item.local_end_time else None,
               "kind": item.kind, "fixed": item.is_fixed}
@@ -176,19 +192,21 @@ def trip_context(trip):
         "duration_days": trip.duration_days, "party_size": trip.party_size,
         "budget": str(trip.budget) if trip.budget is not None else None, "currency": trip.base_currency_id,
         "existing_schedule_slots": items,
+        **({"today_day_index": replan_window(trip)[0]} if purpose == "REPLAN" else {}),
     }
 
 
-def consult_turn(session, content):
+def consult_turn(session, content, purpose="GENERATE"):
     trip = session.trip
     previous = stored_conditions(session)
     revision = session.conditions_revision
     prior = list(session.messages.order_by("-sequence").only("role", "content", "sequence")[:HISTORY_MESSAGE_LIMIT])
-    context = {"trip": trip_context(trip),
+    context = {"trip": trip_context(trip, purpose),
                "current_conditions": {"pace": previous.pace, "walk_less": previous.walk_less, "notes": previous.notes,
                                       "places": [{"query": p.query, "day_index": p.day_index, "meal": p.meal}
                                                  for p in previous.places]}}
-    history = [{"role": "system", "content": f"{CONSULT_PROMPT}\n{json.dumps(context, ensure_ascii=False)}"}]
+    prompt = CONSULT_PROMPT + (REPLAN_PROMPT if purpose == "REPLAN" else "")
+    history = [{"role": "system", "content": f"{prompt}\n{json.dumps(context, ensure_ascii=False)}"}]
     history.extend({"role": row.role.lower(), "content": redact_private_text(row.content)} for row in reversed(prior))
     history.append({"role": "user", "content": content})
     raw = request_reply(history, json_output=True, max_output_tokens=1500)
@@ -225,15 +243,25 @@ class ConsultView(PrivateChatView):
         return session
 
 
+class ConsultInput(ChatInputSerializer):
+    purpose = serializers.ChoiceField(choices=PURPOSES, required=False, default="GENERATE")
+
+    def validate(self, attrs):
+        if set(self.initial_data) - {"content", "purpose"}:
+            raise serializers.ValidationError({"content": "대화 내용만 입력해 주세요."})
+        attrs["content"] = redact_private_text(attrs["content"])
+        return attrs
+
+
 class ConsultMessageView(ConsultView):
     serializer_class = ChatMessageSerializer
 
     def post(self, request, pk):
         session = self.get_consult(pk)
-        payload = ChatInputSerializer(data=request.data)
+        payload = ConsultInput(data=request.data)
         payload.is_valid(raise_exception=True)
         content = payload.validated_data["content"]
-        last_sequence, reply, conditions, revision = consult_turn(session, content)
+        last_sequence, reply, conditions, revision = consult_turn(session, content, payload.validated_data["purpose"])
         user_message, assistant_message = save_consult_turn(
             self.sessions(), session, last_sequence, content, reply, conditions, revision,
         )
@@ -296,6 +324,7 @@ class ConditionsView(ConsultView):
 
 class DraftInput(PlanVersionSerializer):
     expected_revision = serializers.IntegerField(min_value=0)
+    purpose = serializers.ChoiceField(choices=PURPOSES, required=False, default="GENERATE")
 
     def validate(self, attrs):
         if set(self.initial_data) - set(self.fields):
@@ -395,6 +424,14 @@ class DraftView(ConsultView):
         constraints, unresolved = build_constraints(trip, conditions)
         checks = check_unresolved(trip, constraints, unresolved)
         reason = redact_private_text("; ".join(conditions.notes))[:500]
+        request_type = data["purpose"]
+        if request_type == "REPLAN":
+            # Only what is still ahead can change: earlier days and anything already started stay as they are.
+            constraints.from_day_index, constraints.not_before = replan_window(trip)
+            constraints.day_hints = [hint for hint in constraints.day_hints if hint.day_index >= constraints.from_day_index]
+            for place in constraints.manual_places:
+                if place.day_index and place.day_index < constraints.from_day_index:
+                    place.day_index = None
 
         def attach(proposal):
             if not ChatSession.objects.filter(pk=session.pk, conditions_revision=data["expected_revision"]).update(
@@ -402,7 +439,7 @@ class DraftView(ConsultView):
             ):
                 raise ConditionsConflict()
 
-        proposal = generate_proposal(trip, "GENERATE", reason, constraints, data["expected_plan_version"],
+        proposal = generate_proposal(trip, request_type, reason, constraints, data["expected_plan_version"],
                                      on_created=attach)
         session.refresh_from_db()
         return Response({"proposal": self.get_serializer(proposal).data, "place_checks": checks,

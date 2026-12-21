@@ -29,14 +29,14 @@ export async function saveConditions(sessionId, revision, changes) {
   return data
 }
 
-export async function sendConsultMessage(sessionId, content) {
-  const { data } = await writeTrip('post', `${sessionUrl(sessionId)}consult/`, { data: { content } })
+export async function sendConsultMessage(sessionId, content, purpose = 'GENERATE') {
+  const { data } = await writeTrip('post', `${sessionUrl(sessionId)}consult/`, { data: { content, purpose } })
   return data
 }
 
-export async function createDraft(sessionId, revision, planVersion) {
+export async function createDraft(sessionId, revision, planVersion, purpose = 'GENERATE') {
   const { data } = await writeTrip('post', `${sessionUrl(sessionId)}draft/`, {
-    version: planVersion, data: { expected_revision: revision },
+    version: planVersion, data: { expected_revision: revision, purpose },
   })
   return data
 }

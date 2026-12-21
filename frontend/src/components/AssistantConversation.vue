@@ -10,6 +10,7 @@ import { consultError, sendConsultMessage } from '../api/tripConsult.js'
 const props = defineProps({
   sessionId: { type: Number, required: true },
   consult: Boolean,
+  purpose: { type: String, default: 'GENERATE' },
   disabled: Boolean,
   placeholder: { type: String, default: '' },
   greeting: { type: String, default: '여행에 관해 궁금한 점을 물어보세요.' },
@@ -69,7 +70,7 @@ async function submit() {
   sendError.value = ''
   const content = draft.value.trim()
   try {
-    const result = await (props.consult ? sendConsultMessage : sendChatMessage)(props.sessionId, content)
+    const result = await (props.consult ? (id, text) => sendConsultMessage(id, text, props.purpose) : sendChatMessage)(props.sessionId, content)
     const { user_message: userMessage, assistant_message: assistantMessage } = result
     if (disposed) return
     const lastSequence = messages.value.at(-1)?.sequence ?? 0

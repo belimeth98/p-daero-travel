@@ -65,7 +65,7 @@ onBeforeUnmount(() => { serial++ })
         </RouterLink>
       </nav>
     </header>
-    <form class="period panel mb-4" @submit.prevent="load">
+    <form v-if="!tripPath" class="period panel mb-4" @submit.prevent="load">
       <label>시작일<input type="date" class="form-control mt-1" v-model="start" :max="end || '9999-12-31'"></label>
       <label>종료일<input type="date" class="form-control mt-1" v-model="end" :min="start" max="9999-12-31"></label>
       <button class="btn btn-pdaero" :disabled="loading">조회</button>
@@ -76,7 +76,7 @@ onBeforeUnmount(() => { serial++ })
       로그인 후 분석 보기
     </RouterLink>
     <div v-if="report" aria-live="polite">
-      <p class="small text-secondary"><AppIcon name="calendar" :size="18" /> {{ period }}</p>
+      <p v-if="!tripPath" class="small text-secondary"><AppIcon name="calendar" :size="18" /> {{ period }}</p>
       <template v-if="plan">
         <article class="panel mb-4">
           <h2>여행 계획</h2>

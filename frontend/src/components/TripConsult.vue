@@ -12,7 +12,8 @@ import {
 } from '../api/tripConsult.js'
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
 
-const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean })
+const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean, purpose: { type: String, default: 'GENERATE' } })
+const replan = computed(() => props.purpose === 'REPLAN')
 const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing', 'transport'])
 const route = useRoute()
 
@@ -177,7 +178,7 @@ async function makeDraft() {
   if (!props.trip.start_date) { dateNotice.value = true; return }
   dateNotice.value = false
   await run('draft', async () => {
-    const data = await createDraft(session.value.id, conditions.value.revision, props.trip.plan_version)
+    const data = await createDraft(session.value.id, conditions.value.revision, props.trip.plan_version, props.purpose)
     if (disposed) return
     conditions.value = data.conditions
     placeNotes.value = placeCheckNotes(data.place_checks)
@@ -201,11 +202,11 @@ watch(() => props.trip.id, load, { immediate: true })
 </script>
 
 <template>
-  <section id="trip-consult" class="consult" aria-label="AI 일정 상담">
+  <section id="trip-consult" class="consult" :aria-label="replan ? 'AI 일정 조정' : 'AI 일정 상담'">
     <div class="consult-grid">
       <section class="panel consult-chat" aria-labelledby="consult-title">
         <header class="consult-head">
-          <h2 id="consult-title">AI와 일정 상담</h2>
+          <h2 id="consult-title">{{ replan ? 'AI와 일정 조정' : 'AI와 일정 상담' }}</h2>
           <div v-if="session" class="consult-tools">
             <select v-if="sessions.length > 1" class="form-select form-select-sm" aria-label="상담 선택" :value="session.id" :disabled="locked" @change="choose">
               <option v-for="(row, index) in sessions" :key="row.id" :value="row.id">{{ row.title || `상담 ${sessions.length - index}` }} · {{ new Date(row.updated_at).toLocaleDateString('ko-KR') }}</option>
@@ -216,13 +217,14 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <ApiNotice :loading="loading" :error="loading ? '' : (session ? '' : error)" @retry="load" />
         <div v-if="!loading && !session" class="consult-empty">
-          <p class="mb-3">AI와 대화하며 걷는 정도, 가고 싶은 장소, 식사 시간 같은 조건을 정해 보세요. 등록한 도시·날짜·인원·예산은 다시 묻지 않아요.</p>
+          <p v-if="replan" class="mb-3">일정이 밀렸거나 계획이 달라졌다면 AI와 대화하며 남은 일정을 어떻게 바꿀지 정해 보세요. 이미 지난 일정과 고정 일정은 바뀌지 않아요.</p>
+          <p v-else class="mb-3">AI와 대화하며 걷는 정도, 가고 싶은 장소, 식사 시간 같은 조건을 정해 보세요. 등록한 도시·날짜·인원·예산은 다시 묻지 않아요.</p>
           <button type="button" class="btn btn-guide-primary" :disabled="locked" @click="begin">{{ operation === 'start' ? '준비하고 있어요…' : 'AI와 상담 시작하기' }}</button>
         </div>
 
         <template v-if="session">
-          <AssistantConversation :key="session.id" consult :session-id="session.id" :disabled="props.disabled || !conditions || !!operation"
-            :greeting="`${trip.cities.map((city) => city.name_ko).join('·')} ${trip.duration_days}일 일정이네요. 함께 가는 사람과 걷는 정도, 꼭 가고 싶은 곳을 알려 주세요.`"
+          <AssistantConversation :key="session.id" consult :purpose="purpose" :session-id="session.id" :disabled="props.disabled || !conditions || !!operation"
+            :greeting="replan ? '일정이 어떻게 밀렸나요? 남은 시간과 체력, 빼거나 옮기고 싶은 일정, 새로 가고 싶은 곳을 알려 주세요.' : `${trip.cities.map((city) => city.name_ko).join('·')} ${trip.duration_days}일 일정이네요. 함께 가는 사람과 걷는 정도, 꼭 가고 싶은 곳을 알려 주세요.`"
             @conditions="onConditions" @busy="conversationBusy = $event" @session-expired="emit('session-expired')">
             <template #between>
               <section class="consult-conditions" aria-labelledby="consult-conditions-title">
@@ -361,8 +363,8 @@ watch(() => props.trip.id, load, { immediate: true })
             <button v-if="!candidate && days.length" type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="startArranging">
               {{ approved ? '일정 다시 수정하기' : '저장된 일정 수정하기' }}
             </button>
-            <button v-if="approved" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">다음 단계 · 교통편 정하기</button>
-            <button v-if="approved" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('packing')">다음 단계 · 준비물 추천</button>
+            <button v-if="approved && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">다음 단계 · 교통편 정하기</button>
+            <button v-if="approved && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('packing')">다음 단계 · 준비물 추천</button>
           </template>
         </footer>
       </section>
