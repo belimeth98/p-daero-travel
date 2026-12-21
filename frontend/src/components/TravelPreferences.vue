@@ -29,7 +29,7 @@ const groups = [
   {
     name: 'preferred_categories',
     label: '선호하는 관광 유형',
-    options: { ATTRACTION: '관광지', CULTURE: '문화·전시', LEISURE: '레저·활동' },
+    options: { ATTRACTION: '관광지', CULTURE: '문화·전시', LEISURE: '레저·활동', FOOD: '음식점·먹거리' },
   },
   {
     name: 'preferred_modes',

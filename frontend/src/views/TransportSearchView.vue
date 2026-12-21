@@ -5,28 +5,25 @@ import AppIcon from '../components/AppIcon.vue'
 import TransportLocationFields from '../components/TransportLocationFields.vue'
 import TransportResults from '../components/TransportResults.vue'
 import {
-  buildTransportQuery, defaultFuel, fuelTypes, roadModes, searchTransport, timetableModes,
+  buildTransportQuery, travelModes, searchTransport, timetableModes,
 } from '../api/transport.js'
 import { serviceMessage } from '../api/viewHelpers.js'
 import { useAuthStore } from '../stores/auth.js'
 
 const auth = useAuthStore()
-const emptyLocation = () => ({ name: '', latitude: '', longitude: '', externalId: '' })
+const emptyLocation = () => ({ name: '', latitude: '', longitude: '', externalId: '', searchText: '', selectedText: '' })
 const draft = reactive({
   kind: 'road',
-  roadModes: ['CAR', 'WALK', 'TRANSIT'],
+  roadModes: ['TAXI', 'WALK', 'TRANSIT'],
   timetableMode: 'RAIL',
   origin: emptyLocation(),
   destination: emptyLocation(),
   departure: '',
-  arrival: '',
   party: 1,
   budget: '',
   hardLimit: false,
-  fuel: { ...defaultFuel },
 })
 const codeLabel = computed(() => draft.kind === 'timetable' ? timetableModes[draft.timetableMode].codeLabel : '')
-const hasCar = computed(() => draft.kind === 'road' && draft.roadModes.includes('CAR'))
 const pending = ref(false)
 const error = ref('')
 const loginRequired = ref(false)
@@ -81,14 +78,14 @@ async function submit() {
       <fieldset class="d-grid gap-4" :disabled="pending">
         <div class="travel-switch justify-content-start" role="group" aria-label="조회 종류">
           <button type="button" :class="{ selected: draft.kind === 'road' }" :aria-pressed="draft.kind === 'road'"
-            @click="draft.kind = 'road'"><AppIcon name="route" :size="18" /> 위치 기반 이동</button>
+            @click="draft.kind = 'road'"><AppIcon name="route" :size="18" /> 주소로 길찾기</button>
           <button type="button" :class="{ selected: draft.kind === 'timetable' }" :aria-pressed="draft.kind === 'timetable'"
             @click="draft.kind = 'timetable'"><AppIcon name="train" :size="18" /> 시간표</button>
         </div>
         <fieldset v-if="draft.kind === 'road'">
           <legend class="h6">교통수단</legend>
           <div class="d-flex flex-wrap gap-3">
-            <label v-for="(label, mode) in roadModes" :key="mode" class="d-flex align-items-center gap-2">
+            <label v-for="(label, mode) in travelModes" :key="mode" class="d-flex align-items-center gap-2">
               <input v-model="draft.roadModes" class="form-check-input mt-0" type="checkbox" :value="mode" /> {{ label }}
             </label>
           </div>
@@ -101,19 +98,16 @@ async function submit() {
         </label>
 
         <p class="small text-secondary mb-0">
-          {{ codeLabel ? 'TAGO에서 사용하는 역·터미널·공항 코드를 직접 입력해 주세요.' : '위치 검색 연동 전에는 출발지와 도착지의 위도·경도를 직접 입력할 수 있어요.' }}
+          {{ codeLabel ? '주소를 검색해 선택하면 주변 역·터미널·공항과 TAGO 코드가 자동으로 연결돼요.' : '출발지와 도착지 주소 또는 장소명을 검색한 뒤, 정확한 주소를 선택해 주세요.' }}
         </p>
         <div class="transport-fields">
-          <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="codeLabel" />
-          <TransportLocationFields v-model="draft.destination" label="도착지" :code-label="codeLabel" />
+          <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="codeLabel" :timetable-mode="draft.timetableMode" />
+          <TransportLocationFields v-model="draft.destination" label="도착지" :code-label="codeLabel" :timetable-mode="draft.timetableMode" />
         </div>
 
         <div class="transport-fields">
           <label class="d-grid gap-1">출발 시각 (한국 시간)
             <input v-model="draft.departure" class="form-control" type="datetime-local" :required="!!codeLabel" />
-          </label>
-          <label class="d-grid gap-1">도착 마감 (선택, 한국 시간)
-            <input v-model="draft.arrival" class="form-control" type="datetime-local" :min="draft.departure || undefined" />
           </label>
           <label class="d-grid gap-1">인원
             <input v-model.number="draft.party" class="form-control" type="number" min="1" required />
@@ -129,27 +123,9 @@ async function submit() {
           </div>
         </div>
 
-        <fieldset v-if="hasCar" class="border-top pt-3" aria-describedby="transport-fuel-note">
-          <legend class="h6">자동차 비용 조건</legend>
-          <p id="transport-fuel-note" class="small text-secondary mb-3">
-            자동차 비용은 1대 기준이에요. 유가를 비워두면 조회 시 오피넷 평균 유가를 사용해요.
-          </p>
-          <div class="transport-fields">
-            <label class="d-grid gap-1">유종
-              <select v-model="draft.fuel.type" class="form-select">
-                <option v-for="(label, type) in fuelTypes" :key="type" :value="type">{{ label }}</option>
-              </select>
-            </label>
-            <label class="d-grid gap-1">연비 (km/L)
-              <input v-model.trim="draft.fuel.efficiency" class="form-control" inputmode="decimal"
-                pattern="[0-9]+([.][0-9]+)?" required />
-            </label>
-            <label class="d-grid gap-1">유가 직접 입력 (선택, 원/L)
-              <input v-model.trim="draft.fuel.unitPrice" class="form-control" inputmode="decimal"
-                pattern="[0-9]+([.][0-9]+)?" />
-            </label>
-          </div>
-        </fieldset>
+        <p v-if="draft.kind === 'road' && draft.roadModes.includes('TAXI')" class="small text-secondary mb-0">
+          택시비는 1대 기준 예상 금액이에요. 실제 요금은 교통 상황, 할증, 통행료 등에 따라 달라질 수 있어요.
+        </p>
       </fieldset>
 
       <div class="d-flex flex-wrap justify-content-end gap-2">

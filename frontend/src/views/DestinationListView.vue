@@ -3,9 +3,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { catalogQuery } from '../api/catalogRoute'
 import AppSidebar from '../components/AppSidebar.vue'
-import AppIcon from '../components/AppIcon.vue'
+import DestinationImage from '../components/DestinationImage.vue'
 import { api } from '../api/client'
 import { requestMessage, setFavorite } from '../api/destinations'
+import { allRows } from '../api/viewHelpers'
 
 const props = defineProps({ mode: { type: String, default: 'browse' } })
 const titles = { browse: '어디로 떠나볼까요?', favorites: '다시 가고 싶은 곳', recommendations: '취향에 가까운 여행' }
@@ -24,15 +25,15 @@ const loading = ref(false), error = ref(''), filterError = ref(''), actionError 
 const page = ref(1), total = ref(0), pending = ref(new Set())
 let requestId = 0, cityRequestId = 0
 const pageSize = 12
-const categoryNames = { ATTRACTION: '관광지', CULTURE: '문화시설', LEISURE: '레포츠' }
+const categoryNames = { ATTRACTION: '관광지', CULTURE: '문화시설', LEISURE: '레포츠', FOOD: '음식점' }
 
 async function loadCities() {
   const id = ++cityRequestId
   cities.value = []; filterError.value = ''
   if (!country.value) return
   try {
-    const { data } = await api.get(`countries/${country.value}/cities/`, { params: { page_size: 100 } })
-    if (id === cityRequestId) cities.value = data.results
+    const rows = await allRows(`countries/${country.value}/cities/`)
+    if (id === cityRequestId) cities.value = rows
   } catch (failure) {
     if (id === cityRequestId) filterError.value = requestMessage(failure)
   }
@@ -134,8 +135,11 @@ onMounted(async () => {
       <p class="text-secondary small">{{ mode === 'recommendations' ? '추천' : '검색 결과' }} {{ total }}곳</p>
       <div class="row g-4"><div v-for="place in places" :key="place.id" class="col-md-6 col-xl-4"><article class="place-card h-100">
         <div class="d-flex justify-content-between align-items-start gap-2"><span class="badge category-badge">{{ categoryNames[place.category_code] || '관광지' }}</span><button class="btn btn-sm" :class="place.is_favorite ? 'btn-pdaero' : 'btn-outline-secondary'" :disabled="pending.has(place.id)" :aria-pressed="!!place.is_favorite" :aria-label="`${place.name} ${place.is_favorite ? '찜 해제' : '찜하기'}`" @click="toggle(place)">{{ place.is_favorite ? '찜 해제' : '찜하기' }}</button></div>
-        <div class="catalog-art"><AppIcon :name="place.category_code === 'CULTURE' ? 'home' : 'pin'" :size="36" /></div><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
+        <DestinationImage :place="place" /><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
+        <p v-if="place.description" class="destination-summary small text-secondary">{{ place.description }}</p><p v-else-if="!place.unavailable" class="small text-secondary">소개 준비 중</p>
         <p class="text-secondary small mb-2">{{ place.city_name }}</p><p class="small">{{ place.address || '주소 정보가 없어요.' }}</p>
+        <p class="small mb-2" :class="place.price_info ? 'text-body' : 'text-secondary'">{{ place.price_info ? '공개 요금 · ' + place.price_info.slice(0, 90) + (place.price_info.length > 90 ? '…' : '') : '가격 미확인 · 방문 전 확인해 주세요' }}</p>
+        <p v-if="place.menu_info" class="small text-secondary">메뉴 · {{ place.menu_info.slice(0, 80) }}{{ place.menu_info.length > 80 ? '…' : '' }}</p>
         <p v-for="reason in place.reasons || []" :key="reason" class="recommendation-reason">{{ reason }}</p>
         <p v-if="place.attribution" class="small text-secondary mt-auto mb-0">출처 · {{ place.attribution }}</p>
       </article></div></div>
@@ -143,3 +147,7 @@ onMounted(async () => {
     </template>
   </section></div>
 </template>
+
+<style scoped>
+.destination-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.7; }
+</style>

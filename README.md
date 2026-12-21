@@ -24,12 +24,12 @@ python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json
 .\.venv\Scripts\python.exe manage.py check_destination_data --minimum 500
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
-`python --version`이 3.11인지 확인하고, 다르면 설치된 Python 3.11 실행 파일의 절대 경로로 가상환경을 생성합니다. 국가 9개와 통화 9개를 먼저 넣고 국내 도시 18곳과 관광지 697곳, 해외 도시 8곳과 관광지 17곳을 차례로 불러옵니다. 국내 697곳만으로 주소·좌표 등 필수 정보 500건 기준을 충족합니다. 가입 후 여행 만들기에서 방문 도시를 선택할 수 있습니다.
+`python --version`이 3.11인지 확인하고, 다르면 설치된 Python 3.11 실행 파일의 절대 경로로 가상환경을 생성합니다. 국가·통화 및 기본 관광지 fixture에 전국 보강 fixture를 이어서 불러옵니다. 최종적으로 국내 161개 도시·군과 해외 8개 도시의 장소 7,515곳(음식점·먹거리 1,929곳)을 제공합니다. 음식점을 제외한 필수 정보 검증 관광지도 500건 기준을 충족합니다. 가입 후 여행 만들기에서 방문 도시를 선택할 수 있습니다.
 
 TravelProfile 생성 전에는 KRW 행이 있어야 합니다. 기존 회원 프로필을 생성하는 데이터 migration을 추가할 때는 전체 `migrate` 후 fixture 로드보다 먼저 데이터가 필요하므로, A·B가 seed와 backfill 의존성을 별도로 맞춥니다. [B 모델·마이그레이션 계약](docs/progress-b.md)을 확인합니다.
 
@@ -208,3 +208,70 @@ python manage.py test community tests.test_overseas
 - 게시글 또는 댓글의 작성자 이름을 누르면 해당 회원의 공개 글과 코스를 볼 수 있습니다. 로그인하면 팔로우와 해제, 팔로워·팔로잉 목록, 공개 게시글 좋아요를 사용할 수 있습니다.
 - 커뮤니티의 **팔로잉 소식**에서 팔로우한 회원의 공개 글을 모아 봅니다. **여행 챌린지**에서 회원이 챌린지를 만들고 진행 중인 챌린지에 참여할 수 있습니다. 마이페이지의 **내 챌린지**에서 참여 내역을 확인하고 취소할 수 있습니다.
 - 등록한 시간대에서 시작일부터 종료일까지 참여할 수 있습니다. 참여자가 있으면 작성자는 제목과 소개만 수정할 수 있습니다. 목표는 안내용이며 진행률과 달성 여부는 계산하지 않습니다.
+
+
+## 전국 관광지·음식점 및 공개 요금 보강
+
+2026-12-21 수집 기준으로 국내 161개 도시·군과 기존 해외 8개 도시에 총 7,515곳(관광지 2,284, 문화시설 1,744, 레포츠 1,558, 음식점·먹거리 1,929)을 제공합니다. 전국 목록을 확인한 뒤 도시·유형별 최대 12곳을 골라 보강한 대표 데이터이며, 모든 업소를 망라한 목록은 아닙니다. 기존 장소 ID와 찜·일정 연결은 유지합니다.
+
+TourAPI의 최신 법정동 코드와 기본 사실 정보를 사용하며, 해외 장소는 Wikidata CC0와 검토한 업체·관광청 공식 안내의 이름·위치·메뉴·가격 사실만 사용합니다. 사진·소개문·원문 응답은 보강 fixture에 넣지 않습니다. 수집 증빙과 수량은 `backend/fixtures/catalog_enrichment.manifest.json`에 있습니다.
+
+관광지 목록의 **유형 → 음식점**으로 식당과 먹거리를 찾습니다. 목록·상세에서 공개 요금, 메뉴, 조회일 및 출처를 확인할 수 있습니다. 공개 요금은 302곳(음식점 2곳)에서만 확인됐습니다. 나머지는 **가격 미확인**이며 무료 또는 평균 식비로 추정하지 않습니다. 서로 다른 메뉴·인원·통화·조건의 요금 문구를 여행 예산에 자동 합산하지 않습니다. 해외 공식 음식점 4곳은 좌표를 추정하지 않았으므로 앱 내 지도에 표시되지 않을 수 있습니다.
+
+**새 DB**는 위 로컬 실행의 기본 fixture 4종과 `fixtures/catalog_enrichment.json`을 순서대로 불러옵니다. 보강 fixture의 새 DB 재현과 두 번 적재 검증은 backend에서 실행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe verify_catalog_install.py
+```
+
+**기존 DB**는 백업한 뒤 backend에서 실행합니다. 후보 파일의 공급원 ID와 같은 도시의 정규화한 이름·주소·좌표를 확인해 중복을 재사용하며, 기존 이름·분류·ID·도시 설정을 덮어쓰지 않습니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py import_catalog_enrichment fixtures/catalog_candidates.json
+```
+
+최신 수집은 `backend/.env`의 `DATA_GO_KR_KEY`가 필요하며 API 호출 한도를 사용합니다. 먼저 별도 후보 파일에 수집하고 수량·누락·중복과 출처를 검토한 뒤 반영하세요.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py collect_catalog_enrichment --output fixtures/catalog_candidates_new.json --per-city-category 12 --details-limit 750
+.\.venv\Scripts\python.exe manage.py import_catalog_enrichment fixtures/catalog_candidates_new.json
+```
+
+AI 일정은 필수 장소를 유지한 뒤 도시·유형을 순환해 최대 18곳의 후보를 고릅니다. 선호 유형은 먼저 고려하되 오래된 문화시설 ID만으로 후보를 채우지 않습니다. 장소명·주소·메뉴·요금의 AI 전송 정책은 그대로 유지합니다.
+
+
+## 관광지 사진·소개문 (2026-12-21)
+
+국내 관광지·문화시설·레포츠에 대표 사진과 소개문을 추가했습니다. 목록에서는 대표 사진과 소개문 3줄, 상세에서는 큰 사진과 전체 소개문을 표시합니다. 사진 제공자·공공누리 유형·원본 링크와 소개문 출처·조회일을 함께 안내합니다. 사진이 없거나 로딩에 실패하면 기본 아이콘을, 소개문이 없으면 준비 중 안내를 표시합니다.
+
+먼저 국내 6개 도시 30곳에서 소개문 30곳·사진 26곳을 검증한 뒤 전국으로 확대했습니다. 현재 161개 도시의 사진 4,753곳(Type1 2,037, Type3 2,716)과 소개문 997곳을 확보했습니다. TourAPI 공통정보 조회가 HTTP 429 및 `LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR`를 반환해 추가 소개문 수집은 중단한 상태입니다. 연결된 나머지 소개문 4,173곳은 한도 복구 후 이어받을 수 있으며, 원본 ID를 안전하게 연결하지 못한 장소에는 임의의 사진·소개문을 붙이지 않습니다. 음식점과 해외 사진은 이번 수집 범위에 포함하지 않았습니다.
+
+기존 장소는 그대로 두고 별도 DestinationContent 모델(destinations.0004)에 허용된 콘텐츠 필드만 저장합니다. Type3 사진은 원본 비율 전체를 표시하고 자르기·필터·문구 덧씌우기를 적용하지 않습니다. 사진 파일·원문 응답·키는 저장하지 않으며, 사진·소개문을 AI에 전송하지 않습니다. 보강 자료는 `fixtures/destination_content.json`, 출처·이용조건·수량·호출 한도 상태는 같은 이름의 manifest에서 확인합니다.
+
+기존 환경은 backend에서 마이그레이션 후 콘텐츠 fixture만 불러옵니다. 관광지 ID와 찜·일정 연결은 유지합니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/destination_content.json
+```
+
+호출 한도가 복구된 뒤 추가 소개문은 아래 명령으로 이어받습니다. 완료한 소개문은 건너뛰며, 한도 오류 시 진행 상태와 fixture를 저장하고 중단합니다. `--national`은 전체 사진 참조를 재조회할 때만, `--refresh`는 기존 소개문도 다시 확인할 때만 사용하세요.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py sync_destination_content --limit 500 --workers 2 --export fixtures/destination_content.json
+```
+
+새 DB에서는 기본·전국 보강 fixture 다음에 콘텐츠 fixture를 불러옵니다. `verify_catalog_install.py`는 이 순서로 새 임시 SQLite에 두 번 적재하고 장소·도시·콘텐츠 수량과 외래 키를 검증하며 개발 DB는 수정하지 않습니다.
+
+
+### 국내 교통편 주소 검색
+
+로그인 후 `/transport`의 **주소로 길찾기**에서 출발지 주소와 도착지 주소를 검색하고 각각 결과를 선택한다. 도로명·지번 주소 또는 장소명을 사용할 수 있으며 입력을 바꾸면 결과를 다시 선택해야 한다. 이후 택시·도보·대중교통을 선택해 **교통편 조회**를 누른다. 주소 검색에는 기존 백엔드 `KAKAO_REST_API_KEY`를 사용하며 추가 브라우저 키는 필요하지 않다. 교통수단별 조회 가능 여부는 기존 공급원 설정과 지원 범위에 따른다. 시간표 탭에서도 주소·장소명을 검색하고 결과를 선택하면 주변의 공식 TAGO 역·터미널·공항과 코드가 자동으로 연결된다. 후보 버튼으로 이용할 곳을 바꿀 수 있다. 주소나 교통수단을 바꾸면 코드를 다시 연결한다. 시간표는 선택한 역·터미널·공항 사이의 운행편이며 주소에서 해당 지점까지의 이동은 포함하지 않는다.
+
+국내 교통 검색은 도착 마감이나 유가 입력 없이 조회한다. 택시는 카카오 길찾기가 제공하는 1대 기준 예상 운임을 표시하며, 연료비·오피넷 조회는 사용하지 않는다. 실제 요금은 교통 상황·할증·통행료 등에 따라 달라질 수 있다.
+
+
+## 국내 도시 이름 표기
+
+국내 도시 선택과 관광지의 지역명은 전체 행정구역으로 표시합니다. 예: 서울특별시, 대전광역시, 경기도 수원시, 경기도 안산시, 강원특별자치도 고성군. 도시 ID·city_key와 장소·여행·찜 연결은 유지합니다. 기존 설치에서 짧은 도시 이름이 남아 있다면 `cd backend` 후 `python manage.py normalize_city_names`로 미리 보고 `python manage.py normalize_city_names --apply`로 이름만 갱신합니다. 새 fixture 적재와 수집·가져오기에서도 같은 기준을 사용합니다. 해외 도시는 기존 이름을 유지하며 확인되지 않은 행정구역을 추정하지 않습니다.

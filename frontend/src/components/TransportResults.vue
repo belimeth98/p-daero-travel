@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { transportCost, transportDistance, transportDuration, transportMode, transportTime, transportWarningMessages } from '../api/transport.js'
+import { transportCost, transportDistance, transportDuration, transportMode, transportTime, transportResultMessages } from '../api/transport.js'
 
 const props = defineProps({
   result: { type: Object, required: true },
@@ -22,11 +22,11 @@ const reasonLabels = {
   ARRIVAL_UNVERIFIED: '도착 마감 시간을 지킬 수 있는지 확인할 수 없어요.',
   ROUTE_UNVERIFIED: '경로를 확인할 수 없어요.',
   OPTION_EXPIRED: '후보의 유효 시간이 지났어요.',
-  COMPARISON_UNAVAILABLE: '시간·일행 비용·환승 중 비교에 필요한 정보가 부족해요.',
+  COMPARISON_UNAVAILABLE: '일부 비교 정보가 없어 자동 추천 순위를 정하지 못했어요.',
   WAITING_BASIS_DIFFERS: '추천 후보와 대기 시간 포함 기준이 달라요.',
 }
 
-const warnings = computed(() => transportWarningMessages(props.result.warnings))
+const warnings = computed(() => transportResultMessages(props.result))
 
 const groups = computed(() => {
   const { recommended, alternatives = [], options, unranked = [] } = props.result
@@ -38,7 +38,7 @@ const groups = computed(() => {
     { label: '대안 교통편', options: alternatives },
     { label: featured.length || unranked.length ? '기타 교통편' : '',
       options: options.filter((option) => !featuredIds.has(option.option_id) && !unrankedIds.has(option.option_id)) },
-    { label: '비교 기준 미충족', options: unranked },
+    { label: '조회된 교통편', options: unranked },
   ].filter((group) => group.options.length)
 })
 </script>
@@ -97,7 +97,7 @@ const groups = computed(() => {
           </template>
           <template v-for="(cost, index) in option.costs" :key="`${cost.cost_type}-${index}`">
             <template v-if="cost.cost_type !== 'TOTAL' || !option.total_cost">
-              <dt>{{ costLabels[cost.cost_type] ?? '비용' }}</dt>
+              <dt>{{ option.mode === 'TAXI' && cost.cost_type === 'FARE' ? '예상 택시비' : costLabels[cost.cost_type] ?? '비용' }}</dt>
               <dd>{{ transportCost(cost, option.mode) }}</dd>
             </template>
           </template>
@@ -109,6 +109,9 @@ const groups = computed(() => {
 
         <p class="small text-secondary mb-1">
           출처 {{ providerLabels[option.provider] ?? '미확인' }} · 조회 {{ transportTime(option.fetched_at) }}
+        </p>
+        <p v-if="option.mode === 'TAXI'" class="small text-secondary mb-0">
+          택시 1대 기준 예상 요금이며 교통 상황, 할증, 통행료 등에 따라 달라질 수 있어요.
         </p>
         <p v-if="option.fuel_estimate?.fuel_price" class="small text-secondary mb-0">
           유가 출처 {{ providerLabels[option.fuel_estimate.fuel_price.provider] ?? '미확인' }}
