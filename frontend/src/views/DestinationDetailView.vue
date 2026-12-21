@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api } from '../api/client'
 import { requestMessage, setFavorite } from '../api/destinations'
 import { catalogQuery } from '../api/catalogRoute'
+import DestinationImage from '../components/DestinationImage.vue'
 const route = useRoute()
 const loginRequired = ref(false)
 const place = ref(null), loading = ref(false), error = ref(''), actionError = ref(''), pending = ref(false)
@@ -39,9 +40,27 @@ watch(() => route.params.id, load, { immediate: true })
     <div v-else-if="error" class="state-panel mt-4" role="alert"><p>{{ error }}</p><button class="btn btn-outline-secondary" @click="load">다시 시도</button></div>
     <article v-else-if="place" class="place-card detail-card mt-4">
       <p class="eyebrow">{{ place.city_name || '다음 여행지' }}</p><h1>{{ place.name }}</h1>
+      <DestinationImage :place="place" variant="detail" />
+      <section class="mt-4" aria-label="관광지 소개">
+        <h2 class="h5">어떤 곳인가요?</h2>
+        <p class="mt-3 destination-description">{{ place.description || '소개 준비 중이에요. 자료가 확인되면 이곳에서 안내해 드릴게요.' }}</p>
+        <p v-if="place.description" class="small text-secondary">
+          <a :href="place.description_source_url" target="_blank" rel="noopener noreferrer">소개 자료 · 한국관광공사 TourAPI</a>
+          <span v-if="place.description_checked_at"> · 조회일 {{ new Date(place.description_checked_at).toLocaleDateString('ko-KR') }}</span>
+        </p>
+      </section>
       <p class="text-secondary mt-3">{{ place.address || '주소 정보가 없어요.' }}</p>
-      <dl class="row mt-4"><dt class="col-sm-3">위치 좌표</dt><dd class="col-sm-9">{{ place.latitude && place.longitude ? `${place.latitude}, ${place.longitude}` : '정보 없음' }}</dd><dt class="col-sm-3">자료 출처</dt><dd class="col-sm-9"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ place.attribution }}</a></dd><dt class="col-sm-3">정보 확인일</dt><dd class="col-sm-9">{{ place.fetched_at ? new Date(place.fetched_at).toLocaleDateString('ko-KR') : '확인일 정보 없음' }}</dd></dl>
-      <p class="small text-secondary">운영시간과 이용 요금은 방문 전에 해당 시설의 공식 안내를 확인해 주세요.</p>
+      <dl class="row mt-4"><dt class="col-sm-3">자료 출처</dt><dd class="col-sm-9"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ place.attribution }}</a></dd><dt class="col-sm-3">정보 확인일</dt><dd class="col-sm-9">{{ place.fetched_at ? new Date(place.fetched_at).toLocaleDateString('ko-KR') : '확인일 정보 없음' }}</dd></dl>
+      <section class="border rounded-3 p-3 my-4" aria-label="메뉴와 가격 정보">
+        <h2 class="h5">{{ place.category_code === 'FOOD' ? '메뉴와 가격' : '이용 요금' }}</h2>
+        <p v-if="place.menu_info" class="mt-3"><strong>메뉴</strong><br>{{ place.menu_info }}</p>
+        <p v-if="place.price_info" class="mt-3" style="white-space: pre-line">{{ place.price_info }}</p>
+        <p v-else class="text-secondary mt-3">가격 미확인 · {{ place.category_code === 'FOOD' ? '메뉴별 가격은 음식점에 확인해 주세요.' : '이용 요금은 시설의 공식 안내를 확인해 주세요.' }}</p>
+        <p v-if="place.price_checked_at" class="small text-secondary mb-2">정보 조회일 · {{ new Date(place.price_checked_at).toLocaleDateString('ko-KR') }}</p>
+        <a v-if="place.price_source_url" :href="place.price_source_url" target="_blank" rel="noopener noreferrer" class="small">메뉴·요금 자료 출처</a>
+        <a v-if="place.website_url" :href="place.website_url" target="_blank" rel="noopener noreferrer" class="small ms-3">공식 사이트</a>
+        <p class="small text-secondary mt-3 mb-0">공개 요금은 인원·메뉴·이용 조건에 따라 달라질 수 있으며, 여행 예산에 자동 합산되지 않습니다. 운영시간과 최신 요금은 방문 전에 확인해 주세요.</p>
+      </section>
       <p v-if="actionError" class="text-danger" role="alert">{{ actionError }}
         <RouterLink v-if="loginRequired" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>
       </p>
@@ -52,3 +71,7 @@ watch(() => route.params.id, load, { immediate: true })
     </article>
   </section>
 </template>
+
+<style scoped>
+.destination-description { white-space: pre-line; line-height: 1.9; overflow-wrap: anywhere; }
+</style>

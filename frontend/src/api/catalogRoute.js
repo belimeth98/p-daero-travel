@@ -1,4 +1,4 @@
-const categories = ['ATTRACTION', 'CULTURE', 'LEISURE']
+const categories = ['ATTRACTION', 'CULTURE', 'LEISURE', 'FOOD']
 
 // Keep only supported list filters when navigating back from a detail page or login.
 export function catalogQuery(path, input) {

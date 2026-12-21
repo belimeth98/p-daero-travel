@@ -146,16 +146,16 @@ async function save() {
         <label class="d-grid gap-1">조회할 위치
           <select v-model="draft.mode" class="form-select">
             <option value="">일정에 등록된 위치</option>
-            <option v-if="hasRoadModes" value="COORDINATE">위도·경도 직접 입력</option>
+            <option v-if="hasRoadModes" value="COORDINATE">주소로 위치 선택</option>
             <option v-for="[mode, item] in allowedTimetables" :key="mode" :value="mode">{{ item.label }} 시간표</option>
           </select>
         </label>
         <p v-if="!draft.mode && hasRoadModes" class="small text-secondary mb-0">
-          일정 위치가 같거나 장소 위치가 비어 있으면 위도·경도를 직접 입력해 주세요.
+          일정 위치가 같거나 장소 위치가 비어 있으면 주소로 위치를 검색해 선택해 주세요.
         </p>
         <template v-if="draft.mode">
-          <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="timetable?.codeLabel" />
-          <TransportLocationFields v-model="draft.destination" label="도착지" :code-label="timetable?.codeLabel" />
+          <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="timetable?.codeLabel" :timetable-mode="draft.mode" />
+          <TransportLocationFields v-model="draft.destination" label="도착지" :code-label="timetable?.codeLabel" :timetable-mode="draft.mode" />
           <label v-if="timetable && !from.end_at" class="d-grid gap-1">출발 시각 (한국 시간)
             <input v-model="draft.departure" class="form-control" type="datetime-local" required />
           </label>
