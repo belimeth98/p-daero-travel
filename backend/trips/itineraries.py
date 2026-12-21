@@ -10,7 +10,7 @@ from integrations.policies import DataUse
 from transport.segments import invalidate_segments
 
 from .models import Itinerary, TripCity
-from .scheduling import TIMING_FIELDS, day_date, resolve_times, validate_schedule
+from .scheduling import TIMING_FIELDS, day_date, default_end_time, resolve_times, validate_schedule
 from .serializers import enabled_cities
 from .versioning import MAX_VERSION, OwnedTripView, change_plan, expected_version
 
@@ -101,6 +101,12 @@ class ItinerarySerializer(serializers.ModelSerializer):
         fields = {name: attrs.get(name, getattr(current, name, None)) for name in TIMING_FIELDS}
         if fields["end_day_index"] is None:
             fields["end_day_index"] = fields["day_index"]
+
+        # A visit with only a start time lasts one hour by default; the user may enter an exact end time instead.
+        if (arrival_city is None and fields["local_start_time"] is not None and fields["local_end_time"] is None
+                and fields["end_day_index"] == fields["day_index"]
+                and (current is None or "local_start_time" in attrs)):
+            fields["local_end_time"] = default_end_time(fields["local_start_time"])
 
         end_city = arrival_city or city
         for field, zone_city in (("start_timezone", city), ("end_timezone", end_city)):

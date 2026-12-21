@@ -26,13 +26,15 @@ const loginDestination = computed(() => {
   if (typeof next === 'string' && /^\/community(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
     return { path: next }
   }
+  if (next === 'account-security') return { name: 'account-security' }
+  if (next === 'travel-settings') return { name: 'travel-settings' }
   if (next === 'transport') return { name: 'transport' }
   if (next === 'assistant') return { name: 'assistant', query: assistantQuery(route.query) }
   if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/(?:edit|manage))?)?$/.test(next)) {
     return { path: next, query: { ...tripDestinationQuery(route.query.destination), ...tripPhaseQuery(route.query.phase) } }
   }
   if (next !== 'profile') return { name: 'home' }
-  return { name: 'profile', hash: route.query.section === 'travel-settings' ? '#travel-settings' : '' }
+  return { name: 'profile' }
 })
 const continueLabel = computed(() => {
   if (catalogReturn(route.query)) return '관광지 화면으로 돌아가기'
@@ -42,7 +44,7 @@ const continueLabel = computed(() => {
   if (loginDestination.value.path?.startsWith('/courses/')) return '공유 코스로 가기'
   if (loginDestination.value.path?.startsWith('/community')) return '커뮤니티로 가기'
   if (loginDestination.value.path) return '여행 화면으로 가기'
-  if (loginDestination.value.name === 'profile') return '마이페이지로 가기'
+  if (['profile', 'account-security', 'travel-settings'].includes(loginDestination.value.name)) return '마이페이지로 가기'
   if (loginDestination.value.name === 'transport') return '교통편 검색으로 가기'
   if (loginDestination.value.name === 'assistant') return 'AI 대화로 가기'
   return '홈으로 가기'

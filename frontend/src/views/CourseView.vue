@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, initializeCsrf } from '../api/client'
@@ -86,7 +87,8 @@ async function submit() {
 
 <template>
   <section class="shell py-4 course">
-    <RouterLink class="text-link" :to="sharing ? '/trips/' + route.params.id : { path: '/courses', query: communityQuery(route.query, true) }">
+    <TripBreadcrumb v-if="sharing" :trip-id="route.params.id" current="코스 공유" />
+    <RouterLink v-else class="text-link" :to="sharing ? '/trips/' + route.params.id : { path: '/courses', query: communityQuery(route.query, true) }">
       ← {{ sharing ? '여행 상세' : '공유 코스 목록' }}
     </RouterLink>
     <ApiNotice :loading="loading" :error="error" @retry="load" />

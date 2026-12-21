@@ -44,3 +44,8 @@ export async function deactivateMyAccount(password) {
   await initializeCsrf()
   return api.post('accounts/me/deactivation/', { password, confirm: true })
 }
+
+export async function changeMyPassword(currentPassword, newPassword) {
+  await initializeCsrf()
+  return api.post('accounts/me/password/', { current_password: currentPassword, new_password: newPassword })
+}

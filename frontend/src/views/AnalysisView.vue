@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
@@ -6,6 +7,7 @@ import { planMetrics } from '../api/analysis'
 import { tripError } from '../api/trips'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
+import MyPageLayout from '../components/MyPageLayout.vue'
 
 const route = useRoute()
 const tripPath = computed(() => route.params.id ? '/trips/' + route.params.id : '')
@@ -47,23 +49,23 @@ onBeforeUnmount(() => { serial++ })
 </script>
 
 <template>
-  <section class="shell py-5 analysis">
-    <header class="page-heading">
+  <component :is="tripPath ? 'div' : MyPageLayout">
+  <section :class="tripPath ? 'shell py-5 analysis' : 'profile-content analysis'">
+    <TripBreadcrumb v-if="tripPath" :trip-id="route.params.id" current="시간·동선 분석" />
+    <header class="page-heading" :class="{ 'profile-heading': !tripPath }">
       <div>
         <h1>{{ tripPath ? '시간·동선 분석' : '여행 취향 분석' }}</h1>
         <p v-if="tripPath">{{ report?.title || '여행 일정과 실제 방문을 비교해 보세요.' }}</p>
         <p v-else>다녀온 곳과 찜한 곳을 유형별로 모았어요.</p>
       </div>
       <nav class="d-flex flex-wrap gap-2" aria-label="분석 관련 메뉴">
-        <RouterLink class="btn btn-outline-secondary" :to="tripPath || '/mypage'">
-          {{ tripPath ? '여행 일정' : '마이페이지' }}
-        </RouterLink>
+        <RouterLink v-if="tripPath" class="btn btn-outline-secondary" :to="tripPath">여행 일정</RouterLink>
         <RouterLink class="btn btn-pdaero" :to="tripPath ? tripPath + '/visits' : '/recommendations'">
           {{ tripPath ? '방문 기록' : '맞춤 추천' }}
         </RouterLink>
       </nav>
     </header>
-    <form class="period panel mb-4" @submit.prevent="load">
+    <form v-if="!tripPath" class="period panel mb-4" @submit.prevent="load">
       <label>시작일<input type="date" class="form-control mt-1" v-model="start" :max="end || '9999-12-31'"></label>
       <label>종료일<input type="date" class="form-control mt-1" v-model="end" :min="start" max="9999-12-31"></label>
       <button class="btn btn-pdaero" :disabled="loading">조회</button>
@@ -74,7 +76,7 @@ onBeforeUnmount(() => { serial++ })
       로그인 후 분석 보기
     </RouterLink>
     <div v-if="report" aria-live="polite">
-      <p class="small text-secondary"><AppIcon name="calendar" :size="18" /> {{ period }}</p>
+      <p v-if="!tripPath" class="small text-secondary"><AppIcon name="calendar" :size="18" /> {{ period }}</p>
       <template v-if="plan">
         <article class="panel mb-4">
           <h2>여행 계획</h2>
@@ -132,6 +134,7 @@ onBeforeUnmount(() => { serial++ })
       </article>
     </div>
   </section>
+  </component>
 </template>
 
 <style scoped>

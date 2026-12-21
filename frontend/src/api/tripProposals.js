@@ -30,6 +30,7 @@ export const proposalMessages = {
   TRAVEL_TIME_UNVERIFIED: '일부 구간의 이동 시간을 확인하지 못했어요.',
   BUDGET_EXCEEDED: '확인된 비용만으로도 필수 예산을 초과해요.',
   BUDGET_UNVERIFIED: '필수 예산을 충족하는지 확인할 수 없어요.',
+  DAY_HINT_NOT_MET: '요청한 일차에 배치되지 않은 장소가 있어요.',
   TOTAL_COST_UNVERIFIED: '전체 비용을 확인할 수 없어 확인된 부분합만 표시해요.',
 }
 
@@ -52,9 +53,9 @@ export async function generateTripProposal(id, version, data) {
   return response.data
 }
 
-export async function approveTripProposal(id, proposalId, version, key) {
+export async function approveTripProposal(id, proposalId, version, key, edits = []) {
   const { data } = await writeTrip('post', `${collection(id)}${proposalId}/approval/`, {
-    version, data: { selected_key: key },
+    version, data: { selected_key: key, ...(edits.length ? { edits } : {}) },
   })
   return data
 }

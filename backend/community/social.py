@@ -1,7 +1,13 @@
 """Public profile projection, member-only relationship lists and idempotent actions."""
+from pathlib import Path
+
 from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from rest_framework.exceptions import NotFound
 from rest_framework import generics, serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -26,12 +32,34 @@ class Profile(CommunityView, generics.GenericAPIView):
         publications = user.posts.filter(visibility=Post.Visibility.PUBLIC)
         return Response({
             "id": user.pk, "nickname": user.nickname, "is_self": request.user.pk == pk,
+            "avatar_url": f"/api/v1/users/{user.pk}/avatar/?v={Path(user.avatar.name).stem}" if user.avatar else None,
             "following": followers.filter(follower_id=request.user.pk).exists(),
             "follower_count": followers.count(),
             "following_count": user.outgoing_follows.filter(following__is_active=True).count(),
             "post_count": publications.count(),
             "course_count": publications.filter(course__source_trip__isnull=False).count(),
         })
+
+
+@method_decorator(never_cache, name="dispatch")
+class PublicAvatar(APIView):
+    """The profile photo of an active member, shown on the public profile."""
+    permission_classes = [AllowAny]
+
+    def perform_content_negotiation(self, request, force=False):
+        # FileResponse writes the PNG directly. API errors still use JSON.
+        renderer = self.get_renderers()[0]
+        return renderer, renderer.media_type
+
+    def get(self, request, pk):
+        avatar = member(pk).avatar
+        if not avatar:
+            raise NotFound()
+        try:
+            file = avatar.open("rb")
+        except FileNotFoundError:
+            raise NotFound() from None
+        return FileResponse(file, content_type="image/png")
 
 
 class MemberCard(serializers.ModelSerializer):

@@ -1,0 +1,549 @@
+import json
+from datetime import datetime, timezone as utc
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from assistant.models import AIProposal, ChatMessage, ChatSession
+from common.enums import ErrorCode
+from destinations.models import Destination
+from integrations.adapters.domestic.common import AdapterFailure
+from trips.models import Itinerary, Trip
+
+from .test_trips import TripApiTestCase
+
+HAEUNDAE = "합성 해운대 해변"
+
+
+def consult_reply(reply="해운대 점심을 둘째 날에 넣을게요.", **conditions):
+    body = {"pace": "RELAXED", "walk_less": True,
+            "places": [{"query": "해운대", "day_index": 2, "meal": "LUNCH"}], "notes": ["여유로운 일정"]}
+    body.update(conditions)
+    return json.dumps({"reply": reply, "conditions": body}, ensure_ascii=False)
+
+
+class TripConsultTests(TripApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.trip = self.create_trip(title="전달하지 않을 비공개 제목", duration_days=3, party_size=3)
+        self.tid = self.trip["id"]
+        self.place = Destination.objects.create(provider="TOURAPI", external_id="synthetic-consult-place",
+                                                city=self.seoul, name=HAEUNDAE, category_code="LEISURE")
+        self.session = ChatSession.objects.create(user=self.user, trip_id=self.tid)
+        self.provider = Mock()
+        self.provider.reply.return_value = consult_reply()
+
+    @staticmethod
+    def sent(messages):
+        return json.dumps(messages, ensure_ascii=False).replace('\\"', '"')
+
+    def consult(self, content="부모님과 가요. 걷는 거리는 줄이고 둘째 날 해운대에서 점심 먹고 싶어요", session=None):
+        url = reverse("ai-consult-message", args=[(session or self.session).pk])
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            return self.client.post(url, {"content": content}, format="json")
+
+    def conditions_url(self, session=None):
+        return reverse("ai-consult-conditions", args=[(session or self.session).pk])
+
+    def draft(self, **changes):
+        self.session.refresh_from_db()
+        data = {"expected_revision": self.session.conditions_revision, "expected_plan_version": 1, **changes}
+        return self.client.post(reverse("ai-consult-draft", args=[self.session.pk]), data, format="json")
+
+    def proposal_output(self, day=2):
+        return json.dumps({"candidates": [{"changes": [
+            {"action": "ADD", "ref": "D1", "day_index": day, "sort_order": 1, "start": "12:00", "end": "13:00"}]}]})
+
+    # --- 상담 재개와 접근 제어 ---------------------------------------------------------------
+
+    def test_sessions_are_filtered_by_owned_trip_and_resume_after_reload(self):
+        other_trip = self.create_trip(title="다른 여행")
+        ChatSession.objects.create(user=self.user, trip_id=other_trip["id"])
+        ChatSession.objects.create(user=self.user)
+        result = self.client.get(reverse("ai-session-list"), {"trip": self.tid})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual([row["id"] for row in result.data["results"]], [self.session.pk])
+        self.assertEqual(self.consult().status_code, 201)
+        # A reload reads the same session, messages and confirmed conditions again.
+        again = self.client.get(reverse("ai-session-list"), {"trip": self.tid}).data["results"][0]
+        self.assertEqual(again["id"], self.session.pk)
+        messages = self.client.get(reverse("ai-session-messages", args=[self.session.pk])).data["results"]
+        self.assertEqual([m["role"] for m in messages], ["USER", "ASSISTANT"])
+        self.assertEqual(self.client.get(self.conditions_url()).data["places"][0]["name"], HAEUNDAE)
+
+    def test_other_users_trip_and_sessions_are_not_reachable(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(reverse("ai-session-list"), {"trip": self.tid}).status_code, 404)
+        self.assertEqual(self.client.get(self.conditions_url()).status_code, 404)
+        self.assertEqual(self.client.patch(self.conditions_url(), {"expected_revision": 0}, format="json").status_code, 404)
+        self.assertEqual(self.consult().status_code, 404)
+        self.assertEqual(self.draft().status_code, 404)
+        self.assertEqual(self.client.get(reverse("ai-session-list"), {"trip": "abc"}).status_code, 404)
+
+    def test_session_without_a_trip_is_not_a_consultation(self):
+        plain = ChatSession.objects.create(user=self.user)
+        self.assertEqual(self.client.get(self.conditions_url(plain)).status_code, 404)
+        self.assertEqual(self.consult(session=plain).status_code, 404)
+
+    def test_new_endpoints_require_csrf_and_login(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        for name, method in (("ai-consult-message", "post"), ("ai-consult-conditions", "patch"),
+                             ("ai-consult-draft", "post")):
+            self.assertEqual(getattr(client, method)(reverse(name, args=[self.session.pk]), {}, format="json").status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.conditions_url()).status_code, 401)
+
+    # --- 상담과 조건 -------------------------------------------------------------------------
+
+    def test_consult_saves_turn_and_confirmed_conditions_without_leaking_trip_or_catalog_data(self):
+        result = self.consult()
+        self.assertEqual(result.status_code, 201, result.data)
+        conditions = result.data["conditions"]
+        self.assertEqual((conditions["pace"], conditions["walk_less"], conditions["revision"]), ("RELAXED", True, 1))
+        place = conditions["places"][0]
+        self.assertEqual((place["query"], place["destination_id"], place["day_index"], place["meal"]),
+                         ("해운대", self.place.pk, 2, "LUNCH"))
+        sent = self.sent(self.provider.reply.call_args.args[0])
+        self.assertIn('"duration_days": 3', sent)
+        self.assertIn('"party_size": 3', sent)
+        self.assertIn("서울", sent)
+        self.assertNotIn("전달하지 않을 비공개 제목", sent)
+        self.assertNotIn(HAEUNDAE, sent)
+        self.assertNotIn("synthetic-consult-place", sent)
+        self.assertEqual(self.provider.reply.call_args.kwargs["json_output"], True)
+        self.assertEqual(Itinerary.objects.count(), 0)
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+
+    def test_followup_changes_condition_and_previous_values_are_sent_back(self):
+        self.consult()
+        self.provider.reply.return_value = consult_reply(
+            "해운대를 첫날로 바꿨어요.", places=[{"query": "해운대", "day_index": 1, "meal": "LUNCH"}])
+        result = self.consult("해운대는 첫날로 바꿔줘")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["conditions"]["places"][0]["day_index"], 1)
+        self.assertEqual(result.data["conditions"]["revision"], 2)
+        sent = self.sent(self.provider.reply.call_args.args[0])
+        self.assertIn('"day_index": 2', sent)  # current conditions were supplied for the edit
+        self.assertEqual(ChatMessage.objects.filter(session=self.session).count(), 4)
+
+    def test_out_of_range_day_and_unknown_place_are_kept_unresolved_not_invented(self):
+        self.provider.reply.return_value = consult_reply(places=[
+            {"query": "해운대", "day_index": 9, "meal": None}, {"query": "존재하지 않는 장소", "day_index": 1}])
+        places = self.consult().data["conditions"]["places"]
+        self.assertIsNone(places[0]["day_index"])
+        self.assertIsNone(places[1]["destination_id"])
+        self.assertIsNone(places[1]["name"])
+
+    def test_invalid_or_oversized_model_output_saves_nothing(self):
+        for raw in ("not json", json.dumps({"reply": "답", "conditions": {"pace": "FAST"}}),
+                    json.dumps({"reply": "", "conditions": {}}), json.dumps({"reply": "답", "conditions": {}, "x": 1})):
+            with self.subTest(raw=raw):
+                self.provider.reply.return_value = raw
+                self.assertEqual(self.consult().status_code, 502)
+        self.assertFalse(ChatMessage.objects.exists())
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.conditions_revision, 0)
+
+    def test_credentials_in_chat_and_conditions_are_redacted_before_storage(self):
+        self.provider.reply.return_value = consult_reply(notes=["api_key: abcdef123456", "조용한 곳"],
+                                                        places=[])
+        self.consult("예약번호 AB123456 입니다")
+        sent = self.sent(self.provider.reply.call_args.args[0])
+        self.assertNotIn("AB123456", sent)
+        self.session.refresh_from_db()
+        self.assertNotIn("abcdef123456", json.dumps(self.session.conditions))
+        self.assertNotIn("AB123456", self.session.messages.first().content)
+
+    def test_user_can_edit_conditions_and_stale_revision_is_rejected(self):
+        self.consult()
+        url = self.conditions_url()
+        edited = self.client.patch(url, {"expected_revision": 1, "pace": "ACTIVE", "notes": [],
+                                         "places": [{"query": "해운대", "day_index": 1, "meal": None}]}, format="json")
+        self.assertEqual(edited.status_code, 200, edited.data)
+        self.assertEqual((edited.data["pace"], edited.data["revision"], edited.data["places"][0]["day_index"]),
+                         ("ACTIVE", 2, 1))
+        self.assertEqual(self.client.patch(url, {"expected_revision": 1, "pace": "RELAXED"}, format="json").status_code, 409)
+        for bad in ({"places": [{"query": "해운대", "day_index": 4}]}, {"pace": "FAST"}, {"owner": 1},
+                    {"places": [{"query": "해운대", "destination_id": 99}]}):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.client.patch(url, {"expected_revision": 2, **bad}, format="json").status_code, 400)
+        self.assertEqual(self.client.get(url).data["revision"], 2)
+
+    def test_condition_edit_during_slow_reply_conflicts_and_keeps_the_user_edit(self):
+        def slow_reply(history, **options):
+            self.client.patch(self.conditions_url(), {"expected_revision": 0, "notes": ["내가 고친 조건"]}, format="json")
+            return consult_reply()
+        self.provider.reply.side_effect = slow_reply
+        self.assertEqual(self.consult().status_code, 409)
+        self.assertFalse(ChatMessage.objects.exists())
+        self.assertEqual(self.client.get(self.conditions_url()).data["notes"], ["내가 고친 조건"])
+
+    def test_consult_timeout_keeps_conditions_and_allows_retry(self):
+        self.consult()
+        before = self.client.get(self.conditions_url()).data
+        self.provider.reply.side_effect = AdapterFailure(ErrorCode.UPSTREAM_TIMEOUT, message="synthetic-detail")
+        with self.assertLogs("django.request", level="ERROR"):
+            failed = self.consult("다시 질문")
+        self.assertEqual(failed.status_code, 504)
+        self.assertNotIn("synthetic-detail", failed.content.decode())
+        self.assertEqual(self.client.get(self.conditions_url()).data, before)
+        self.provider.reply.side_effect = None
+        self.assertEqual(self.consult("다시 질문").status_code, 201)
+
+    # --- 초안과 승인 -------------------------------------------------------------------------
+
+    def test_draft_uses_validated_conditions_only_and_does_not_touch_schedule(self):
+        self.consult()
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output()) as gms:
+            result = self.draft()
+        self.assertEqual(result.status_code, 201, result.data)
+        proposal = AIProposal.objects.get()
+        self.assertEqual((proposal.trip_id, proposal.request_type, proposal.status), (self.tid, "GENERATE", "VALIDATED"))
+        self.assertEqual(proposal.constraints["required_destination_ids"], [self.place.pk])
+        self.assertEqual(proposal.constraints["day_hints"], [{"destination_id": self.place.pk, "day_index": 2, "meal": "LUNCH"}])
+        self.assertEqual((proposal.constraints["pace"], proposal.constraints["minimize_walking"]), ("RELAXED", True))
+        self.assertEqual(proposal.request_reason, "여유로운 일정")
+        sent = self.sent(gms.call_args.args[0])
+        for forbidden in (HAEUNDAE, "synthetic-consult-place", "부모님", "걷는 거리", "전달하지 않을 비공개 제목"):
+            self.assertNotIn(forbidden, sent)
+        self.assertIn('"preferred_day": 2', sent)
+        self.assertIn('"meal": "LUNCH"', sent)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.last_proposal_id, proposal.pk)
+        self.assertEqual(result.data["conditions"]["last_proposal_id"], proposal.pk)
+        self.assertEqual(Itinerary.objects.count(), 0)
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+
+    def start_trip_yesterday(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        start = timezone.localdate() - timedelta(days=1)
+        Trip.objects.filter(pk=self.tid).update(start_date=start)
+
+    def test_replan_purpose_tells_the_model_the_trip_is_underway(self):
+        self.start_trip_yesterday()
+        url = reverse("ai-consult-message", args=[self.session.pk])
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            result = self.client.post(url, {"content": "일정이 밀렸어요", "purpose": "REPLAN"}, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        sent = self.sent(self.provider.reply.call_args.args[0])
+        self.assertIn('"today_day_index": 2', sent)
+        self.assertIn("남은 일정을 조정", sent)
+        self.consult()
+        self.assertNotIn("today_day_index", self.sent(self.provider.reply.call_args.args[0]))
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=self.provider):
+            bad = self.client.post(url, {"content": "안녕", "purpose": "OTHER"}, format="json")
+        self.assertEqual(bad.status_code, 400)
+
+    def test_replan_draft_is_a_replan_proposal_limited_to_days_ahead(self):
+        self.start_trip_yesterday()
+        self.consult()
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output(day=3)):
+            result = self.draft(purpose="REPLAN")
+        self.assertEqual(result.status_code, 201, result.data)
+        proposal = AIProposal.objects.get()
+        self.assertEqual(proposal.request_type, "REPLAN")
+        self.assertEqual(proposal.constraints["from_day_index"], 2)
+        self.assertIsNotNone(proposal.constraints["not_before"])
+        self.assertEqual(self.draft(purpose="NOPE").status_code, 400)
+
+    def test_draft_requires_date_and_current_versions_and_valid_trip(self):
+        self.consult()
+        Trip.objects.filter(pk=self.tid).update(start_date=None)
+        with patch("assistant.proposals.request_reply") as gms:
+            undated = self.draft()
+            self.assertEqual(undated.status_code, 400)
+            self.assertIn("날짜", json.dumps(undated.data, ensure_ascii=False))
+            Trip.objects.filter(pk=self.tid).update(start_date="2027-01-05")
+            self.assertEqual(self.draft(expected_revision=0).status_code, 409)
+            self.assertEqual(self.draft(expected_plan_version=7).status_code, 409)
+            self.assertEqual(self.draft(extra=1).status_code, 400)
+            gms.assert_not_called()
+        self.assertFalse(AIProposal.objects.exists())
+
+    def test_gms_timeout_on_draft_creates_nothing_then_retry_succeeds(self):
+        self.consult()
+        slow = Mock()
+        slow.reply.side_effect = AdapterFailure(ErrorCode.UPSTREAM_TIMEOUT, message="synthetic-detail")
+        with patch("assistant.chat.GmsResponsesAdapter.from_environment", return_value=slow), \
+                self.assertLogs("django.request", level="ERROR"):
+            failed = self.draft()
+        self.assertEqual(failed.status_code, 504)
+        self.assertNotIn("synthetic-detail", failed.content.decode())
+        self.session.refresh_from_db()
+        self.assertFalse(AIProposal.objects.exists())
+        self.assertIsNone(self.session.last_proposal_id)
+        self.assertEqual(self.session.conditions["places"][0]["query"], "해운대")
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            self.assertEqual(self.draft().status_code, 201)
+        self.assertEqual(AIProposal.objects.count(), 1)
+
+    def test_approval_applies_draft_with_existing_api_and_old_version_conflicts(self):
+        self.consult()
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            proposal = self.draft().data["proposal"]
+        approval = reverse("ai-proposal-approval", args=[self.tid, proposal["id"]])
+        stale = self.client.post(approval, {"selected_key": "1", "expected_plan_version": 5}, format="json")
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(Itinerary.objects.count(), 0)
+        approved = self.client.post(approval, {"selected_key": "1", "expected_plan_version": 1}, format="json")
+        self.assertEqual(approved.status_code, 200, approved.data)
+        item = Itinerary.objects.get()
+        self.assertEqual((item.destination_id, item.day_index, item.title), (self.place.pk, 2, HAEUNDAE))
+        self.assertEqual(approved.data["plan_version"], 2)
+        history = self.client.get(reverse("replan-history", args=[self.tid]))
+        self.assertEqual(history.data["count"], 1)
+        # Re-approving after the plan moved on stays idempotent for the same key and is rejected for a stale draft.
+        self.assertEqual(self.client.post(approval, {"selected_key": "1", "expected_plan_version": 1}, format="json").status_code, 200)
+
+    def test_draft_made_before_a_plan_change_cannot_be_approved(self):
+        self.consult()
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            proposal = self.draft().data["proposal"]
+        Trip.objects.filter(pk=self.tid).update(plan_version=2)
+        result = self.client.post(reverse("ai-proposal-approval", args=[self.tid, proposal["id"]]),
+                                  {"selected_key": "1", "expected_plan_version": 2}, format="json")
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual(Itinerary.objects.count(), 0)
+
+    def test_fixed_itinerary_is_protected_from_ai_changes(self):
+        fixed = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="고정 약속", day_index=1, end_day_index=1,
+                                         sort_order=1, local_start_time="09:00", local_end_time="10:00", is_fixed=True)
+        self.consult()
+        move = json.dumps({"candidates": [{"changes": [
+            {"action": "MOVE", "ref": "I1", "day_index": 2, "sort_order": 1, "start": "09:00", "end": "10:00"}]}]})
+        with patch("assistant.proposals.request_reply", return_value=move):
+            proposal = self.draft().data["proposal"]
+        self.assertEqual(proposal["status"], "REJECTED")
+        self.assertIn("ITINERARY_PROTECTED", proposal["candidates"][0]["issues"])
+        fixed.refresh_from_db()
+        self.assertEqual(fixed.day_index, 1)
+
+    def test_unmet_day_hint_is_reported_as_a_warning(self):
+        self.consult()
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output(day=3)):
+            candidate = self.draft().data["proposal"]["candidates"][0]
+        self.assertIn("DAY_HINT_NOT_MET", candidate["warnings"])
+
+    def test_place_made_unavailable_after_consult_is_dropped_from_the_draft(self):
+        self.consult()
+        Destination.objects.filter(pk=self.place.pk).update(is_active=False)
+        with patch("assistant.proposals.request_reply", return_value='{"candidates": []}'):
+            result = self.draft()
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(AIProposal.objects.get().constraints["required_destination_ids"], [])
+        self.assertIsNone(result.data["conditions"]["places"][0]["destination_id"])
+
+
+class KakaoPlaceCheckTests(TripConsultTests):
+    """A place missing from the catalog is confirmed live and joins the draft as the user's own named place."""
+
+    def run(self, result=None):
+        if type(self) is KakaoPlaceCheckTests and self._testMethodName in TripConsultTests.__dict__:
+            return None
+        return super().run(result)
+
+    def unknown_place(self, name="금진항"):
+        self.provider.reply.return_value = consult_reply(places=[{"query": name, "day_index": 2, "meal": None}])
+        self.assertEqual(self.consult().status_code, 201)
+
+    def kakao(self, *names, ok=True):
+        adapter = Mock()
+        adapter.fetch.return_value = Mock(ok=ok, data=[SimpleNamespace(name=name) for name in names])
+        return patch("assistant.consult.KakaoLocalAdapter", return_value=adapter), adapter
+
+    def manual_output(self):
+        return json.dumps({"candidates": [{"changes": [
+            {"action": "ADD", "ref": "M1", "day_index": 2, "sort_order": 1, "start": "10:00", "end": "11:00"}]}]})
+
+    def test_place_confirmed_by_kakao_is_added_by_the_users_own_name_only(self):
+        self.unknown_place()
+        patcher, adapter = self.kakao("금진항", "다른 가게")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.manual_output()) as gms:
+            result = self.draft()
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["place_checks"], [{"query": "금진항", "status": "added"}])
+        self.assertIn("금진항", adapter.fetch.call_args.args[0].text)
+        proposal = AIProposal.objects.get()
+        self.assertEqual([place["name"] for place in proposal.constraints["manual_places"]], ["금진항"])
+        self.assertEqual(proposal.status, "VALIDATED")
+        self.assertNotIn("다른 가게", json.dumps(proposal.constraints, ensure_ascii=False))
+        self.assertNotIn("다른 가게", self.sent(gms.call_args.args[0]))
+        self.assertEqual(Itinerary.objects.count(), 0)
+
+    def test_place_kakao_cannot_find_or_cannot_check_is_left_out_with_a_reason(self):
+        self.unknown_place("없는 장소 이름")
+        patcher, _ = self.kakao("전혀 다른 곳")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            missing = self.draft()
+        self.assertEqual(missing.data["place_checks"], [{"query": "없는 장소 이름", "status": "not_found"}])
+        self.assertEqual(AIProposal.objects.latest("pk").constraints["manual_places"], [])
+        patcher, _ = self.kakao(ok=False)
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            failed = self.draft()
+        self.assertEqual(failed.status_code, 201)
+        self.assertEqual(failed.data["place_checks"], [{"query": "없는 장소 이름", "status": "unavailable"}])
+
+    def test_catalog_places_never_call_kakao(self):
+        self.consult()
+        patcher, adapter = self.kakao("해운대")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            result = self.draft()
+        self.assertEqual(result.data["place_checks"], [])
+        adapter.fetch.assert_not_called()
+
+    def test_directly_named_place_carries_its_day_and_meal_to_the_model(self):
+        self.provider.reply.return_value = consult_reply(places=[{"query": "금진항", "day_index": 2, "meal": "LUNCH"}])
+        self.consult()
+        patcher, _ = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.manual_output()) as gms:
+            self.assertEqual(self.draft().status_code, 201)
+        sent = self.sent(gms.call_args.args[0])
+        self.assertIn('"ref": "M1"', sent)
+        self.assertIn('"preferred_day": 2', sent)
+        self.assertNotIn("금진항", sent)
+        place = AIProposal.objects.get().constraints["manual_places"][0]
+        self.assertEqual((place["day_index"], place["meal"]), (2, "LUNCH"))
+
+    def test_manual_place_on_the_wrong_day_is_warned_not_blocked(self):
+        self.provider.reply.return_value = consult_reply(places=[{"query": "금진항", "day_index": 1, "meal": None}])
+        self.consult()
+        patcher, _ = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.manual_output()):
+            proposal = self.draft().data["proposal"]
+        self.assertIn("DAY_HINT_NOT_MET", proposal["candidates"][0]["warnings"])
+        self.assertTrue(proposal["candidates"][0]["selectable"])
+
+    def test_place_already_on_the_schedule_is_not_added_twice(self):
+        self.unknown_place()
+        Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="금진항", day_index=1, end_day_index=1,
+                                 sort_order=1, start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        patcher, adapter = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            result = self.draft(expected_plan_version=1)
+        self.assertEqual(result.data["place_checks"], [{"query": "금진항", "status": "exists"}])
+        adapter.fetch.assert_not_called()
+
+    # --- 초안 편집 후 승인 ---------------------------------------------------------------------
+
+    def approve(self, proposal, edits=None, version=1):
+        body = {"selected_key": proposal["candidates"][0]["key"], "expected_plan_version": version}
+        if edits is not None:
+            body["edits"] = edits
+        return self.client.post(reverse("ai-proposal-approval", args=[self.tid, proposal["id"]]), body, format="json")
+
+    def two_adds(self):
+        output = json.dumps({"candidates": [{"changes": [
+            {"action": "ADD", "ref": "D1", "day_index": 1, "sort_order": 1, "start": "10:00", "end": "11:00"},
+            {"action": "ADD", "ref": "M1", "day_index": 1, "sort_order": 2, "start": "12:00", "end": "13:00"}]}]})
+        self.provider.reply.return_value = consult_reply(places=[
+            {"query": "해운대", "day_index": 1}, {"query": "금진항", "day_index": 1}])
+        self.consult()
+        patcher, _ = self.kakao("금진항")
+        with patcher, patch("assistant.proposals.request_reply", return_value=output):
+            return self.draft().data["proposal"]
+
+    def test_edited_order_day_and_time_are_validated_and_applied(self):
+        proposal = self.two_adds()
+        edits = [{"index": 0, "day_index": 2, "sort_order": 2, "start": "15:00", "end": None},
+                 {"index": 1, "day_index": 2, "sort_order": 1, "start": "09:30", "end": "10:30"}]
+        result = self.approve(proposal, edits)
+        self.assertEqual(result.status_code, 200, result.data)
+        rows = {item.title: item for item in Itinerary.objects.all()}
+        self.assertEqual((rows["금진항"].day_index, rows["금진항"].sort_order, rows["금진항"].local_start_time.isoformat()),
+                         (2, 1, "09:30:00"))
+        self.assertEqual((rows[HAEUNDAE].sort_order, rows[HAEUNDAE].local_end_time.isoformat()), (2, "16:00:00"))
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
+
+    def test_edits_that_break_the_schedule_are_rejected_and_nothing_changes(self):
+        proposal = self.two_adds()
+        overlap = [{"index": 0, "day_index": 1, "sort_order": 1, "start": "12:00", "end": "13:00"}]
+        result = self.approve(proposal, overlap)
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("TIME_OVERLAP", json.dumps(result.data, ensure_ascii=False))
+        for bad in ([{"index": 9, "day_index": 1, "sort_order": 1, "start": None, "end": None}],
+                    [{"index": 0, "day_index": 99, "sort_order": 1, "start": None, "end": None}],
+                    [{"index": 0, "itinerary_id": 1, "day_index": 1, "sort_order": 1, "start": None, "end": None}]):
+            self.assertEqual(self.approve(proposal, bad).status_code, 400)
+        self.assertEqual(Itinerary.objects.count(), 0)
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        self.assertEqual(self.approve(proposal).status_code, 200)
+
+    def test_an_existing_item_can_be_moved_but_a_fixed_one_cannot(self):
+        loose = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="기존 산책", day_index=1,
+                                         end_day_index=1, sort_order=8, start_timezone="Asia/Seoul",
+                                         end_timezone="Asia/Seoul")
+        fixed = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="고정 약속", day_index=1,
+                                         end_day_index=1, sort_order=9, is_fixed=True, start_timezone="Asia/Seoul",
+                                         end_timezone="Asia/Seoul")
+        Trip.objects.filter(pk=self.tid).update(plan_version=1)
+        proposal = self.two_adds()
+        shift = {"day_index": 1, "sort_order": 5, "start": None, "end": None}
+        blocked = self.approve(proposal, [{"itinerary_id": fixed.pk, **shift}])
+        self.assertEqual(blocked.status_code, 400, (blocked.data, proposal["status"], proposal["candidates"][0]["issues"]))
+        edits = [{"index": 0, "day_index": 1, "sort_order": 3, "start": "10:00", "end": "11:00"},
+                 {"index": 1, "day_index": 1, "sort_order": 4, "start": "12:00", "end": "13:00"},
+                 {"itinerary_id": loose.pk, "day_index": 2, "sort_order": 1, "start": None, "end": None}]
+        result = self.approve(proposal, edits)
+        self.assertEqual(result.status_code, 200, result.data)
+        loose.refresh_from_db()
+        self.assertEqual((loose.day_index, loose.sort_order), (2, 1))
+
+    # --- AI 없이 저장된 일정 직접 수정 -----------------------------------------------------------
+
+    def make_items(self):
+        first = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="첫 일정", day_index=1, end_day_index=1,
+                                         sort_order=1, local_start_time="09:00", local_end_time="10:00",
+                                         start_at=datetime(2027, 1, 5, 0, tzinfo=utc.utc), end_at=datetime(2027, 1, 5, 1, tzinfo=utc.utc),
+                                         start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        second = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="둘째 일정", day_index=1, end_day_index=1,
+                                          sort_order=2, local_start_time="11:00", local_end_time="12:00",
+                                          start_at=datetime(2027, 1, 5, 2, tzinfo=utc.utc), end_at=datetime(2027, 1, 5, 3, tzinfo=utc.utc),
+                                          start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        fixed = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title="고정", day_index=1, end_day_index=1,
+                                         sort_order=3, is_fixed=True, local_start_time="18:00", local_end_time="19:00",
+                                         start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
+        return first, second, fixed
+
+    def arrange(self, edits, version=1):
+        return self.client.post(reverse("ai-consult-arrange", args=[self.session.pk]),
+                                {"expected_plan_version": version, "edits": edits}, format="json")
+
+    def test_saved_schedule_can_be_rearranged_without_calling_ai(self):
+        first, second, fixed = self.make_items()
+        with patch("assistant.proposals.request_reply") as gms, patch("assistant.chat.request_reply") as chat:
+            result = self.arrange([
+                {"itinerary_id": first.pk, "day_index": 1, "sort_order": 2, "start": "13:00:00", "end": None},
+                {"itinerary_id": second.pk, "day_index": 1, "sort_order": 1, "start": "09:00", "end": "10:00"}])
+            gms.assert_not_called()
+            chat.assert_not_called()
+        self.assertEqual(result.status_code, 200, result.data)
+        first.refresh_from_db(); second.refresh_from_db()
+        self.assertEqual((first.sort_order, first.local_start_time.isoformat(), first.local_end_time.isoformat()),
+                         (2, "13:00:00", "14:00:00"))
+        self.assertEqual((second.sort_order, second.local_start_time.isoformat()), (1, "09:00:00"))
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
+        proposal = AIProposal.objects.get()
+        self.assertEqual((proposal.status, proposal.request_reason), ("APPROVED", "직접 수정"))
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.last_proposal_id, proposal.pk)
+        self.assertEqual(result.data["plan_version"], 2)
+
+    def test_arrange_rejects_overlap_fixed_items_stale_versions_and_foreign_ids(self):
+        first, second, fixed = self.make_items()
+        overlap = self.arrange([{"itinerary_id": first.pk, "day_index": 1, "sort_order": 1, "start": "11:30", "end": "12:30"}])
+        self.assertEqual(overlap.status_code, 400)
+        self.assertIn("TIME_OVERLAP", json.dumps(overlap.data, ensure_ascii=False))
+        locked = self.arrange([{"itinerary_id": fixed.pk, "day_index": 2, "sort_order": 1, "start": None, "end": None}])
+        self.assertEqual(locked.status_code, 400)
+        self.assertEqual(self.arrange([{"itinerary_id": 999999, "day_index": 1, "sort_order": 9, "start": None, "end": None}]).status_code, 400)
+        self.assertEqual(self.arrange([{"itinerary_id": first.pk, "day_index": 2, "sort_order": 1, "start": None, "end": None}], version=5).status_code, 409)
+        self.assertEqual(self.arrange([{"index": 0, "day_index": 1, "sort_order": 1, "start": None, "end": None}]).status_code, 400)
+        self.assertEqual(self.arrange([]).status_code, 400)
+        self.assertFalse(AIProposal.objects.filter(status="APPROVED").exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.arrange([{"itinerary_id": first.pk, "day_index": 1, "sort_order": 9, "start": None, "end": None}]).status_code, 404)

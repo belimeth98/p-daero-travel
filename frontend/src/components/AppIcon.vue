@@ -41,6 +41,7 @@ const paths = {
   edit: ['m15 3 6 6-11 11-7 1 1-7L15 3ZM12 6l6 6'],
   camera: ['M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z', 'M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
   note: ['M5 2h14v20H5V2Z', 'M8 6h8M8 10h8M8 14h5'],
+  bot: ['M12 3v3', 'M7 7h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z', 'M9 12.5v.5M15 12.5v.5', 'M9.5 16h5'],
   lock: ['M5 10h14v12H5V10ZM8 10V6a4 4 0 0 1 8 0v4', 'M12 15v3'],
   bell: ['M5 17V9a7 7 0 0 1 14 0v8l2 2H3l2-2ZM9 22h6'],
   settings: ['M3 6h18M3 12h18M3 18h18', 'M7 3v6M17 9v6M10 15v6'],
@@ -54,6 +55,7 @@ const paths = {
   close: ['m5 5 14 14M19 5 5 19'],
   mountain: ['m1 21 8-17 6 10 3-6 5 13H1Z'],
   menu: ['M3 5h18M3 12h18M3 19h18'],
+  external: ['M14 4h6v6M20 4 10 14', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
 }
 </script>
 <template>

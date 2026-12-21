@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../api/client.js'
-import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
+import { defaultEndTime, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
 import { allRows, rows } from '../api/viewHelpers.js'
 
 const props = defineProps({
@@ -50,6 +50,8 @@ const flightFields = reactive({
   estimated_amount: original?.estimated_amount ?? '',
   currency_code: original?.currency_code ?? '',
 })
+const impliedEnd = computed(() => !props.flight && draft.local_start_time && !draft.local_end_time
+  && Number(draft.end_day_index) === Number(draft.day_index) ? defaultEndTime(draft.local_start_time) : null)
 const confirmed = ref(false)
 const duplicateConfirmed = ref(false)
 const destinationId = ref(props.destination?.id ?? original?.destination_id ?? null)
@@ -248,6 +250,17 @@ function submit() {
         <label v-if="flight || advanced" class="col-6">{{ flight ? '도착 일차' : '종료 일차' }}
           <input v-model="draft.end_day_index" class="form-control" type="number" :min="flight ? 1 : draft.day_index || 1" :max="trip.duration_days" required />
         </label>
+        <details v-if="!flight && !advanced" class="col-12" :open="!!draft.local_start_time || !!draft.local_end_time">
+          <summary>시간 직접 정하기 (기본 1시간)</summary>
+          <div class="row g-2 mt-1">
+            <label class="col-6">현지 시작 시각
+              <input v-model="draft.local_start_time" class="form-control" type="time" step="any" />
+            </label>
+            <label class="col-6">현지 종료 시각
+              <input v-model="draft.local_end_time" class="form-control" type="time" step="any" />
+            </label>
+          </div>
+        </details>
         <label v-if="flight || advanced" class="col-6">{{ flight ? '현지 출발 시각' : '현지 시작 시각' }}
           <input v-model="draft.local_start_time" class="form-control" type="time" step="any" />
         </label>
@@ -258,7 +271,8 @@ function submit() {
       <p v-if="flight" class="small text-secondary mb-0">
         출발 시간대 {{ departureZone || '출발 도시 기준' }} · 도착 시간대 {{ arrivalZone || '도착 도시 기준' }}
       </p>
-      <p v-else-if="zone" class="small text-secondary mb-0">{{ zone }} 기준 · 순서는 자동으로 정해요. 시간은 나중에 정해도 괜찮아요.</p>
+      <p v-else-if="zone" class="small text-secondary mb-0">{{ zone }} 기준 · 순서는 자동으로 정해요. 시간을 정하지 않으면 1시간 방문으로 보고, 시작 시각만 넣으면 종료는 1시간 뒤로 정해져요.
+        <strong v-if="impliedEnd" class="d-block">종료 시각은 {{ impliedEnd }}(1시간 뒤)로 자동 입력돼요.</strong></p>
       <details v-if="flight || advanced">
         <summary>같은 현지 시각이 두 번 나타나는 경우</summary>
         <p class="small text-secondary mt-2">서머타임 전환으로 시각이 겹칠 때만 안내받은 UTC 오프셋(분)을 선택해 주세요.</p>

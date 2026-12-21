@@ -49,3 +49,12 @@ export function tripError(error) {
   const fields = error.response?.data?.error?.fields
   return validationMessages(fields).join(' ') || serviceMessage(error)
 }
+
+// A visit with only a start time lasts one hour (capped at the end of the day); the server applies the same rule.
+export function defaultEndTime(start) {
+  const match = /^(\d{2}):(\d{2})/.exec(start ?? '')
+  if (!match) return null
+  const minutes = Number(match[1]) * 60 + Number(match[2]) + 60
+  if (minutes >= 24 * 60) return '23:59'
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}

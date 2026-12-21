@@ -1,41 +1,79 @@
 <script setup>
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
+import CommunitySidebar from './CommunitySidebar.vue'
 const props = defineProps({ section: { type: String, default: 'travel' } })
+const emit = defineEmits(['navigate'])
+const route = useRoute()
+const mainLinks = [
+  ['destinations', '관광지 탐색', 'pin'],
+  ['recommendations', '맞춤 추천', 'compass'],
+  ['favorites', '찜한 여행지', 'heart'],
+  ['transport', '교통편 검색', 'train'],
+  ['trips', '내 여행', 'calendar'],
+  ['community', '커뮤니티', 'users'],
+  ['profile', '마이페이지', 'user'],
+]
 const menus = {
+  home: [
+    ['home', '홈', 'home'],
+    ...mainLinks,
+  ],
+  auth: [
+    ['home', '홈', 'home'],
+    ['login', '로그인', 'user'],
+    ['signup', '회원가입', 'plus'],
+    ...mainLinks,
+  ],
   travel: [
-    ['/trips', '내 여행', 'calendar'],
-    ['/trips/new', '여행 만들기', 'plus'],
-    ['/favorites', '찜한 여행지', 'heart'],
+    ['trips', '내 여행', 'calendar'],
+    ['trip-create', '여행 만들기', 'plus'],
+    ['favorites', '찜한 여행지', 'heart'],
+  ],
+  trip: [
+    ['trip-detail', '여행 일정', 'calendar', ['trip-edit']],
+    ['trip-manual', '직접 일정 작성', 'edit'],
+    ['trip-proposals', '일정 변경 이력', 'note'],
+    ['expenses', '지출 및 예산', 'wallet'],
+    ['visits', '방문 기록', 'pin'],
+    ['trip-analysis', '시간·동선 분석', 'chart'],
+    ['checklist', '준비물', 'check'],
+    ['course-share', '코스 공유', 'route'],
   ],
   explore: [
-    ['/destinations', '관광지 탐색', 'pin'],
-    ['/recommendations', '맞춤 추천', 'compass'],
-    ['/travel-analysis', '여행 취향 분석', 'chart'],
-    ['/favorites', '찜한 여행지', 'heart'],
-  ],
-  profile: [
-    ['/profile', '프로필 관리', 'user'],
-    ['/profile#travel-settings', '여행 설정', 'settings'],
-    ['/trips', '내 여행 목록', 'calendar'],
-    ['/favorites', '저장한 여행지', 'heart'],
+    ['destinations', '관광지 탐색', 'pin', ['destination-detail']],
+    ['recommendations', '맞춤 추천', 'compass'],
+    ['favorites', '찜한 여행지', 'heart'],
+    ['transport', '교통편 검색', 'train'],
   ],
 }
+const labels = { home: '빠른 메뉴', auth: '계정 메뉴', travel: '내 여행 메뉴', trip: '여행 메뉴', explore: '여행 탐색 메뉴' }
 const items = computed(() => menus[props.section] || menus.travel)
+
+function target(name) {
+  if (props.section === 'trip' && name !== 'trips') return { name, params: { id: route.params.id } }
+  return { name }
+}
+
+function follow(event, navigate) {
+  navigate(event)
+  emit('navigate')
+}
 </script>
 <template>
-  <aside class="app-sidebar">
-    <h2 v-if="section === 'profile'" class="h3 mb-4">마이페이지</h2>
-    <nav aria-label="보조 메뉴">
+  <CommunitySidebar v-if="section === 'community'" @navigate="emit('navigate')" />
+  <aside v-else class="app-sidebar">
+    <nav :aria-label="labels[section] || labels.travel">
       <RouterLink
-        v-for="[to, label, icon] in items"
-        :key="to"
-        :to="to"
-        class="sidebar-link"
-        exact-active-class="selected"
-        ><AppIcon :name="icon" />{{ label }}</RouterLink
-      >
+        v-for="[name, label, icon, related = []] in items"
+        :key="name" :to="target(name)" custom v-slot="{ href, navigate, isExactActive }">
+        <a :href="href" class="sidebar-link" :class="{ selected: isExactActive || related.includes(route.name) }"
+          :aria-current="isExactActive ? 'page' : related.includes(route.name) ? 'location' : undefined"
+          @click="follow($event, navigate)">
+          <AppIcon :name="icon" />{{ label }}
+        </a>
+      </RouterLink>
     </nav>
   </aside>
 </template>

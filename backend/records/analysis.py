@@ -36,7 +36,13 @@ def date_range(params):
 
 def visits_in_range(records, start, end):
     # Visit dates refer to the recorded local day, even across the date line.
+    unbounded = start == date.min and end == date.max
     for row in records.order_by().iterator():
+        if row.visited_at is None:
+            # A visit without a time has no known day, so it only counts when no date filter is applied.
+            if unbounded:
+                yield row
+            continue
         day = row.visited_at.astimezone(ZoneInfo(row.timezone)).date()
         if start <= day <= end:
             yield row

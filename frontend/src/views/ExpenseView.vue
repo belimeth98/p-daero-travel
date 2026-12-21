@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -26,18 +27,9 @@ const route = useRoute(),
   label = ref(''),
   money = ref('')
 const codes = ref([]), original = ref(''), manual = ref(''), editing = ref(null)
-const start = ref(''), end = ref(''), applied = ref({}), filterError = ref('')
-const filtered = computed(() => !!(applied.value.start_date || applied.value.end_date))
-function applyPeriod(reset = false) {
-  if (reset) start.value = end.value = ''
-  if (start.value && end.value && start.value > end.value) {
-    filterError.value = '종료일은 시작일과 같거나 이후여야 합니다.'
-    return
-  }
-  filterError.value = ''
-  applied.value = { start_date: start.value || undefined, end_date: end.value || undefined }
-  load()
-}
+// Expenses always cover the whole trip, so there is no period filter.
+const applied = ref({})
+const filtered = computed(() => false)
 const reference = ref(null), checking = ref(false), note = ref(''), formError = ref('')
 const path = computed(() => 'trips/' + route.params.id + '/expenses/')
 const currency = computed(() => trip.value?.base_currency_code || 'KRW')
@@ -191,32 +183,13 @@ watch(() => route.params.id, () => {
   edit()
   original.value = ''
   category.value = ''
-  applyPeriod(true)
+  load()
 }, { immediate: true })
 </script>
 <template>
-  <div class="workspace shell">
-    <aside class="panel">
-      <h2 class="h5">{{ trip?.title || '여행 지출' }}</h2>
-      <p class="small text-secondary">{{ trip?.start_date || '날짜 미정' }}</p>
-      <hr />
-      <nav aria-label="여행 메뉴">
-        <RouterLink class="sidebar-link" :to="`/trips/${route.params.id}`"
-          ><AppIcon name="calendar" />여행 일정</RouterLink
-        ><RouterLink class="sidebar-link" to="/destinations"
-          ><AppIcon name="pin" />관광지</RouterLink
-        ><RouterLink class="sidebar-link" :to="`/trips/${route.params.id}/visits`"
-          ><AppIcon name="pin" />방문 기록</RouterLink
-        ><span class="sidebar-link selected"
-          ><AppIcon name="wallet" />지출 및 예산</span
-        >
-        <hr />
-        <RouterLink to="/trips" class="sidebar-link"
-          >← 내 여행 목록으로</RouterLink
-        >
-      </nav>
-    </aside>
-    <section class="workspace-main">
+  <section class="shell">
+    <TripBreadcrumb :trip-id="route.params.id" current="지출 및 예산" />
+    <section>
       <header class="page-heading">
         <div>
           <h1>지출 및 예산 관리</h1>
@@ -227,17 +200,6 @@ watch(() => route.params.id, () => {
         >
       </header>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
-      <form class="panel d-flex flex-wrap gap-3 align-items-end mb-3" @submit.prevent="applyPeriod()">
-        <label>지출 시작일<input type="date" class="form-control mt-1" v-model="start" /></label>
-        <label>지출 종료일<input type="date" class="form-control mt-1" v-model="end" /></label>
-        <button class="btn btn-primary" :disabled="loading || saving">기간 적용</button>
-        <button type="button" class="btn btn-outline-secondary" :disabled="loading || saving" @click="applyPeriod(true)">전체 기간</button>
-        <span v-if="filterError" role="alert" class="text-danger">{{ filterError }}</span>
-      </form>
-      <p v-if="filtered" class="small text-secondary">
-        {{ applied.start_date || '처음' }} ~ {{ applied.end_date || '마지막' }} 지출입니다.
-        잔액과 사용률은 전체 기간에서 확인하세요.
-      </p>
       <div class="stats-grid">
         <article class="stat-card secondary-tint">
           <AppIcon name="coins" :size="38" />
@@ -467,5 +429,5 @@ watch(() => route.params.id, () => {
         </section>
       </div>
     </section>
-  </div>
+  </section>
 </template>

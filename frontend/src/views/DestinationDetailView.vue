@@ -36,10 +36,14 @@ watch(() => route.params.id, load, { immediate: true })
 <template>
   <section class="container py-5">
     <RouterLink :to="{ path: '/destinations', query: catalogQuery('/destinations', route.query) }" class="text-secondary">← 관광지 둘러보기</RouterLink>
+    <header v-if="loading || error" class="page-heading mt-4"><h1>관광지 상세</h1></header>
     <div v-if="loading" class="state-panel mt-4" role="status">장소를 불러오고 있어요…</div>
     <div v-else-if="error" class="state-panel mt-4" role="alert"><p>{{ error }}</p><button class="btn btn-outline-secondary" @click="load">다시 시도</button></div>
     <article v-else-if="place" class="place-card detail-card mt-4">
-      <p class="eyebrow">{{ place.city_name || '다음 여행지' }}</p><h1>{{ place.name }}</h1>
+      <header>
+        <p class="eyebrow">{{ place.city_name || '다음 여행지' }}</p>
+        <h1>{{ place.name }}</h1>
+      </header>
       <DestinationImage :place="place" variant="detail" />
       <section class="mt-4" aria-label="관광지 소개">
         <h2 class="h5">어떤 곳인가요?</h2>

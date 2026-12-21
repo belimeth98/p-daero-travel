@@ -34,7 +34,10 @@ SYSTEM_PROMPT = (
     "ADD uses a D or M ref. MOVE and REMOVE use an editable I ref. For ADD and MOVE give day_index, sort_order, "
     "start and end local clock times as HH:MM. Use free day/order slots and avoid overlapping occupied times. "
     "Every change needs action and ref. REMOVE has no other fields. Preserve protected items and required places. "
-    "Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
+    "Unless a meal or longer activity clearly needs more time, make each added visit one hour long (end = start + 1 hour). Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
+    "A place with preferred_day should be scheduled on that day; with meal, at a fitting meal time "
+    "(BREAKFAST 07:30-09:30, LUNCH 11:30-14:00, DINNER 17:30-20:00). "
+    "When minimize_walking is true, group places of the same city_slot on the same day and avoid packed days. "
     "Return one to three useful alternatives with at most 12 changes each, or an empty candidates list."
 )
 
@@ -71,6 +74,12 @@ def check_request(trip, request_type, constraints):
     if (any(place.city_id not in cities for place in constraints.manual_places)
             or len(constraints.manual_places) + len(constraints.required_destination_ids) > 12):
         raise serializers.ValidationError({"constraints": "여행 도시의 장소를 최대 12곳까지 선택해 주세요."})
+    if any(place.day_index and place.day_index > trip.duration_days for place in constraints.manual_places):
+        raise serializers.ValidationError({"constraints": "여행 기간 안의 일차를 지정해 주세요."})
+    required = set(constraints.required_destination_ids)
+    if any(hint.destination_id not in required or hint.day_index > trip.duration_days
+           for hint in constraints.day_hints):
+        raise serializers.ValidationError({"constraints": "여행 기간 안의 일차와 선택한 장소를 지정해 주세요."})
     if available_places(trip).filter(pk__in=constraints.required_destination_ids).count() != len(
         constraints.required_destination_ids
     ):
@@ -102,12 +111,15 @@ def generation_context(trip, constraints, items):
         dict.fromkeys(trip.cities.values_list("city_id", flat=True)), 1,
     )}
     # Source names, coordinates, fare data, provider IDs and itinerary notes stay on the server.
+    hints = {hint.destination_id: hint for hint in constraints.day_hints}
     place_data = [
         {"ref": ref, "city_slot": city_slots[place.city_id],
-         "required": place.pk in constraints.required_destination_ids}
+         "required": place.pk in constraints.required_destination_ids,
+         **({"preferred_day": hints[place.pk].day_index, "meal": hints[place.pk].meal} if place.pk in hints else {})}
         for ref, place in zip(place_refs, chosen)
     ]
-    place_data.extend({"ref": f"M{index}", "city_slot": city_slots[place.city_id], "required": True}
+    place_data.extend({"ref": f"M{index}", "city_slot": city_slots[place.city_id], "required": True,
+                       **({"preferred_day": place.day_index, "meal": place.meal} if place.day_index else {})}
                       for index, place in enumerate(constraints.manual_places, 1))
     item_data = [
         {"ref": ref, "city_slot": city_slots.get(item.city_id),
@@ -125,6 +137,7 @@ def generation_context(trip, constraints, items):
                "from_day_index": constraints.from_day_index, "pace": constraints.pace,
                "max_additions_per_day": {"RELAXED": 3, "BALANCED": 5, "ACTIVE": 8}[constraints.pace],
                "not_before": constraints.not_before.isoformat() if constraints.not_before else None,
+               "minimize_walking": constraints.minimize_walking,
                "places": place_data, "items": item_data}
     return context, place_refs, item_refs
 
@@ -197,7 +210,8 @@ def evaluate_candidate(trip, constraints, changes):
         serializer = ItinerarySerializer(
             current, data=fields, partial=current is not None, context={"trip": trip, "check_slot": False},
         )
-        if not serializer.is_valid() or serializer.validated_data["start_at"] == serializer.validated_data["end_at"]:
+        if not serializer.is_valid() or (serializer.validated_data["start_at"] is not None
+                                         and serializer.validated_data["start_at"] == serializer.validated_data["end_at"]):
             candidate.issues.append("INVALID_ITINERARY_TIME_OR_LOCATION")
             continue
         values = serializer.validated_data
@@ -231,6 +245,17 @@ def evaluate_candidate(trip, constraints, changes):
         if not any(item.city_id == place.city_id and item.title == place.name
                    and item.status != Itinerary.Status.CANCELLED for item in candidate.items.values()):
             candidate.issues.append("REQUIRED_MANUAL_PLACE_MISSING")
+    for hint in constraints.day_hints:
+        placed = [item for item in candidate.items.values()
+                  if item.destination_id == hint.destination_id and item.status != Itinerary.Status.CANCELLED]
+        if placed and not any(item.day_index == hint.day_index for item in placed):
+            candidate.warnings.append("DAY_HINT_NOT_MET")
+    for place in constraints.manual_places:
+        if place.day_index and not any(
+            item.city_id == place.city_id and item.title == place.name and item.day_index == place.day_index
+            for item in candidate.items.values() if item.status != Itinerary.Status.CANCELLED
+        ) and any(item.city_id == place.city_id and item.title == place.name for item in candidate.items.values()):
+            candidate.warnings.append("DAY_HINT_NOT_MET")
     validation = validate_schedule(candidate.items.values())
     candidate.issues.extend(conflict["code"] for conflict in validation["conflicts"])
     candidate.warnings.extend(warning["code"] for warning in validation["warnings"])

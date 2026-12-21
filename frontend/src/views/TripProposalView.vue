@@ -1,13 +1,13 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
 import ProposalCandidates from '../components/ProposalCandidates.vue'
-import ProposalPlaces from '../components/ProposalPlaces.vue'
 import TripReplanHistory from '../components/TripReplanHistory.vue'
 import { api } from '../api/client.js'
 import {
-  approveTripProposal, canApproveProposal, cancelTripProposal, effectiveProposalStatus, generateTripProposal,
+  approveTripProposal, canApproveProposal, cancelTripProposal, effectiveProposalStatus,
   getTripProposal, listTripProposals, proposalError, proposalStatuses, proposalTypes,
 } from '../api/tripProposals.js'
 import { allRows } from '../api/viewHelpers.js'
@@ -30,10 +30,9 @@ const detailError = ref('')
 const actionError = ref('')
 const actionNotice = ref('')
 const chosenKey = ref('')
-const showingHistory = ref(false)
+const showingHistory = ref(true)
 const blocked = reactive(new Set())
 const now = ref(Date.now())
-const draft = reactive({ type: 'GENERATE', reason: '', day: 1, budget: '', places: [] })
 const eligible = computed(() => trip.value?.start_date && !['CANCELLED', 'COMPLETED'].includes(trip.value.status))
 const cities = computed(() => [...new Map((trip.value?.cities ?? []).map((city) => [city.city_id, city])).values()])
 const currentItineraries = computed(() => selected.value?.base_plan_version === trip.value?.plan_version ? itineraryMap.value : {})
@@ -141,33 +140,6 @@ async function load(proposalId = selected.value?.id) {
   }
 }
 
-async function generate() {
-  if (!eligible.value || pending.value || loading.value || error.value) return
-  const current = pageRequest
-  const constraints = { from_day_index: draft.day, required_destination_ids: draft.places.map(({ id }) => id) }
-  if (draft.budget.trim()) constraints.budget = draft.budget.trim()
-  operation.value = 'generate'
-  actionError.value = ''
-  actionNotice.value = ''
-  try {
-    const proposal = await generateTripProposal(trip.value.id, trip.value.plan_version, {
-      request_type: draft.type, request_reason: draft.reason.trim(), constraints,
-    })
-    if (current.signal.aborted) return
-    remember(proposal)
-    await openProposal(proposal.id)
-  } catch (e) {
-    if (current.signal.aborted) return
-    if (e.response?.status === 401) await requireLogin()
-    else {
-      actionError.value = proposalError(e)
-      if ([404, 409].includes(e.response?.status)) await load()
-    }
-  } finally {
-    operation.value = ''
-  }
-}
-
 async function decide(action) {
   if (!selected.value || pending.value || loading.value) return
   const proposal = selected.value
@@ -227,8 +199,7 @@ watch(() => route.params.id, () => {
   actionError.value = ''
   actionNotice.value = ''
   blocked.clear()
-  showingHistory.value = false
-  Object.assign(draft, { type: 'GENERATE', reason: '', day: 1, budget: '', places: [] })
+  showingHistory.value = true
   load(null)
 }, { immediate: true })
 
@@ -242,48 +213,26 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="shell py-5" aria-labelledby="proposal-title">
-    <RouterLink class="d-inline-block mb-3" :to="{ name: 'trip-detail', params: { id: route.params.id } }">‹ 여행 일정</RouterLink>
+    <TripBreadcrumb :trip-id="route.params.id" current="일정 변경 이력" />
     <header class="page-heading">
-      <div><h1 id="proposal-title">AI 일정 제안</h1><p v-if="trip">{{ trip.title }}</p></div>
+      <div><h1 id="proposal-title">일정 변경 이력</h1><p v-if="trip">{{ trip.title }}</p></div>
     </header>
     <ApiNotice v-if="!trip || error" :loading="loading" :error="error" @retry="load()" />
     <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
     <p v-if="actionNotice" class="notice-panel" role="status">{{ actionNotice }}</p>
 
-    <div v-if="trip && !error" class="tabs-row mb-3" role="group" aria-label="일정 제안 메뉴">
+    <div v-if="trip && !error" class="tabs-row mb-3" role="group" aria-label="일정 변경 이력 메뉴">
       <button type="button" :disabled="pending" :class="{ selected: !showingHistory }"
-        :aria-pressed="!showingHistory" @click="showingHistory = false">일정 제안</button>
+        :aria-pressed="!showingHistory" @click="showingHistory = false">지난 제안</button>
       <button type="button" :disabled="pending" :class="{ selected: showingHistory }"
-        :aria-pressed="showingHistory" @click="showingHistory = true">변경 이력</button>
+        :aria-pressed="showingHistory" @click="showingHistory = true">반영된 변경</button>
     </div>
 
     <TripReplanHistory v-if="trip && !error && showingHistory" :key="trip.id" :trip-id="trip.id" :cities="cities" @session-expired="requireLogin" />
     <div v-if="trip && !error" v-show="!showingHistory" class="proposal-layout">
-      <section class="panel proposal-options" aria-labelledby="proposal-request">
-        <h2 id="proposal-request" class="h5">새 제안</h2>
-        <p v-if="!eligible" class="small text-secondary">시작일이 있는 진행 가능한 여행에서 제안을 요청할 수 있어요.</p>
-        <form v-else class="mb-4" :aria-busy="pending" @submit.prevent="generate">
-          <fieldset class="d-grid gap-3" :disabled="pending || loading">
-            <label class="d-grid gap-1">요청 유형
-              <select v-model="draft.type" class="form-select">
-                <option v-for="(label, value) in proposalTypes" :key="value" :value="value">{{ label }}</option>
-              </select>
-            </label>
-            <p v-if="draft.type === 'PERSONALIZE'" class="small text-secondary mb-0">공유 코스를 가져와 만든 여행에서 사용할 수 있어요.</p>
-            <label class="d-grid gap-1">요청 사유 (선택)
-              <textarea v-model="draft.reason" class="form-control" rows="3" maxlength="500" />
-            </label>
-            <label class="d-grid gap-1">변경을 시작할 일차
-              <input v-model.number="draft.day" class="form-control" type="number" min="1" :max="trip.duration_days" required />
-            </label>
-            <label class="d-grid gap-1">필수 예산 상한 (선택, {{ trip.base_currency_code }})
-              <input v-model="draft.budget" class="form-control" inputmode="decimal" pattern="[0-9]{1,14}([.][0-9]{1,4})?" />
-            </label>
-            <ProposalPlaces :key="trip.id" v-model="draft.places" :cities="cities" />
-            <button type="submit" class="btn btn-primary">{{ operation === 'generate' ? '제안 생성 중…' : '일정 제안 받기' }}</button>
-          </fieldset>
-        </form>
-        <h2 class="h5">지난 제안</h2>
+      <section class="panel proposal-options" aria-labelledby="proposal-list">
+        <p class="small text-secondary">새 일정은 <RouterLink :to="{ name: 'trip-detail', params: { id: route.params.id }, query: { phase: 'before' }, hash: '#trip-consult' }">AI와 일정 상담</RouterLink>에서 만들어요.</p>
+        <h2 id="proposal-list" class="h5">지난 제안</h2>
         <p v-if="!proposals.length" class="text-secondary small mb-0">저장된 제안이 없어요.</p>
         <ul v-else class="list-unstyled mb-0">
           <li v-for="proposal in proposals" :key="proposal.id">
@@ -323,7 +272,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </template>
-        <p v-else-if="!loading && !detailLoading && !detailError" class="mb-0 text-secondary">제안을 요청하거나 지난 제안을 선택해 주세요.</p>
+        <p v-else-if="!loading && !detailLoading && !detailError" class="mb-0 text-secondary">지난 제안을 선택해 주세요.</p>
       </section>
     </div>
   </section>

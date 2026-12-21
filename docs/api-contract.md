@@ -12,6 +12,7 @@
 - `GET /api/v1/accounts/me/` (FR-ACC-004)은 현재 세션 사용자의 `id`, `username`, `nickname`, `email`, `avatar_url`을 반환한다. 사진이 없으면 `avatar_url`은 `null`이다. `PATCH`는 `nickname`과 `email` 중 전달된 필드만 수정하고 같은 형식의 200 응답을 반환한다. 이메일을 지우려면 빈 문자열을 보낸다. 허용되지 않은 필드나 잘못된 값은 400, 미인증·비활성 계정은 401, PATCH의 CSRF 실패는 403을 반환한다.
 - `GET/PATCH /api/v1/accounts/me/travel-profile/` (FR-ACC-005)은 현재 세션 사용자의 여행 취향을 조회·부분 수정한다. 수정 필드는 `preferred_categories`, `preferred_modes`, `priority`, `departure_country_code`, `base_currency_code`, `default_budget`, `fuel_efficiency_km_per_l`, `fuel_type`이다. 관광 유형은 `ATTRACTION`, `CULTURE`, `LEISURE`이고, 교통수단과 유종은 공통 `Mode`, `FuelType` 코드를 사용한다. 선호 목록의 중복은 처음 나온 순서대로 제거한다. 우선순위는 `BALANCED`, `TIME`, `COST`, `COMFORT`다. 출발 국가는 선택 가능한 코드 또는 `null`이고 기준 통화는 선택 가능한 코드다. 기본값은 선호 목록 `[]`, `BALANCED`, 출발 국가·예산 `null`, 기준 통화 `KRW`, 연비 `"12.000"`, 유종 `GASOLINE`이다. 예산과 연비는 Decimal 문자열로 반환한다. 저장된 행이 없으면 GET은 기본값을 반환하고, 변경 필드가 있는 최초 유효한 PATCH에서 프로필을 저장한다. 기본 통화가 미등록 또는 비활성이고 다른 유효한 통화도 지정하지 않은 최초 저장은 503을 반환한다.
 - `POST /api/v1/accounts/me/deactivation/` (FR-ACC-006)은 본인 세션과 최신 CSRF 토큰으로 현재 `password`와 JSON의 `confirm: true`를 받는다. 성공 시 계정을 비활성화하고 현재 세션을 종료하며 본문 없이 204를 반환한다. 비활성 계정의 기존 세션과 이후 로그인은 401로 거부된다. 잘못된 입력·비밀번호는 400, CSRF 실패는 403, 검증 도중 계정 상태나 비밀번호가 변경되면 409를 반환한다. 계정 비활성화가 현재 적용된 탈퇴 정책이며, 연관 데이터 보존·삭제 세부 기준은 별도 확정 사항이다.
+- `POST /api/v1/accounts/me/password/`는 본인 세션과 최신 CSRF 토큰으로 JSON의 `current_password`, `new_password`를 받아 비밀번호를 변경하고 본문 없이 204를 반환한다. 새 비밀번호는 Django 비밀번호 검증 규칙(`AUTH_PASSWORD_VALIDATORS`)과 현재 비밀번호와 다름을 만족해야 한다. 성공하면 현재 세션은 유지되고 다른 기기의 세션은 종료된다. 잘못된 입력·현재 비밀번호는 400, 미인증은 401, CSRF 실패는 403, 검증 도중 비밀번호가 바뀌었으면 409다. 이메일로 보내는 비밀번호 재설정(분실 시)은 메일 발송 설정이 없어 제공하지 않는다.
 - `PUT /api/v1/accounts/me/avatar/`는 본인 세션과 최신 CSRF 토큰으로 `multipart/form-data`의 `avatar` 파일을 받는다. 5 MiB 및 1,600만 픽셀 이하의 정지 JPEG·PNG·WebP를 받으며, 최대 512×512의 PNG로 저장한다. 성공 시 새 `avatar_url`이 포함된 내 정보와 200을 반환한다. 잘못된 파일·필드는 400, 미인증은 401, CSRF 실패는 403, 동시 교체 충돌은 409다. `GET`은 본인의 현재 사진을 반환하고 사진이 없으면 404를 반환한다. 화면은 `avatar_url`이 `null`이면 기본 아바타를 표시한다.
 - 공통 오류는 `error.code`, `error.message`, `error.fields`, `error.retryable`, `request_id`를 포함한다. 성공 응답 형태는 각 리소스 명세를 따른다.
 
@@ -99,7 +100,8 @@
 
 경로는 `/api/v1/` 기준이다. 목록은 page 및 page_size를 지원한다. 쓰기는 Django 세션과 CSRF가 필요하다.
 
-- GET users/{id}/는 활성 계정의 공개 ID, 닉네임, 팔로워·팔로잉 수, 공개 게시글·코스 수, 본인 및 팔로우 여부만 제공한다. GET posts/와 courses/의 author_id로 공개 목록을 조회한다.
+- GET users/{id}/는 활성 계정의 공개 ID, 닉네임, 프로필 사진 주소(`avatar_url`, 없으면 `null`), 팔로워·팔로잉 수, 공개 게시글·코스 수, 본인 및 팔로우 여부만 제공한다. GET posts/와 courses/의 author_id로 공개 목록을 조회한다.
+- GET users/{id}/avatar/는 활성 계정의 프로필 사진(PNG)을 로그인 없이 제공한다. 사진이 없거나 비활성·없는 계정은 404다. 팔로워·팔로잉 목록에는 사진을 싣지 않는다. 본인용 accounts/me/avatar/는 기존대로 본인에게만 제공한다.
 - PUT/DELETE users/{id}/follow/는 회원 간 팔로우 관계를 생성·해제한다. 자기 팔로우는 400이다. GET users/{id}/followers/ 및 following/은 로그인한 회원에게만 관계 목록을 제공한다. GET posts/?following=true는 팔로잉 소식이다.
 - PUT/DELETE posts/{id}/like/는 공개 글의 좋아요를 처리한다. 게시글은 author_id, like_count, liked를 포함한다. 댓글·코스에도 author_id를 추가했다. 비활성 계정은 공개 조회와 집계에서 제외한다.
 - GET/POST challenges/, GET/PATCH/DELETE challenges/{id}/는 회원 전용이다. 수정·삭제는 작성자만 가능하다. title, description, start_date, end_date, timezone(기본 Asia/Seoul), country_code(선택), target_count와 안내용 goal_type(DISTINCT_VISITS)을 받는다. status에는 UPCOMING, ACTIVE, CLOSED, JOINED, MINE 필터를 지원한다.

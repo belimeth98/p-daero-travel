@@ -124,6 +124,7 @@ function startEditing(comment) {
 <template>
   <section class="shell py-5 discussion">
     <RouterLink :to="backToList" class="text-link">← 커뮤니티 목록</RouterLink>
+    <header v-if="loading || error" class="page-heading mt-4"><h1>게시글 상세</h1></header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
     <template v-if="item && !loading && !error">
       <article class="panel mt-4">
@@ -147,11 +148,13 @@ function startEditing(comment) {
             </button>
           </div>
         </div>
-        <h1 class="mt-4">{{ item.title }}</h1>
-        <p class="text-secondary">
-          <RouterLink :to="'/users/' + item.author_id">{{ item.author_nickname }}</RouterLink>
-          · {{ dateLabel(item.created_at) }}
-        </p>
+        <header class="mt-4">
+          <h1>{{ item.title }}</h1>
+          <p class="text-secondary">
+            <RouterLink :to="'/users/' + item.author_id">{{ item.author_nickname }}</RouterLink>
+            · {{ dateLabel(item.created_at) }}
+          </p>
+        </header>
         <hr />
         <p class="post-body">{{ item.body }}</p>
         <div v-if="item.visibility === 'PUBLIC'" class="mb-3">

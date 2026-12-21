@@ -133,7 +133,7 @@ async function save() {
 onMounted(load)
 </script>
 <template>
-  <div class="travel-preferences profile-grid">
+  <div class="travel-preferences">
     <section id="travel-settings" class="panel travel-settings" aria-labelledby="travel-settings-title">
       <h2 id="travel-settings-title"><AppIcon name="settings" />여행 설정</h2>
       <ApiNotice :loading="loading" :error="loadError" @retry="load" />
@@ -201,44 +201,6 @@ onMounted(load)
         </div>
       </form>
     </section>
-    <div class="d-grid align-content-start gap-4">
-      <section class="panel">
-        <h2><AppIcon name="bell" />알림 설정</h2>
-        <div
-          v-for="label in ['여행 일정 알림', '커뮤니티 알림', '서비스 공지']"
-          :key="label"
-          class="setting-line"
-        >
-          <div>
-            <strong>{{ label }}</strong>
-            <p>알림 기능을 준비하고 있어요.</p>
-          </div>
-          <input
-            type="checkbox"
-            role="switch"
-            class="form-check-input"
-            :aria-label="label"
-            disabled
-          />
-        </div>
-      </section>
-      <section class="panel">
-        <h2><AppIcon name="settings" />서비스 설정</h2>
-        <div class="setting-line">
-          <div>
-            <strong>지역 기반 서비스</strong>
-            <p>현재 위치 사용 기능을 준비하고 있어요.</p>
-          </div>
-          <input
-            type="checkbox"
-            role="switch"
-            class="form-check-input"
-            aria-label="지역 기반 서비스"
-            disabled
-          />
-        </div>
-      </section>
-    </div>
   </div>
 </template>
 

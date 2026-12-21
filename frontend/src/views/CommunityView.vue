@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { communityQuery } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import AppIcon from '../components/AppIcon.vue'
+import CommunitySidebar from '../components/CommunitySidebar.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 
 const auth = useAuthStore()
@@ -54,48 +55,7 @@ watch(() => route.fullPath, load, { immediate: true })
 </script>
 <template>
   <div class="workspace shell">
-    <aside class="app-sidebar">
-      <nav aria-label="게시판">
-        <button
-          v-for="(label, key) in { '': '전체 글', ...boards }"
-          :key="key"
-          class="sidebar-link"
-          :class="{
-            selected:
-              !courses && !filters.mine && !filters.following && (filters.board_type || '') === key,
-          }"
-          @click="filter({ board_type: key || undefined, mine: undefined })"
-        >
-          <AppIcon
-            :name="
-              { REVIEW: 'pin', KNOWHOW: 'compass', FREE: 'users' }[key] ||
-              'note'
-            "
-          />{{ label }}
-        </button>
-        <RouterLink class="sidebar-link" :class="{ selected: courses }" to="/courses">
-          <AppIcon name="route" />공유 코스
-        </RouterLink>
-        <RouterLink class="sidebar-link" to="/challenges">
-          <AppIcon name="flag" />여행 챌린지
-        </RouterLink>
-        <RouterLink v-if="auth.account" class="sidebar-link" :class="{ selected: filters.following }"
-          to="/community?following=true">
-          <AppIcon name="users" />팔로잉 소식
-        </RouterLink>
-        <button
-          v-if="auth.account"
-          class="sidebar-link"
-          :class="{ selected: filters.mine }"
-          @click="filter({ mine: 'true', board_type: undefined })"
-        >
-          <AppIcon name="user" />내가 쓴 글
-        </button>
-        <RouterLink v-if="auth.account" class="sidebar-link" :to="'/users/' + auth.account.id">
-          <AppIcon name="user" />내 공개 프로필
-        </RouterLink>
-      </nav>
-    </aside>
+    <CommunitySidebar />
     <section class="workspace-main">
       <header class="page-heading">
         <div>
