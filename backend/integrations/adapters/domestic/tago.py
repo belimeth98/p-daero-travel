@@ -17,6 +17,7 @@ from .common import AdapterFailure, DomesticAdapter, krw_cost, nonnegative, opti
 KST = ZoneInfo("Asia/Seoul")
 BASE_URL = "https://apis.data.go.kr/1613000"
 PAGE_SIZE = 100
+LOOKUP_PAGE_SIZE = 1000
 MAX_PAGES = 5
 TAGO_POLICY = ProviderPolicy(
     persist_fields=frozenset({
@@ -64,6 +65,9 @@ DOMESTIC_FLIGHT = TagoService("DmstcFlightNvgInfo", Mode.FLIGHT, LocationType.AI
                               "GetFlightOpratInfoList", "airportid", "airportnm", "depAirportId",
                               "arrAirportId", "economycharge", ServiceType.DOMESTIC_FLIGHT)
 
+SERVICE_KEYS = {TRAIN: "TAGO_TRAIN", EXPRESS_BUS: "TAGO_EXPRESS_BUS", INTERCITY_BUS: "TAGO_INTERCITY_BUS",
+                DOMESTIC_FLIGHT: "TAGO_DOMESTIC_FLIGHT"}
+
 
 @dataclass(frozen=True)
 class StopQuery:
@@ -93,7 +97,7 @@ class TagoAdapter(DomesticAdapter):
             params = {"terminalNm": name} if name else {}
         else:
             params = {}
-        rows, warnings = self.rows(self.service.lookup_operation, params)
+        rows, warnings = self.rows(self.service.lookup_operation, params, page_size=LOOKUP_PAGE_SIZE)
         locations = []
         for row in rows:
             external_id = text_field(row[self.service.lookup_id])
@@ -141,17 +145,17 @@ class TagoAdapter(DomesticAdapter):
         return list({option.option_id: option for option in options}.values()), warnings
 
     def reference(self, location):
-        if (location.provider != self.provider or location.location_type != self.service.location_type
+        if (location.provider not in {self.provider, SERVICE_KEYS[self.service]} or location.location_type != self.service.location_type
                 or location.country_code not in {None, "KR"}
                 or re.fullmatch(r"[A-Za-z0-9_-]{1,50}", location.external_id or "") is None):
             raise AdapterFailure(ErrorCode.INVALID_REQUEST, message="해당 TAGO 역·터미널·공항 ID를 보내 주세요.")
         return location.external_id
 
-    def rows(self, operation, params):
+    def rows(self, operation, params, *, page_size=PAGE_SIZE):
         rows = []
         for page in range(1, MAX_PAGES + 1):
             payload = self.client.request(f"{BASE_URL}/{self.service.resource}/{operation}", params={
-                "serviceKey": self.key, "_type": "json", "pageNo": page, "numOfRows": PAGE_SIZE, **params,
+                "serviceKey": self.key, "_type": "json", "pageNo": page, "numOfRows": page_size, **params,
             })
             if "OpenAPI_ServiceResponse" in payload:
                 tago_error(payload["OpenAPI_ServiceResponse"]["cmmMsgHeader"]["returnReasonCode"])
@@ -174,7 +178,7 @@ class TagoAdapter(DomesticAdapter):
             if not isinstance(batch, list) or (not batch and total is not None and total > len(rows)):
                 raise AdapterFailure(ErrorCode.INVALID_RESPONSE)
             rows.extend({key.lower(): value for key, value in row.items()} for row in batch)
-            if (total is not None and len(rows) >= total) or (total is None and len(batch) < PAGE_SIZE):
+            if (total is not None and len(rows) >= total) or (total is None and len(batch) < page_size):
                 return rows, []
         return rows, ["TAGO_RESULTS_TRUNCATED"]
 

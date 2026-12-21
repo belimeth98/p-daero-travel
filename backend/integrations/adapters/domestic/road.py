@@ -11,6 +11,8 @@ ROUTE_FIELDS = frozenset({"distance_m", "duration_sec", "mode", "verification_st
 ROAD_POLICIES = {
     "KAKAO_MOBILITY": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs", "fuel_estimate", "total_cost"},
                                      calculation_fields=frozenset({"distance_m", "costs"})),
+    "KAKAO_TAXI": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs"},
+                                 calculation_fields=frozenset({"distance_m", "costs"})),
     "TMAP": ProviderPolicy(display_fields=ROUTE_FIELDS),
     "ODSAY": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs", "transfer_count"}),
 }
@@ -44,6 +46,10 @@ class KakaoMobilityAdapter(RoadAdapter):
     mode = Mode.CAR
     url = "https://apis-navi.kakaomobility.com/v1/directions"
 
+    def route_cost(self, summary):
+        return krw_cost(nonnegative((summary.get("fare") or {}).get("toll")), CostType.TOLL, CostBasis.GROUP,
+                        self.provider, amount_status=AmountStatus.PROVIDED, price_kind=PriceKind.ESTIMATE)
+
     def directions(self, query, start, end, now):
         payload = self.client.request(self.url, params={
             "origin": f"{start.longitude},{start.latitude}",
@@ -62,14 +68,22 @@ class KakaoMobilityAdapter(RoadAdapter):
             if code != 0:
                 raise AdapterFailure(ErrorCode.UPSTREAM_ERROR)
             summary = route["summary"]
-            toll = krw_cost(nonnegative((summary.get("fare") or {}).get("toll")), CostType.TOLL, CostBasis.GROUP,
-                            self.provider, amount_status=AmountStatus.PROVIDED, price_kind=PriceKind.ESTIMATE)
+            cost = self.route_cost(summary)
             options.append(self.option(query, now, index, distance=whole_number(summary["distance"]),
-                                       duration=whole_number(summary["duration"]), costs=[toll],
-                                       verification_status=VerificationStatus.VERIFIED if toll.amount is not None
+                                       duration=whole_number(summary["duration"]), costs=[cost],
+                                       verification_status=VerificationStatus.VERIFIED if cost.amount is not None
                                        else VerificationStatus.PARTIAL))
         warnings = ["CURRENT_ROAD_ESTIMATE"] if query.departure_at is not None else []
         return options, warnings
+
+
+class KakaoTaxiAdapter(KakaoMobilityAdapter):
+    """Use the provider's taxi estimate, independently of the legacy driving/fuel flow."""
+    mode = Mode.TAXI
+
+    def route_cost(self, summary):
+        return krw_cost(nonnegative((summary.get("fare") or {}).get("taxi")), CostType.FARE, CostBasis.GROUP,
+                        self.provider, amount_status=AmountStatus.PROVIDED, price_kind=PriceKind.ESTIMATE)
 
 
 class TmapWalkingAdapter(RoadAdapter):
@@ -111,6 +125,9 @@ class OdsayTransitAdapter(RoadAdapter):
             if isinstance(error, list) and error:
                 error = error[0]
             code = str(error["code"])
+            message = str(error.get("message") or error.get("msg") or "")
+            if "apikeyauthfailed" in message.casefold():
+                raise AdapterFailure(ErrorCode.AUTH_ERROR, upstream_code=code)
             if code == "-98":
                 return [], ["WALK_SEARCH_SUGGESTED"]
             if code == "-99":

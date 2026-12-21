@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from destinations.catalog import CATEGORIES, DETAIL_POLICIES, catalog_policy
+from destinations.city_names import canonical_city_name
 from destinations.enrichment import distance_km
 from destinations.models import City, Destination
 from destinations.standards import fingerprint
@@ -76,7 +77,8 @@ class Command(BaseCommand):
                 city_key=tuple(row['city']); city=cities.get(city_key)
                 if city is None:
                     if city_key[0]!='KR' or not row.get('_city_name'): raise CommandError('도시 참조가 없습니다.')
-                    city=City(country_id='KR',city_key=city_key[1],name_ko=row['_city_name'],
+                    city=City(country_id='KR',city_key=city_key[1],
+                              name_ko=canonical_city_name('KR',city_key[1],row['_city_name'],row.get('_province')),
                               admin_area=row.get('_province'),timezone='Asia/Seoul')
                     city.full_clean(); city.save(); cities[city_key]=city; new_cities.add(city.pk)
                 place=by_identity.get((proposed.provider,proposed.external_id))

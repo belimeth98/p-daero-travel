@@ -64,6 +64,25 @@ class DomesticTagoTests(SimpleTestCase):
                 self.assertIsNone(option.schedule.service_ref)
                 self.assertEqual(option.transport_service_type, expected_type)
 
+    def test_large_intercity_reference_list_is_complete_without_changing_timetable_paging(self):
+        locations = [{"terminalid": f"TEST_{index}", "terminalnm": f"테스트터미널{index}"} for index in range(2601)]
+        self.stub.request.side_effect = [envelope(locations[:1000], total=2601),
+                                         envelope(locations[1000:2000], total=2601),
+                                         envelope(locations[2000:], total=2601)]
+        result = TagoAdapter("synthetic", INTERCITY_BUS, client=self.stub).lookup(StopQuery())
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(len(result.data), 2601)
+        self.assertEqual(result.warnings, [])
+        calls = self.stub.request.call_args_list
+        self.assertEqual([call.kwargs["params"]["pageNo"] for call in calls], [1, 2, 3])
+        self.assertTrue(all(call.kwargs["params"]["numOfRows"] == 1000 for call in calls))
+        self.stub.reset_mock()
+        self.stub.request.side_effect = None
+        self.stub.request.return_value = envelope([])
+        result = TagoAdapter("synthetic", EXPRESS_BUS, client=self.stub).fetch(scheduled_query(EXPRESS_BUS))
+        self.assertTrue(result.ok)
+        self.assertEqual(self.stub.request.call_args.kwargs["params"]["numOfRows"], 100)
+
     def test_flight_zero_is_unknown_and_future_intercity_is_unsupported(self):
         self.stub.request.return_value = envelope({
             "depPlandTime": 202701051400, "arrPlandTime": 202701051520, "economyCharge": 0,
