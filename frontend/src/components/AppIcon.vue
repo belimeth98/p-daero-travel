@@ -55,6 +55,7 @@ const paths = {
   close: ['m5 5 14 14M19 5 5 19'],
   mountain: ['m1 21 8-17 6 10 3-6 5 13H1Z'],
   menu: ['M3 5h18M3 12h18M3 19h18'],
+  external: ['M14 4h6v6M20 4 10 14', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
 }
 </script>
 <template>

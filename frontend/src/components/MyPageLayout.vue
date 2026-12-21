@@ -12,12 +12,6 @@ const auth = useAuthStore()
     <aside class="profile-sidebar" aria-labelledby="mypage-title">
       <h2 id="mypage-title">마이페이지</h2>
       <nav class="profile-menu" aria-label="마이페이지 메뉴">
-        <RouterLink class="profile-menu-item" to="/travel-analysis">
-          <AppIcon name="chart" :size="22" />여행 취향 분석
-        </RouterLink>
-        <RouterLink class="profile-menu-item" to="/challenges?status=JOINED">
-          <AppIcon name="flag" :size="22" />내 챌린지
-        </RouterLink>
         <RouterLink class="profile-menu-item" :to="{ name: 'profile' }">
           <span class="profile-icon profile-icon-person" aria-hidden="true"></span>
           프로필 관리
@@ -33,6 +27,15 @@ const auth = useAuthStore()
         <RouterLink class="profile-menu-item profile-saved-link" :to="{ name: 'favorites' }">
           <span class="profile-icon profile-icon-bookmark" aria-hidden="true"></span>
           저장한 여행지
+          <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink class="profile-menu-item" to="/travel-analysis">
+          <AppIcon name="chart" :size="22" />여행 취향 분석
+          <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink class="profile-menu-item" to="/challenges?status=JOINED">
+          <AppIcon name="flag" :size="22" />내 챌린지
+          <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
         </RouterLink>
       </nav>
     </aside>
@@ -85,6 +88,12 @@ const auth = useAuthStore()
 
 .profile-menu-item.router-link-exact-active {
   font-weight: 700;
+}
+
+.profile-menu-go {
+  margin-left: auto;
+  flex: none;
+  color: var(--pdaero-muted);
 }
 
 .profile-saved-link {
