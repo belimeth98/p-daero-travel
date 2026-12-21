@@ -4,8 +4,15 @@ from .proposal_views import (
     ProposalApprovalView, ProposalCancellationView, ProposalCollectionView, ProposalDetailView, ReplanHistoryView,
 )
 from .views import ChatMessageView, ChatSessionDetailView, ChatSessionListView
+from .guide import GuideView, GuidePlacesView, GuideRecommendationView, GuideProposalView
+from .guide_places import GuidePlaceSearchView
 
 urlpatterns = [
+    path("trips/<int:tid>/guide/place-search/", GuidePlaceSearchView.as_view(), name="trip-guide-place-search"),
+    path("trips/<int:tid>/guide/", GuideView.as_view(), name="trip-guide"),
+    path("trips/<int:tid>/guide/places/", GuidePlacesView.as_view(), name="trip-guide-places"),
+    path("trips/<int:tid>/guide/recommendations/", GuideRecommendationView.as_view(), name="trip-guide-recommendations"),
+    path("trips/<int:tid>/guide/proposals/", GuideProposalView.as_view(), name="trip-guide-proposal"),
     path("ai/sessions/", ChatSessionListView.as_view(), name="ai-session-list"),
     path("ai/sessions/<int:pk>/", ChatSessionDetailView.as_view(), name="ai-session-detail"),
     path("ai/sessions/<int:pk>/messages/", ChatMessageView.as_view(), name="ai-session-messages"),

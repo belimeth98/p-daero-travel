@@ -85,3 +85,22 @@ class AIProposal(models.Model):
                 name="ai_proposal_approval_fields",
             ),
         ]
+
+
+class TripGuide(models.Model):
+    """User-owned preparation answers, independent of the actual travel plan."""
+
+    trip = models.OneToOneField("trips.Trip", on_delete=models.CASCADE, related_name="guide")
+    purpose = models.CharField(max_length=8, default="GENERATE", choices=[("GENERATE", "여행 준비"), ("REPLAN", "남은 일정 조정")])
+    step = models.PositiveSmallIntegerField(default=0)
+    answers = models.JSONField(default=dict)
+    skipped_steps = models.JSONField(default=list)
+    paused = models.BooleanField(default=False)
+    finished = models.BooleanField(default=False)
+    revision = models.PositiveBigIntegerField(default=0)
+    last_proposal = models.ForeignKey(AIProposal, null=True, blank=True, on_delete=models.SET_NULL, related_name="guides")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "trip_guide"
+        constraints = [models.CheckConstraint(condition=Q(step__gte=0, step__lte=3), name="trip_guide_step_range")]

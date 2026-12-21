@@ -1,5 +1,7 @@
 <script setup>
 import TripExtras from '../components/TripExtras.vue'
+import TripGuide from '../components/TripGuide.vue'
+import { phaseLabels, phaseFromQuery, suggestedPhase, tripDay } from '../api/tripGuide.js'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -13,6 +15,7 @@ import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
+const props = defineProps({ manualPage: Boolean })
 const router = useRouter()
 const auth = useAuthStore()
 const route = useRoute(),
@@ -29,9 +32,29 @@ const route = useRoute(),
   tripActionError = ref(''),
   tripConflict = ref(false)
 const filterCity = ref('')
+const phase = ref('before')
+const manual = computed(() => props.manualPage)
+const duringGuide = ref(false)
+const today = computed(() => trip.value ? tripDay(trip.value) : null)
+const todayItems = computed(() => items.value.filter(item => item.status !== 'CANCELLED'
+  && item.day_index <= today.value && item.end_day_index >= today.value))
+
+function choosePhase(value) {
+  if (writingPlan.value) return
+  router.replace({ query: { ...route.query, phase: value } })
+}
+
+function manualTarget() {
+  return { name: 'trip-manual', params: { id: route.params.id }, query: { phase: phase.value } }
+}
+function aiTarget() {
+  return { name: 'trip-detail', params: { id: route.params.id }, query: { phase: phase.value } }
+}
 const editingSchedule = ref(false)
 const schedulePanel = ref(null)
+const scheduleDialog = ref(null)
 const editingFlight = ref(false)
+const editingFixed = ref(false)
 const draftItem = ref(null)
 const flightDetail = ref(null)
 const flightError = ref('')
@@ -123,17 +146,23 @@ async function showTransport() {
   linkedInfo.value?.scrollIntoView({ block: 'nearest' })
 }
 
-async function openSchedule(item = null, place = null, flight = false) {
+async function openSchedule(item = null, place = null, flight = false, fixed = false) {
   if (writingPlan.value || deleting.value || scheduleConflict.value) return
   scheduleError.value = ''
   removingItem.value = null
   draftItem.value = item
   selectedPlace.value = place
   editingFlight.value = flight
+  editingFixed.value = fixed
   editingSchedule.value = true
   await nextTick()
-  schedulePanel.value?.focus({ preventScroll: true })
-  schedulePanel.value?.scrollIntoView({ block: 'nearest' })
+  if (!manual.value) {
+    scheduleDialog.value?.showModal()
+    scheduleDialog.value?.querySelector('input, select, button')?.focus()
+  } else {
+    schedulePanel.value?.focus({ preventScroll: true })
+    schedulePanel.value?.scrollIntoView({ block: 'nearest' })
+  }
 }
 
 function startFromPlace() {
@@ -147,10 +176,11 @@ function clearPlaceEntry() {
   incomingPlace.value = null
   selectedPlace.value = null
   placeEntryError.value = ''
-  if (destination) router.replace({ name: 'trip-detail', params: { id: route.params.id }, query })
+  if (destination) router.replace({ name: manual.value ? 'trip-manual' : 'trip-detail', params: { id: route.params.id }, query })
 }
 
 function closeSchedule() {
+  scheduleDialog.value?.close()
   editingSchedule.value = false
   if (selectedPlace.value) clearPlaceEntry()
 }
@@ -255,7 +285,7 @@ function applyCityChange({ removed, visit, version }) {
   scheduleReport.value = null
 }
 async function requireLogin() {
-  if (route.name !== 'trip-detail') return
+  if (!['trip-detail', 'trip-manual'].includes(route.name)) return
   auth.account = null
   await router.replace(tripLoginTarget(route))
 }
@@ -372,8 +402,23 @@ watch(() => route.params.id, load, { immediate: true })
 watch(() => route.query.destination, (value) => {
   if (tripDestinationQuery(value).destination && trip.value) load()
 })
+watch(manual, () => { closeSchedule(); removingItem.value = null })
 watch(selected, loadFlight)
 watch([trip, () => trip.value?.plan_version], loadSegments)
+watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual], () => {
+  if (!trip.value) return
+  const nextPhase = phaseFromQuery(route.query.phase) || suggestedPhase(trip.value)
+  if (phase.value !== nextPhase) {
+    phase.value = nextPhase
+    duringGuide.value = false
+    editingSchedule.value = false
+  }
+  if (route.query.manual === '1' && !manual.value) router.replace(manualTarget())
+  if (phase.value === 'during' && today.value >= 1 && today.value <= trip.value.duration_days) {
+    selectedDay.value = today.value
+    selected.value = todayItems.value[0] || null
+  }
+}, { immediate: true })
 </script>
 <template>
   <section class="shell py-5">
@@ -389,11 +434,13 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         <span v-if="trip" class="status-tag" :class="trip.status">{{ tripStatuses[trip.status] }}</span>
       </div>
       <div v-if="trip" class="page-heading-actions flex-wrap">
-        <RouterLink class="btn btn-outline-secondary" :to="{ name: 'course-share', params: { id: trip.id } }">
+        <RouterLink v-if="manual" class="btn btn-guide-outline" :to="aiTarget()">AI 추천으로 돌아가기</RouterLink>
+        <button v-else type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" @click="router.push(manualTarget())">직접 작성</button>
+        <RouterLink v-if="phase === 'after' || manual" class="btn btn-outline-secondary" :to="{ name: 'course-share', params: { id: trip.id } }">
           <AppIcon name="route" />공유하기</RouterLink
-        ><RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
+        ><RouterLink v-if="manual" :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
           <AppIcon name="edit" />여행 수정</RouterLink
-        ><button type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan || scheduleConflict" @click="confirmingDelete = true">여행 삭제</button>
+        ><button v-if="manual" type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan || scheduleConflict" @click="confirmingDelete = true">여행 삭제</button>
       </div>
     </header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />
@@ -418,9 +465,36 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         <button type="button" class="btn btn-outline-secondary btn-sm" @click="clearPlaceEntry">닫기</button>
       </div>
     </div>
-    <TripExtras v-if="trip && !loading" :key="trip.id" :id="trip.id" />
-    <div v-if="trip && !loading" class="trip-detail-grid">
-      <aside class="trip-side">
+    <template v-if="trip && !loading">
+      <p class="small text-secondary">{{ trip.start_date ? `${trip.start_date} ~ ${trip.end_date}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명 · {{ amount(trip.budget, trip.base_currency_code) }}</p>
+      <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
+        <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
+      </nav>
+      <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
+      <TripGuide v-if="!manual && phase === 'before'" :key="`${trip.id}-prepare`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @manual="openSchedule(null, null, false, true)" @flight="openSchedule(null, null, true)" @session-expired="requireLogin" />
+      <section v-if="!manual && phase === 'during'" class="panel mb-4" aria-labelledby="today-title">
+        <h2 id="today-title">오늘 여행에 집중해요</h2>
+        <p>{{ today >= 1 && today <= trip.duration_days ? `여행 ${today}일차 · 예정된 일정 ${todayItems.length}개` : '현재 날짜가 여행 기간 밖이에요. 일차를 선택해 일정을 확인할 수 있어요.' }}</p>
+        <div class="d-flex gap-2 flex-wrap mt-3">
+          <RouterLink class="btn btn-guide-primary" :to="`/trips/${trip.id}/visits`">다녀온 장소 기록</RouterLink>
+          <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/expenses`">지출 기록</RouterLink>
+          <button type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" :aria-expanded="duringGuide" @click="duringGuide = !duringGuide">{{ duringGuide ? 'AI 조정 안내 닫기' : '일정이 밀렸어요 · AI와 조정' }}</button>
+        </div>
+        <p class="small text-secondary mt-3 mb-0">방문 기록과 지출은 실제 경험으로 남겨요. 기존 계획은 자동으로 완료 처리하지 않아요.</p>
+      </section>
+      <TripGuide v-if="!manual && phase === 'during' && duringGuide" :key="`${trip.id}-replan`" purpose="REPLAN" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @manual="openSchedule()" @flight="openSchedule(null, null, true)" @session-expired="requireLogin" />
+      <section v-if="!manual && phase === 'after'" class="panel mb-4" aria-labelledby="review-title">
+        <h2 id="review-title">다녀온 여행을 정리해요</h2><p class="text-secondary">남겨 둔 기록을 확인하고 빠진 내용만 보완해 보세요. 공유할 코스는 따로 고를 수 있어요.</p>
+        <div class="trip-review-actions">
+          <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/visits`">방문 기록 보완</RouterLink>
+          <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/expenses`">지출 정리</RouterLink>
+          <RouterLink class="btn btn-guide-outline" :to="{ name: 'trip-analysis', params: { id: trip.id } }">시간·동선 분석</RouterLink>
+          <RouterLink class="btn btn-guide-primary" :to="{ name: 'course-share', params: { id: trip.id } }">공개할 코스 고르기</RouterLink>
+        </div>
+      </section>
+    </template>
+    <div v-if="trip && !loading && (phase !== 'after' || manual) && (items.length || manual)" class="trip-workspace">
+      <aside v-if="manual" class="trip-manual-tools">
         <div class="panel">
           <dl>
             <dd>
@@ -440,10 +514,10 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         </div>
         <TripCitiesPanel :trip="trip" v-model:busy="writingPlan" :disabled="deleting || tripConflict || scheduleConflict"
           @updated="applyCityChange" @session-expired="requireLogin" @reload="load" />
-        <nav class="app-sidebar" aria-label="여행 메뉴">
+        <nav class="app-sidebar" aria-label="직접 작성 메뉴">
           <RouterLink
             class="sidebar-link selected"
-            :to="`/trips/${route.params.id}`"
+            :to="manualTarget()"
             ><AppIcon name="calendar" />일정 관리</RouterLink
           ><button type="button" class="sidebar-link w-100 border-0 bg-transparent text-start" :disabled="writingPlan"
             @click="showTransport"><AppIcon name="train" />교통편</button>
@@ -468,10 +542,10 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
             </RouterLink>
         </nav>
       </aside>
-      <section class="panel">
+      <section class="panel" :class="{ 'schedule-only': !selected && !editingSchedule }">
         <div class="section-heading">
           <h2>여행 일정</h2>
-          <div class="d-flex gap-2 flex-wrap">
+          <div v-if="manual" class="d-flex gap-2 flex-wrap">
             <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }" class="btn btn-outline-secondary btn-sm">AI 일정 제안</RouterLink>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="checkingSchedule || writingPlan || deleting || !items.length"
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
@@ -548,16 +622,16 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
           <p v-if="!filteredItems.some((item) => item.day_index === day)" class="text-secondary mt-3 mb-0">등록된 일정이 없어요.</p>
         </div>
       </section>
-      <section v-if="editingSchedule" ref="schedulePanel" class="panel" tabindex="-1">
+      <section v-if="manual && editingSchedule" ref="schedulePanel" class="panel" tabindex="-1">
         <TripItineraryForm
           :key="`${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? selectedPlace?.id ?? 'new'}`"
           :trip="trip" :items="items" :item="draftItem"
-          :destination="selectedPlace" :flight="editingFlight" :initial-day="selectedDay || 1"
+          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1"
           :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
           @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
         />
       </section>
-      <section v-else class="panel">
+      <section v-else-if="selected" class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
           <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
           <div v-else class="map-placeholder">
@@ -594,7 +668,7 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
           </dl>
           <RouterLink v-if="selected.destination_id" class="d-inline-block mb-3"
             :to="{ name: 'destination-detail', params: { id: selected.destination_id } }">연결된 관광지 보기</RouterLink>
-          <div v-if="!removingItem" class="d-flex flex-wrap gap-2">
+          <div v-if="manual && !removingItem" class="d-flex flex-wrap gap-2">
             <button v-if="selected.kind !== 'FLIGHT'" type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict"
               @click="openSchedule(selected)">일정 수정</button>
             <button v-else type="button" class="btn btn-outline-secondary btn-sm" :disabled="!flightDetail || writingPlan || deleting || scheduleConflict"
@@ -619,7 +693,7 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         <p v-if="scheduleError && !editingSchedule" class="alert alert-danger mt-3" role="alert">{{ scheduleError }}</p>
         <button v-if="scheduleConflict" type="button" class="btn btn-outline-secondary" @click="load">최신 정보 불러오기</button>
         <hr />
-        <section ref="linkedInfo" tabindex="-1" aria-labelledby="trip-linked-info">
+        <section v-if="manual" ref="linkedInfo" tabindex="-1" aria-labelledby="trip-linked-info">
           <h3 id="trip-linked-info">연계 정보</h3>
           <div class="d-flex gap-2 flex-wrap my-3">
             <span class="btn btn-primary btn-sm" aria-current="true">교통편</span>
@@ -636,5 +710,34 @@ watch([trip, () => trip.value?.plan_version], loadSegments)
         </section>
       </section>
     </div>
+    <dialog v-if="trip && !manual && editingSchedule" ref="scheduleDialog" class="panel appointment-dialog" aria-labelledby="appointment-dialog-title" @cancel.prevent="!writingPlan && closeSchedule()">
+      <h2 id="appointment-dialog-title" class="visually-hidden">{{ editingFlight ? '확정 항공편 등록' : '약속 직접 등록' }}</h2>
+      <TripItineraryForm
+        :key="`modal-${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? 'new'}`"
+        :trip="trip" :items="items" :item="draftItem" :destination="selectedPlace"
+        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1"
+        :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
+        @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
+      />
+    </dialog>
   </section>
 </template>
+
+<style scoped>
+.appointment-dialog { width: min(42rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto; border: 1px solid var(--line); }
+.appointment-dialog::backdrop { background: rgb(20 32 44 / 40%); }
+:global(body:has(.appointment-dialog[open])) { overflow: hidden; }
+.trip-phase-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0 1.5rem; }
+.trip-phase-tabs button { border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--white); padding: 1rem .5rem; }
+.trip-phase-tabs button.selected { background: var(--accent); border-color: var(--primary); }
+.trip-phase-tabs small { display: block; margin-top: .3rem; color: var(--muted); }
+.trip-workspace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+.trip-workspace > *, .trip-manual-tools > * { min-width: 0; overflow-wrap: anywhere; }
+.schedule-only { grid-column: 1 / -1; }
+.trip-manual-tools { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.trip-manual-tools .panel { margin: 0; }
+.trip-manual-tools .app-sidebar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.trip-manual-tools .sidebar-link { width: auto !important; }
+.trip-review-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+@media (max-width: 767px) { .trip-workspace, .trip-manual-tools { grid-template-columns: minmax(0, 1fr); } .trip-phase-tabs { gap: .4rem; } .trip-manual-tools .app-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

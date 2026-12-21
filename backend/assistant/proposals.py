@@ -24,16 +24,17 @@ from trips.versioning import PlanConflict
 
 from .chat import request_reply
 from .models import AIProposal
-from .proposal_schema import Constraints, ModelOutput
+from .proposal_schema import Constraints, ManualPlace, ModelOutput
 
 
 PROPOSAL_TTL = timedelta(minutes=30)
 MAX_PLACES = 18
 SYSTEM_PROMPT = (
     "Return JSON only: {\"candidates\":[{\"changes\":[...]}]}. Use only the opaque refs supplied. "
-    "ADD uses a D ref. MOVE and REMOVE use an editable I ref. For ADD and MOVE give day_index, sort_order, "
+    "ADD uses a D or M ref. MOVE and REMOVE use an editable I ref. For ADD and MOVE give day_index, sort_order, "
     "start and end local clock times as HH:MM. Use free day/order slots and avoid overlapping occupied times. "
     "Every change needs action and ref. REMOVE has no other fields. Preserve protected items and required places. "
+    "Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
     "Return one to three useful alternatives with at most 12 changes each, or an empty candidates list."
 )
 
@@ -49,9 +50,10 @@ def eligible_trip(trip):
     return trip.start_date is not None and trip.status not in (Trip.Status.COMPLETED, Trip.Status.CANCELLED)
 
 
-def editable(item, first_day):
+def editable(item, first_day, not_before=None):
     return (item.status == Itinerary.Status.PLANNED and not item.is_fixed
-            and item.kind != Itinerary.Kind.FLIGHT and item.day_index >= first_day)
+            and item.kind != Itinerary.Kind.FLIGHT and item.day_index >= first_day
+            and (not_before is None or (item.start_at is not None and item.start_at >= not_before)))
 
 
 def available_places(trip):
@@ -65,6 +67,10 @@ def check_request(trip, request_type, constraints):
         raise serializers.ValidationError({"request_type": "가져온 여행에서 개인화를 요청해 주세요."})
     if constraints.from_day_index > trip.duration_days:
         raise serializers.ValidationError({"constraints": "여행 기간 안의 시작 일차를 선택해 주세요."})
+    cities = set(trip.cities.values_list("city_id", flat=True))
+    if (any(place.city_id not in cities for place in constraints.manual_places)
+            or len(constraints.manual_places) + len(constraints.required_destination_ids) > 12):
+        raise serializers.ValidationError({"constraints": "여행 도시의 장소를 최대 12곳까지 선택해 주세요."})
     if available_places(trip).filter(pk__in=constraints.required_destination_ids).count() != len(
         constraints.required_destination_ids
     ):
@@ -75,7 +81,10 @@ def generation_context(trip, constraints, items):
     rows = available_places(trip)
     required_places = list(rows.filter(pk__in=constraints.required_destination_ids).order_by("pk"))
     profile = getattr(trip.user, "travel_profile", None)
-    categories = profile.preferred_categories if profile else []
+    categories = constraints.preferred_categories or (profile.preferred_categories if profile else [])
+    if constraints.preferred_categories:
+        from django.db.models import Q
+        rows = rows.filter(Q(category_code__in=categories) | Q(pk__in=constraints.required_destination_ids))
     groups = defaultdict(deque)
     for place in rows.exclude(pk__in=constraints.required_destination_ids).order_by("pk"):
         groups[(place.city_id, place.category_code)].append(place)
@@ -98,8 +107,11 @@ def generation_context(trip, constraints, items):
          "required": place.pk in constraints.required_destination_ids}
         for ref, place in zip(place_refs, chosen)
     ]
+    place_data.extend({"ref": f"M{index}", "city_slot": city_slots[place.city_id], "required": True}
+                      for index, place in enumerate(constraints.manual_places, 1))
     item_data = [
-        {"ref": ref, "editable": editable(item, constraints.from_day_index), "day_index": item.day_index,
+        {"ref": ref, "city_slot": city_slots.get(item.city_id),
+         "editable": editable(item, constraints.from_day_index, constraints.not_before), "day_index": item.day_index,
          "end_day_index": item.end_day_index, "sort_order": item.sort_order,
          "start": item.local_start_time.isoformat() if item.local_start_time else None,
          "end": item.local_end_time.isoformat() if item.local_end_time else None,
@@ -107,7 +119,13 @@ def generation_context(trip, constraints, items):
         for ref, item in zip(item_refs, items)
     ]
     context = {"duration_days": trip.duration_days, "party_size": trip.party_size,
-               "from_day_index": constraints.from_day_index, "places": place_data, "items": item_data}
+               "start_date": trip.start_date.isoformat() if trip.start_date else None,
+               "city_timezones": {city_slots[visit.city_id]: visit.city.timezone
+                                  for visit in trip.cities.select_related("city")},
+               "from_day_index": constraints.from_day_index, "pace": constraints.pace,
+               "max_additions_per_day": {"RELAXED": 3, "BALANCED": 5, "ACTIVE": 8}[constraints.pace],
+               "not_before": constraints.not_before.isoformat() if constraints.not_before else None,
+               "places": place_data, "items": item_data}
     return context, place_refs, item_refs
 
 
@@ -124,15 +142,17 @@ class ScheduleCandidate:
 def evaluate_candidate(trip, constraints, changes):
     items = {item.pk: item for item in trip.itineraries.select_related("city", "flight").all()}
     candidate = ScheduleCandidate(items.copy())
+    cutoff = max(constraints.not_before, timezone.now()) if constraints.not_before else None
+    additions = defaultdict(int)
     seen = set()
-    place_ids = {change["destination_id"] for change in changes if change["action"] == "ADD"}
+    place_ids = {change["destination_id"] for change in changes if change["action"] == "ADD" and "destination_id" in change}
     places = available_places(trip).in_bulk(place_ids)
     for index, change in enumerate(changes, 1):
         action = change["action"]
         item_id = change.get("itinerary_id")
         current = items.get(item_id)
         if action != "ADD":
-            if current is None or item_id in seen or not editable(current, constraints.from_day_index):
+            if current is None or item_id in seen or not editable(current, constraints.from_day_index, cutoff):
                 candidate.issues.append("ITINERARY_PROTECTED")
                 continue
             seen.add(item_id)
@@ -153,11 +173,24 @@ def evaluate_candidate(trip, constraints, changes):
             candidate.issues.append("DAY_OUTSIDE_REQUEST")
             continue
         if action == "ADD":
-            place = places.get(change["destination_id"])
-            if place is None:
-                candidate.issues.append("DESTINATION_UNAVAILABLE")
-                continue
-            fields.update(city_id=place.city_id, destination_id=place.pk)
+            if "manual_place" in change:
+                try:
+                    manual = ManualPlace.model_validate(change["manual_place"])
+                except SchemaError:
+                    candidate.issues.append("DESTINATION_UNAVAILABLE")
+                    continue
+                if manual not in constraints.manual_places or not trip.cities.filter(city_id=manual.city_id).exists():
+                    candidate.issues.append("DESTINATION_UNAVAILABLE")
+                    continue
+                fields.update(city_id=manual.city_id, title=manual.name,
+                              private_note="AI 제안 장소 · 위치와 운영 여부 미확인")
+                candidate.warnings.append("UNVERIFIED_PLACE")
+            else:
+                place = places.get(change.get("destination_id"))
+                if place is None:
+                    candidate.issues.append("DESTINATION_UNAVAILABLE")
+                    continue
+                fields.update(city_id=place.city_id, destination_id=place.pk)
         elif current.destination_id and not available_places(trip).filter(pk=current.destination_id).exists():
             candidate.issues.append("DESTINATION_UNAVAILABLE")
             continue
@@ -168,6 +201,14 @@ def evaluate_candidate(trip, constraints, changes):
             candidate.issues.append("INVALID_ITINERARY_TIME_OR_LOCATION")
             continue
         values = serializer.validated_data
+        if cutoff and (values["start_at"] is None or values["start_at"] < cutoff):
+            candidate.issues.append("BEFORE_ALLOWED_TIME")
+            continue
+        if action == "ADD":
+            additions[change["day_index"]] += 1
+            if additions[change["day_index"]] > {"RELAXED": 3, "BALANCED": 5, "ACTIVE": 8}[constraints.pace]:
+                candidate.issues.append("PACE_LIMIT_EXCEEDED")
+                continue
         if current is not None and all(getattr(current, name) == value for name, value in values.items()):
             candidate.issues.append("NO_CHANGE")
             continue
@@ -186,6 +227,10 @@ def evaluate_candidate(trip, constraints, changes):
         {item.destination_id for item in candidate.items.values() if item.status != Itinerary.Status.CANCELLED}
     ):
         candidate.issues.append("REQUIRED_DESTINATION_MISSING")
+    for place in constraints.manual_places:
+        if not any(item.city_id == place.city_id and item.title == place.name
+                   and item.status != Itinerary.Status.CANCELLED for item in candidate.items.values()):
+            candidate.issues.append("REQUIRED_MANUAL_PLACE_MISSING")
     validation = validate_schedule(candidate.items.values())
     candidate.issues.extend(conflict["code"] for conflict in validation["conflicts"])
     candidate.warnings.extend(warning["code"] for warning in validation["warnings"])
@@ -221,10 +266,14 @@ def evaluate_budget(trip, constraints, candidate):
     candidate.warnings.append("TOTAL_COST_UNVERIFIED")
 
 
-def translate_changes(model_candidate, place_refs, item_refs):
+def translate_changes(model_candidate, place_refs, item_refs, manual_refs=None):
     changes = []
     for operation in model_candidate.changes:
         change = operation.model_dump(mode="json", exclude={"ref"})
+        if operation.action == "ADD" and operation.ref in (manual_refs or {}):
+            change["manual_place"] = manual_refs[operation.ref]
+            changes.append(change)
+            continue
         references = place_refs if operation.action == "ADD" else item_refs
         if operation.ref not in references:
             return []
@@ -234,12 +283,14 @@ def translate_changes(model_candidate, place_refs, item_refs):
     return changes
 
 
-def generate_proposal(trip, request_type, reason, constraints, version):
+def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None):
     if version != trip.plan_version:
         raise PlanConflict()
     check_request(trip, request_type, constraints)
     items = list(trip.itineraries.all())
     context, place_refs, item_refs = generation_context(trip, constraints, items)
+    manual_refs = {f"M{index}": place.model_dump(mode="json")
+                   for index, place in enumerate(constraints.manual_places, 1)}
     context.update(request_type=request_type, request_reason=reason)
     reply = request_reply([
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -259,7 +310,7 @@ def generate_proposal(trip, request_type, reason, constraints, version):
             raise PlanConflict()
         rows = []
         for model_candidate in output.candidates:
-            changes = translate_changes(model_candidate, place_refs, item_refs)
+            changes = translate_changes(model_candidate, place_refs, item_refs, manual_refs)
             if not changes:
                 rows.append({"key": str(len(rows) + 1), "changes": [], "selectable": False,
                              "issues": ["UNKNOWN_REFERENCE"], "warnings": []})
@@ -273,9 +324,12 @@ def generate_proposal(trip, request_type, reason, constraints, version):
                 "known_cost": str(candidate.known_cost) if candidate.known_cost is not None else None,
                 "currency_code": trip.base_currency_id,
             })
-        return AIProposal.objects.create(
+        proposal = AIProposal.objects.create(
             trip=trip, request_type=request_type, request_reason=reason, base_plan_version=version,
             constraints=constraints.model_dump(mode="json"), candidates=rows,
             expires_at=timezone.now() + PROPOSAL_TTL,
             status=AIProposal.Status.VALIDATED if any(row["selectable"] for row in rows) else AIProposal.Status.REJECTED,
         )
+        if on_created is not None:
+            on_created(proposal)
+        return proposal

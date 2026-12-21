@@ -18,8 +18,9 @@ const actions = { ADD: '추가', MOVE: '이동', REMOVE: '삭제' }
       <ul v-if="candidate.changes.length" class="mb-2 ps-3">
         <li v-for="(change, order) in candidate.changes" :key="order" class="mb-2">
           <strong>{{ actions[change.action] }}</strong> ·
-          {{ change.action === 'ADD' ? (placeNames[change.destination_id] ?? `관광지 ${change.destination_id}`)
+          {{ change.action === 'ADD' ? (change.manual_place?.name ?? placeNames[change.destination_id] ?? `관광지 ${change.destination_id}`)
             : (itineraries[change.itinerary_id]?.title ?? `일정 ${change.itinerary_id}`) }}
+          <small v-if="change.manual_place" class="d-block text-secondary">AI 제안 장소 · 위치와 운영 여부 미확인</small>
           <small v-if="itineraries[change.itinerary_id]" class="d-block text-secondary">
             기존 {{ scheduleSlot(itineraries[change.itinerary_id].day_index, itineraries[change.itinerary_id].local_start_time,
               itineraries[change.itinerary_id].local_end_time, itineraries[change.itinerary_id].sort_order,

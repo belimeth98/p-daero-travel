@@ -10,12 +10,14 @@ const props = defineProps({
   item: { type: Object, default: null },
   destination: { type: Object, default: null },
   flight: Boolean,
+  fixed: Boolean,
   initialDay: { type: Number, default: 1 },
   saving: Boolean,
   error: String,
   conflict: Boolean,
 })
 const emit = defineEmits(['save', 'close', 'reload'])
+const advanced = ref(props.fixed)
 const original = props.item
 const startDay = original?.day_index ?? props.initialDay
 const nextOrder = (day) => Math.max(0, ...props.items.filter((item) => item.day_index === day).map((item) => item.sort_order)) + 1
@@ -36,7 +38,7 @@ const draft = reactive({
   start_utc_offset_minutes: original?.start_utc_offset_minutes ?? '',
   end_utc_offset_minutes: original?.end_utc_offset_minutes ?? '',
   status: original?.status ?? 'PLANNED',
-  is_fixed: original?.is_fixed ?? props.flight,
+  is_fixed: original?.is_fixed ?? (props.flight || props.fixed),
   private_note: original?.private_note ?? '',
 })
 const flightFields = reactive({
@@ -177,11 +179,13 @@ function submit() {
     <p v-if="error" class="alert alert-danger mb-0" role="alert">{{ error }}</p>
     <button v-if="conflict" type="button" class="btn btn-outline-secondary" @click="emit('reload')">최신 정보 불러오기</button>
     <fieldset class="d-grid gap-3" :disabled="saving || conflict">
-      <label class="d-grid gap-1">일정 이름
+      <label class="d-grid gap-1">{{ flight ? '항공 일정 이름 (선택)' : '어디에 가거나 무엇을 하나요?' }}
         <input v-model="draft.title" class="form-control" :required="!destinationId && !flight" maxlength="200"
           :placeholder="flight ? '공항 이름으로 자동 생성' : destinationId ? '관광지 이름으로 저장' : undefined" />
       </label>
-      <fieldset v-if="!flight" class="d-grid gap-2">
+      <details v-if="!flight">
+        <summary>관광지 검색해서 연결하기 (선택)</summary>
+      <fieldset class="d-grid gap-2 mt-2">
         <legend class="h6 mb-0">관광지 연결</legend>
         <div class="d-flex flex-wrap gap-2 mt-2">
           <input v-model="placeSearch" class="form-control flex-fill w-auto" aria-label="이 도시의 관광지 검색"
@@ -201,7 +205,8 @@ function submit() {
           같은 관광지를 일정에 다시 추가할게요.
         </label>
       </fieldset>
-      <label class="d-grid gap-1">{{ flight ? '출발 도시' : '일정 도시' }}
+      </details>
+      <label v-if="flight || trip.cities.length > 1 || advanced" class="d-grid gap-1">{{ flight ? '출발 도시' : '일정 도시' }}
         <select v-model="draft.visit" class="form-select">
           <option v-if="item && item.trip_city_id == null" value="">기존 일정 도시</option>
           <option v-if="flight && standAloneDeparture" value="departure">여행 출발 도시</option>
@@ -230,7 +235,7 @@ function submit() {
           <input v-model.trim="flightFields.flight_number" class="form-control" maxlength="20" />
         </label>
       </template>
-      <label v-else class="d-grid gap-1">유형
+      <label v-else-if="advanced" class="d-grid gap-1">유형
         <select v-model="draft.kind" class="form-select">
           <option v-for="(label, code) in itineraryKinds" :key="code" :value="code">{{ label }}</option>
         </select>
@@ -239,22 +244,23 @@ function submit() {
         <label class="col-6">{{ flight ? '출발 일차' : '시작 일차' }}
           <input v-model="draft.day_index" class="form-control" type="number" min="1" :max="trip.duration_days" required />
         </label>
-        <label class="col-6">{{ flight ? '도착 일차' : '종료 일차' }}
+        <label v-if="flight || advanced" class="col-6">{{ flight ? '도착 일차' : '종료 일차' }}
           <input v-model="draft.end_day_index" class="form-control" type="number" :min="flight ? 1 : draft.day_index || 1" :max="trip.duration_days" required />
         </label>
-        <label class="col-6">{{ flight ? '현지 출발 시각' : '현지 시작 시각' }}
+        <label v-if="flight || advanced" class="col-6">{{ flight ? '현지 출발 시각' : '현지 시작 시각' }}
           <input v-model="draft.local_start_time" class="form-control" type="time" step="any" />
         </label>
-        <label class="col-6">{{ flight ? '현지 도착 시각' : '현지 종료 시각' }}
+        <label v-if="flight || advanced" class="col-6">{{ flight ? '현지 도착 시각' : '현지 종료 시각' }}
           <input v-model="draft.local_end_time" class="form-control" type="time" step="any" />
         </label>
       </div>
       <p v-if="flight" class="small text-secondary mb-0">
         출발 시간대 {{ departureZone || '출발 도시 기준' }} · 도착 시간대 {{ arrivalZone || '도착 도시 기준' }}
       </p>
-      <p v-else-if="zone" class="small text-secondary mb-0">시간대 {{ zone }}</p>
-      <details>
-        <summary>UTC 오프셋 설정 (분)</summary>
+      <p v-else-if="zone" class="small text-secondary mb-0">{{ zone }} 기준 · 순서는 자동으로 정해요. 시간은 나중에 정해도 괜찮아요.</p>
+      <details v-if="flight || advanced">
+        <summary>같은 현지 시각이 두 번 나타나는 경우</summary>
+        <p class="small text-secondary mt-2">서머타임 전환으로 시각이 겹칠 때만 안내받은 UTC 오프셋(분)을 선택해 주세요.</p>
         <div class="row g-2 mt-1">
           <label class="col-6">시작 오프셋
             <input v-model="draft.start_utc_offset_minutes" class="form-control" type="number" min="-840" max="840" />
@@ -281,7 +287,7 @@ function submit() {
           <button class="btn btn-outline-secondary btn-sm" type="button" @click="loadCurrencies">다시 시도</button>
         </p>
       </div>
-      <div class="row g-2">
+      <div v-if="advanced" class="row g-2">
         <label class="col-6">일차 내 순서
           <input v-model="draft.sort_order" class="form-control" type="number" min="1" max="2147483647" required />
         </label>
@@ -291,10 +297,13 @@ function submit() {
           </select>
         </label>
       </div>
-      <label class="d-grid gap-1">메모 (선택)
+      <label v-if="advanced" class="d-grid gap-1">메모 (선택)
         <textarea v-model="draft.private_note" class="form-control" rows="2"></textarea>
       </label>
-      <label class="d-flex align-items-center gap-2"><input v-model="draft.is_fixed" class="form-check-input" type="checkbox" /> 일정 고정</label>
+      <label v-if="flight || advanced" class="d-flex align-items-center gap-2"><input v-model="draft.is_fixed" class="form-check-input" type="checkbox" /> 일정 고정</label>
+      <button type="button" class="btn btn-outline-secondary" :aria-expanded="advanced" @click="advanced = !advanced">
+        {{ advanced ? '상세 설정 접기' : '시간·메모·상세 설정' }}
+      </button>
       <label v-if="confirmationNeeded" class="d-flex align-items-center gap-2">
         <input v-model="confirmed" class="form-check-input" type="checkbox" required /> 고정 또는 방문 완료 일정의 변경을 확인했어요.
       </label>

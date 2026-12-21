@@ -111,8 +111,9 @@ class EnrichmentTests(TestCase):
         class Cities:
             def values(self,*args): return [self_city.pk]
             def values_list(self,*args,**kwargs): return [self_city.pk]
+            def select_related(self,*args): return [SimpleNamespace(city_id=self_city.pk, city=self_city)]
         self_city=self.city
-        trip=SimpleNamespace(user=self.user,cities=Cities(),duration_days=3,party_size=1)
+        trip=SimpleNamespace(user=self.user,cities=Cities(),duration_days=3,party_size=1,start_date=None)
         context,refs,_=generation_context(trip,Constraints(required_destination_ids=[required.pk]),[])
         self.assertEqual(len(refs),18)
         self.assertEqual(refs['D1'],required.pk)
