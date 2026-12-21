@@ -1,0 +1,66 @@
+[
+  {
+    "external_id": "au-sydney-bennelong",
+    "name": "Bennelong",
+    "city": [
+      "AU",
+      "au-sydney"
+    ],
+    "address": "Sydney Opera House, Bennelong Point, Sydney NSW 2000",
+    "menu_info": "3코스 선택 메뉴",
+    "price_info": "1인 3코스 AUD 240 (2026년 10월 공식 메뉴 기준, 추가 주문·공휴일 할증 별도)",
+    "website_url": "https://www.bennelong.com.au/menu/",
+    "price_source_url": "https://www.bennelong.com.au/wp-content/uploads/2026/10/Bennelong-Three-course-Menu-1.pdf",
+    "provider": "OFFICIAL",
+    "category_code": "FOOD",
+    "fetched_at": "2026-12-21T02:17:10.321415+00:00",
+    "price_checked_at": "2026-12-21T02:17:10.321415+00:00"
+  },
+  {
+    "external_id": "it-rome-la-pergola",
+    "name": "La Pergola",
+    "city": [
+      "IT",
+      "it-rome"
+    ],
+    "menu_info": "7코스·10코스 테이스팅 메뉴",
+    "price_info": "1인 7코스 EUR 295 / 10코스 EUR 350. 계절에 따라 메뉴·가격 변경 가능.",
+    "website_url": "https://www.hilton.com/en-gb/hotels/romhiwa-rome-cavalieri/dining/la-pergola/",
+    "price_source_url": "https://www.hilton.com/en-gb/hotels/romhiwa-rome-cavalieri/dining/la-pergola/",
+    "provider": "OFFICIAL",
+    "category_code": "FOOD",
+    "fetched_at": "2026-12-21T02:17:10.321415+00:00",
+    "price_checked_at": "2026-12-21T02:17:10.321415+00:00"
+  },
+  {
+    "external_id": "tw-taipei-ay-chung",
+    "name": "아종면선 (阿宗麵線)",
+    "city": [
+      "TW",
+      "tw-taipei"
+    ],
+    "address": "臺北市萬華區峨眉街8-1號",
+    "menu_info": "麵線 (면선)",
+    "website_url": "https://whdo.gov.taipei/News_Content.aspx?n=19CABBEF3F991E9E&s=C0811D8F9FC97E2E&sms=FE5F0DE8FA424CE8",
+    "provider": "OFFICIAL",
+    "category_code": "FOOD",
+    "fetched_at": "2026-12-21T02:17:10.321415+00:00",
+    "price_checked_at": "2026-12-21T02:17:10.321415+00:00"
+  },
+  {
+    "external_id": "vn-hanoi-cha-ca-thang-long",
+    "name": "Chả Cá Thăng Long",
+    "city": [
+      "VN",
+      "vn-hanoi"
+    ],
+    "address": "2D Đường Thành, Quận Hoàn Kiếm, Hà Nội",
+    "menu_info": "Chả cá Lăng / Lẩu cá Lăng",
+    "website_url": "https://chacathanglong.com.vn/",
+    "price_source_url": "https://chacathanglong.com.vn/thuc-don/",
+    "provider": "OFFICIAL",
+    "category_code": "FOOD",
+    "fetched_at": "2026-12-21T02:17:10.321415+00:00",
+    "price_checked_at": "2026-12-21T02:17:10.321415+00:00"
+  }
+]

@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass, field
+from collections import defaultdict, deque
 from datetime import timedelta
 from decimal import Decimal
 from itertools import pairwise
@@ -75,10 +76,16 @@ def generation_context(trip, constraints, items):
     required_places = list(rows.filter(pk__in=constraints.required_destination_ids).order_by("pk"))
     profile = getattr(trip.user, "travel_profile", None)
     categories = profile.preferred_categories if profile else []
-    preferred = list(rows.filter(category_code__in=categories).exclude(pk__in=constraints.required_destination_ids)
-                     .order_by("pk")[:MAX_PLACES - len(required_places)])
-    chosen = [*required_places, *preferred]
-    chosen.extend(rows.exclude(pk__in=[row.pk for row in chosen]).order_by("pk")[:MAX_PLACES - len(chosen)])
+    groups = defaultdict(deque)
+    for place in rows.exclude(pk__in=constraints.required_destination_ids).order_by("pk"):
+        groups[(place.city_id, place.category_code)].append(place)
+    # Preferences influence ordering without removing food, outdoor or other cities entirely.
+    keys = sorted(groups, key=lambda key: (key[1] not in categories, key[0], key[1]))
+    chosen = list(required_places)
+    while len(chosen) < MAX_PLACES and any(groups.values()):
+        for key in keys:
+            if groups[key] and len(chosen) < MAX_PLACES:
+                chosen.append(groups[key].popleft())
     place_refs = {f"D{index}": place.pk for index, place in enumerate(chosen, 1)}
     item_refs = {f"I{index}": item.pk for index, item in enumerate(items, 1)}
     known_refs = {place_id: ref for ref, place_id in place_refs.items()}

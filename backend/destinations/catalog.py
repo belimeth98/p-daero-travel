@@ -4,13 +4,15 @@ from django.utils import timezone
 
 from integrations.policies import DENY_ALL, DataUse, ProviderPolicy
 from .models import Destination, Favorite
+from .content import public_content
 
-CATEGORIES = {"ATTRACTION": "관광지", "CULTURE": "문화시설", "LEISURE": "레포츠"}
-# Basic factual fields only. Photos, descriptions, raw responses and AI export are excluded.
+CATEGORIES = {"ATTRACTION": "관광지", "CULTURE": "문화시설", "LEISURE": "레포츠", "FOOD": "음식점"}
+# Core factual fields only. Reviewed media has a separate policy in content.py; raw/AI export stays excluded.
 CATALOG_FIELDS = frozenset({"external_id", "city", "name", "category_code", "address", "latitude", "longitude"})
 CATALOG_POLICY = ProviderPolicy(persist_fields=CATALOG_FIELDS, display_fields=CATALOG_FIELDS,
                                 calculation_fields=frozenset({"city", "category_code"}))
 SOURCES = {
+    "OFFICIAL": ("업체·관광청 공식 안내", ""),
     "WIKIDATA": ("Wikidata · CC0", "https://www.wikidata.org/wiki/"),
     "TOURAPI": ("한국관광공사 TourAPI", "https://www.data.go.kr/data/15101578/openapi.do"),
     "KR_TOURIST_SITE": ("지방자치단체 · 전국관광지정보표준데이터", "https://www.data.go.kr/data/15021141/standard.do"),
@@ -23,6 +25,14 @@ def catalog_policy(provider):
 
 
 TOURAPI_POLICY = catalog_policy("TOURAPI")
+# Explicit factual menu/fee metadata only; descriptions, images and AI export remain excluded.
+DETAIL_FIELDS = frozenset({"menu_info", "price_info", "price_source_url", "price_checked_at", "website_url"})
+DETAIL_POLICIES = {
+    "OFFICIAL": ProviderPolicy(persist_fields=DETAIL_FIELDS, display_fields=DETAIL_FIELDS),
+    "TOURAPI": ProviderPolicy(persist_fields=DETAIL_FIELDS, display_fields=DETAIL_FIELDS),
+    "WIKIDATA": ProviderPolicy(persist_fields=frozenset({"website_url"}),
+                               display_fields=frozenset({"website_url"})),
+}
 
 
 def catalog_queryset(user=None):
@@ -34,7 +44,7 @@ def catalog_queryset(user=None):
     if user is not None and user.is_authenticated:
         queryset = queryset.annotate(is_favorite=Exists(
             Favorite.objects.filter(user=user, destination_id=OuterRef("pk"))))
-    return queryset.select_related("city", "city__country")
+    return queryset.select_related("city", "city__country", "content")
 
 
 def counts_by_category(places):
@@ -45,6 +55,8 @@ def counts_by_category(places):
 
 def public_place(place):
     attribution, url = SOURCES[place.provider]
+    if place.provider == "OFFICIAL":
+        url = place.website_url
     if place.provider == "WIKIDATA" and place.external_id.startswith("Q") and place.external_id[1:].isdigit():
         url += place.external_id
     result = {"id": place.pk, "provider": place.provider,
@@ -56,4 +68,9 @@ def public_place(place):
         if catalog_policy(place.provider).allows(field, DataUse.DISPLAY):
             value = getattr(place, field)
             result[field] = str(value) if field in ("latitude", "longitude") and value is not None else value
+    detail_policy = DETAIL_POLICIES.get(place.details_provider, DENY_ALL)
+    for field in DETAIL_FIELDS:
+        result[field] = getattr(place, field) if detail_policy.allows(field, DataUse.DISPLAY) else None
+    result["price_status"] = "PUBLISHED" if result.get("price_info") else "UNKNOWN"
+    result.update(public_content(place))
     return result
