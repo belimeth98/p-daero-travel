@@ -1,10 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import AppIcon from '../components/AppIcon.vue'
+import ProfileActivity from '../components/ProfileActivity.vue'
 import MyPageLayout from '../components/MyPageLayout.vue'
-import TravelPreferences from '../components/TravelPreferences.vue'
 
 import { useAuthStore } from '../stores/auth.js'
 
@@ -18,22 +18,14 @@ const avatarError = ref('')
 const avatarMessage = ref('')
 const unavailableAvatarUrl = ref('')
 const loadError = ref('')
+const counts = ref(null)
 
 const avatarUrl = computed(() => auth.account?.avatar_url)
 const avatarAction = computed(() => avatarUrl.value ? '프로필 사진 변경' : '프로필 사진 등록')
 
-async function requireLogin(travelSettings = route.hash === '#travel-settings') {
+async function requireLogin() {
   if (route.name !== 'profile') return
-
-  const query = { next: 'profile' }
-  if (travelSettings) query.section = 'travel-settings'
-  await router.replace({ name: 'login', query })
-}
-
-async function handleTravelSessionExpiry() {
-  if (route.name !== 'profile') return
-  auth.account = null
-  await requireLogin(true)
+  await router.replace({ name: 'login', query: { next: 'profile' } })
 }
 
 async function loadProfile() {
@@ -47,11 +39,6 @@ async function loadProfile() {
     loadError.value = '내 정보를 불러오지 못했어요. 다시 시도해 주세요.'
   } finally {
     loading.value = false
-  }
-
-  if (auth.account && !loadError.value && route.hash === '#travel-settings') {
-    await nextTick()
-    document.getElementById('travel-settings')?.scrollIntoView()
   }
 }
 
@@ -78,14 +65,14 @@ async function submitAvatar(event) {
     const issue = error.response?.data?.error
 
     if (status === 401 && !auth.account) {
-      await requireLogin(false)
+      await requireLogin()
       return
     }
 
     if (status === 409) {
       await auth.restoreSession().catch(() => {})
       if (!auth.account) {
-        await requireLogin(false)
+        await requireLogin()
         return
       }
       avatarError.value = '다른 곳에서 프로필 사진이 변경됐어요. 다시 선택해 주세요.'
@@ -108,7 +95,7 @@ onMounted(loadProfile)
     <section class="profile-content" aria-labelledby="profile-title">
       <header class="profile-heading">
         <h1 id="profile-title">프로필 관리</h1>
-        <p>프로필 사진과 여행 설정을 관리할 수 있어요.</p>
+        <p>프로필 사진을 관리할 수 있어요.</p>
       </header>
 
       <div v-if="loading" class="state-panel" role="status">내 정보를 불러오고 있어요…</div>
@@ -147,6 +134,7 @@ onMounted(loadProfile)
           <div class="profile-identity">
             <h2 id="profile-name">{{ auth.account.nickname }}</h2>
             <p class="mb-0">아이디 {{ auth.account.username }}</p>
+            <p v-if="counts" class="mb-0 mt-1">팔로워 {{ counts.follower_count }}명 · 팔로잉 {{ counts.following_count }}명</p>
             <p v-if="avatarError" class="small text-danger mt-2" role="alert">{{ avatarError }}</p>
             <p v-else-if="savingAvatar || avatarMessage" class="small mt-2" role="status">
               {{ savingAvatar ? '프로필 사진을 저장하고 있어요…' : avatarMessage }}
@@ -158,7 +146,7 @@ onMounted(loadProfile)
           </RouterLink>
         </section>
       </template>
-      <TravelPreferences v-if="auth.account && !loading && !loadError" @session-expired="handleTravelSessionExpiry" />
+      <ProfileActivity v-if="auth.account && !loading && !loadError" :user-id="auth.account.id" @counts="counts = $event" />
     </section>
   </MyPageLayout>
 </template>

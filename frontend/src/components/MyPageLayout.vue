@@ -12,9 +12,6 @@ const auth = useAuthStore()
     <aside class="profile-sidebar" aria-labelledby="mypage-title">
       <h2 id="mypage-title">마이페이지</h2>
       <nav class="profile-menu" aria-label="마이페이지 메뉴">
-        <RouterLink v-if="auth.account" class="profile-menu-item" :to="'/users/' + auth.account.id">
-          <AppIcon name="users" :size="22" />공개 프로필·팔로우
-        </RouterLink>
         <RouterLink class="profile-menu-item" to="/travel-analysis">
           <AppIcon name="chart" :size="22" />여행 취향 분석
         </RouterLink>
@@ -29,7 +26,7 @@ const auth = useAuthStore()
           <span class="profile-icon profile-icon-lock" aria-hidden="true"></span>
           계정 및 보안
         </RouterLink>
-        <RouterLink v-if="auth.account" class="profile-menu-item" :to="{ name: 'profile', hash: '#travel-settings' }" exact-active-class="">
+        <RouterLink v-if="auth.account" class="profile-menu-item" :to="{ name: 'travel-settings' }">
           <AppIcon name="settings" :size="22" aria-hidden="true" />
           여행 설정
         </RouterLink>
