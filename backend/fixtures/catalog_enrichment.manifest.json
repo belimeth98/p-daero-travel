@@ -1,0 +1,109 @@
+{
+  "national_totals": {
+    "12": 12671,
+    "28": 3696,
+    "39": 14291,
+    "14": 2828
+  },
+  "rows_examined": 33486,
+  "collected_at": "2026-12-21T02:17:10.321415+00:00",
+  "per_city_category_cap": 12,
+  "details_checked": 432,
+  "published_fee_records": 302,
+  "menu_records": 160,
+  "detail_errors": 0,
+  "overseas_skipped_terms": [
+    "Narisawa (restaurant)",
+    "Nihonryori RyuGin",
+    "Bennelong (restaurant)",
+    "Aria (restaurant)",
+    "La Pergola",
+    "Roscioli",
+    "Zurich Zoo",
+    "Hiltl",
+    "Zeughauskeller",
+    "Lungshan Temple",
+    "Yongkang Beef Noodles",
+    "Ay-Chung Flour-Rice Noodle",
+    "Chả Cá Lã Vọng",
+    "Bún Chả Hương Liên",
+    "Phở Thìn"
+  ],
+  "providers": {
+    "TOURAPI": 6806,
+    "WIKIDATA": 48,
+    "OFFICIAL": 4
+  },
+  "categories": {
+    "ATTRACTION": 2033,
+    "LEISURE": 1559,
+    "FOOD": 1931,
+    "CULTURE": 1335
+  },
+  "excluded_fields": [
+    "photos",
+    "overview",
+    "raw_response"
+  ],
+  "sources": {
+    "TOURAPI": "https://www.data.go.kr/data/15101578/openapi.do",
+    "WIKIDATA": "https://www.wikidata.org/wiki/Wikidata:Data_access"
+  },
+  "overseas_city_counts": {
+    "jp-tokyo": 7,
+    "sg-singapore": 8,
+    "us-new-york": 9,
+    "au-sydney": 5,
+    "it-rome": 5,
+    "ch-zurich": 5,
+    "tw-taipei": 4,
+    "vn-hanoi": 5
+  },
+  "provinces": {
+    "경상남도": 766,
+    "강원특별자치도": 798,
+    "경기도": 1330,
+    "부산광역시": 59,
+    "경상북도": 871,
+    "전북특별자치도": 574,
+    "대구광역시": 54,
+    "충청남도": 612,
+    "제주특별자치도": 104,
+    "충청북도": 458,
+    "인천광역시": 62,
+    "서울특별시": 60,
+    "울산광역시": 53,
+    "대전광역시": 49,
+    "세종특별자치시": 44,
+    "전남광주통합특별시": 915
+  },
+  "city_count": 161,
+  "additional_details_checked": 664,
+  "price_note": "Published source text only. Missing prices are unknown, not zero. Fees are not automatic budget estimates.",
+  "official_sources": [
+    "https://www.bennelong.com.au/menu/",
+    "https://www.hilton.com/en-gb/hotels/romhiwa-rome-cavalieri/dining/la-pergola/",
+    "https://whdo.gov.taipei/News_Content.aspx?n=19CABBEF3F991E9E&s=C0811D8F9FC97E2E&sms=FE5F0DE8FA424CE8",
+    "https://chacathanglong.com.vn/"
+  ],
+  "official_note": "Manually verified factual names, locations, menu labels and prices only; no descriptions or media copied.",
+  "offline_fixture_sha256": "7741f648ce60d2f637dfbf06af5d0fdc7827d5ef517e57e1f700db217fa1c7b2",
+  "candidates_sha256": "ddb232aa85c401c9d06dc7c51d4f78634c3b525a6a7f8162af503772ee0a4379",
+  "database_category_counts": {
+    "ATTRACTION": 2284,
+    "CULTURE": 1744,
+    "FOOD": 1929,
+    "LEISURE": 1558
+  },
+  "database_total": 7515,
+  "database_published_price_count": 302,
+  "database_food_price_count": 2,
+  "domestic_city_count": 161,
+  "overseas_food_city_count": 8,
+  "city_normalization_note": "Short province names are normalized; explicit addresses override stale source region codes. Three province-only/unresolvable entries excluded.",
+  "unresolved_place_ids": [
+    "2783344",
+    "1957971",
+    "742623"
+  ]
+}

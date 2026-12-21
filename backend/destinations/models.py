@@ -145,6 +145,13 @@ class Destination(TimestampedModel):
                                   validators=[MinValueValidator(-90), MaxValueValidator(90)])
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True,
                                    validators=[MinValueValidator(-180), MaxValueValidator(180)])
+    # Published textual fees are not guaranteed per-person amounts or budget estimates.
+    price_info = models.TextField(blank=True, default="", max_length=2000)
+    menu_info = models.TextField(blank=True, default="", max_length=2000)
+    price_source_url = models.URLField(blank=True, default="", max_length=500)
+    price_checked_at = models.DateTimeField(null=True, blank=True)
+    details_provider = models.CharField(max_length=40, blank=True, default="")
+    website_url = models.URLField(blank=True, default="", max_length=500)
     fetched_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
@@ -177,3 +184,46 @@ class Favorite(TimestampedModel):
         db_table = "favorite"
         ordering = ["-created_at", "-id"]
         constraints = [models.UniqueConstraint(fields=["user", "destination"], name="favorite_user_place_unique")]
+
+
+class DestinationContentManager(models.Manager):
+    def get_by_natural_key(self, provider, external_id):
+        return self.get(destination__provider=provider, destination__external_id=external_id)
+
+
+class DestinationContent(TimestampedModel):
+    destination = models.OneToOneField(Destination, on_delete=models.CASCADE,
+                                       related_name="content")
+    provider = models.CharField(max_length=40, default="TOURAPI")
+    source_external_id = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="", max_length=20000)
+    description_source_url = models.URLField(max_length=500, blank=True, default="")
+    description_checked_at = models.DateTimeField(null=True, blank=True)
+    image_url = models.URLField(max_length=1000, blank=True, default="")
+    image_title = models.CharField(max_length=200, blank=True, default="")
+    image_credit = models.CharField(max_length=300, blank=True, default="")
+    image_license_code = models.CharField(max_length=20, blank=True, default="")
+    image_source_url = models.URLField(max_length=1000, blank=True, default="")
+    image_checked_at = models.DateTimeField(null=True, blank=True)
+    objects = DestinationContentManager()
+
+    def natural_key(self):
+        return self.destination.natural_key()
+
+    natural_key.dependencies = ["destinations.destination"]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from .content import LICENSES, SOURCE_URL, image_url
+        if self.provider != "TOURAPI" or not self.source_external_id.isdigit():
+            raise ValidationError("허용한 TourAPI 콘텐츠 참조를 사용하세요.")
+        if self.description and self.description_source_url != SOURCE_URL:
+            raise ValidationError("소개문 출처를 확인하세요.")
+        if self.image_url and (image_url(self.image_url) != self.image_url
+                               or self.image_license_code not in LICENSES or not self.image_credit
+                               or self.image_source_url != self.image_url):
+            raise ValidationError("사진 URL·출처·이용조건을 확인하세요.")
+
+    class Meta:
+        db_table = "destination_content"
+        ordering = ["destination_id"]

@@ -1,0 +1,29 @@
+{
+  "source": "https://www.data.go.kr/data/15101578/openapi.do",
+  "collected_at": "2026-12-21T03:06:07.038059+00:00",
+  "reference_count": 5170,
+  "image_count": 4753,
+  "description_count": 997,
+  "this_run_succeeded": 967,
+  "this_run_failures": 5,
+  "stopped_after_errors": true,
+  "license_counts": {
+    "Type3": 2716,
+    "Type1": 2037
+  },
+  "fixture_sha256": "3f4b18b7db1539be26474b396b76bf78c2c4bbf40d904eefcbe225defa859936",
+  "display_rule": "Type3 images use contain; no crop, filters, text overlay or derivative image files.",
+  "excluded": [
+    "raw_response",
+    "image_bytes",
+    "api_key",
+    "AI_EXPORT"
+  ],
+  "quota_exhausted": true,
+  "quota_http_status": 429,
+  "quota_error": "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
+  "pending_linked_descriptions": 4173,
+  "domestic_target_count": 5537,
+  "description_resume_note": "Run sync_destination_content without --national or --refresh after the provider quota resets. Already checked descriptions are skipped.",
+  "fixture_note": "Only reviewed description text, public image URLs, attribution, license codes and collection dates are included. Image bytes and raw responses are excluded."
+}

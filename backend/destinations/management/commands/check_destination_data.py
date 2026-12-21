@@ -12,7 +12,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         seen = set()
         count = 0
-        for place in catalog_queryset().filter(city__isnull=False):
+        # Restaurants are useful travel data but don't count toward the tourist-place requirement.
+        for place in catalog_queryset().filter(city__isnull=False).exclude(category_code="FOOD"):
             if not place.name or not place.address or place.latitude is None or place.longitude is None:
                 continue
             if place.provider in TYPES:

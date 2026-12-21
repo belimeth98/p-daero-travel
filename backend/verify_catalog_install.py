@@ -1,0 +1,42 @@
+"""Verify the enriched offline fixture in isolated SQLite; never modify the development DB."""
+import json
+import os
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+BASE = Path(__file__).resolve().parent
+os.environ.update(DJANGO_SETTINGS_MODULE='config.settings',PYTHON_DOTENV_DISABLED='1')
+
+from django.conf import settings
+
+with TemporaryDirectory(prefix='pdaero-catalog-install-') as folder:
+    settings.DATABASES['default']['NAME']=str(Path(folder)/'install.sqlite3')
+    import django
+    django.setup()
+    from django.core.management import call_command
+    from django.db import connection
+    from destinations.models import City, Destination, DestinationContent
+
+    expected=json.loads((BASE/'fixtures/catalog_enrichment.manifest.json').read_text(encoding='utf-8'))
+    sink=StringIO()
+    call_command('migrate',interactive=False,stdout=sink,verbosity=0)
+    call_command('loaddata',*[str(BASE/'fixtures'/name) for name in
+        ('regions.json','kr_destinations.json','overseas_cities.json','overseas_destinations.json')],stdout=sink,verbosity=0)
+    for _ in range(2):
+        call_command('loaddata',str(BASE/'fixtures/catalog_enrichment.json'),stdout=sink,verbosity=0)
+        content_path=BASE/'fixtures/destination_content.json'
+        if content_path.exists():
+            call_command('loaddata',str(content_path),stdout=sink,verbosity=0)
+            content_expected=json.loads(content_path.with_suffix('.manifest.json').read_text(encoding='utf-8'))
+            assert DestinationContent.objects.count()==content_expected['reference_count']
+            assert DestinationContent.objects.exclude(image_url='').count()==content_expected['image_count']
+            assert DestinationContent.objects.exclude(description='').count()==content_expected['description_count']
+        assert Destination.objects.count()==expected['database_total']
+        for category,count in expected['database_category_counts'].items():
+            assert Destination.objects.filter(category_code=category).count()==count
+        assert City.objects.filter(country_id='KR').count()==expected['domestic_city_count']
+        with connection.cursor() as cursor:
+            assert not cursor.execute('PRAGMA foreign_key_check').fetchall()
+    print(f"Offline catalog verified: {Destination.objects.count()} places, {City.objects.count()} cities; loaded twice.")
+    connection.close()

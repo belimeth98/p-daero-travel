@@ -9,7 +9,7 @@ from .catalog import TOURAPI_POLICY
 from integrations.policies import DataUse
 
 BASE_URL = "https://apis.data.go.kr/B551011/KorService2/areaBasedList2"
-CONTENT_TYPES = {"12": "ATTRACTION", "14": "CULTURE", "28": "LEISURE"}
+CONTENT_TYPES = {"12": "ATTRACTION", "14": "CULTURE", "28": "LEISURE", "39": "FOOD"}
 REGIONS = {"11": ("kr-seoul", "서울"), "26": ("kr-busan", "부산"), "27": ("kr-daegu", "대구"),
            "28": ("kr-incheon", "인천"), "29": ("kr-gwangju", "광주"), "30": ("kr-daejeon", "대전"),
            "31": ("kr-ulsan", "울산"), "36": ("kr-sejong", "세종")}
@@ -17,6 +17,10 @@ REGIONS = {"11": ("kr-seoul", "서울"), "26": ("kr-busan", "부산"), "27": ("k
 
 class CollectionError(Exception):
     pass
+
+
+class CollectionLimitError(CollectionError):
+    """Upstream quota/rate limit. Stop the batch; don't retry through another key."""
 
 
 class NoRedirect(HTTPRedirectHandler):
