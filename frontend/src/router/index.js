@@ -19,7 +19,7 @@ import ChecklistView from '../views/ChecklistView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
-import AssistantView from '../views/AssistantView.vue'
+import { assistantQuery } from '../api/assistant.js'
 
 const AnalysisView = () => import('../views/AnalysisView.vue')
 const TripProposalView = () => import('../views/TripProposalView.vue')
@@ -80,7 +80,17 @@ export default createRouter({
       component: TransportSearchView,
       meta: { area: 'explore', sidebar: 'explore' },
     },
-    { path: '/assistant', name: 'assistant', component: AssistantView, meta: { area: 'explore' } },
+    {
+      // The stand-alone AI chat page is gone. Old links keep working: a trip id opens that trip's consultation,
+      // anything else asks the user to pick a trip first. Saved conversations stay in the database.
+      path: '/assistant',
+      name: 'assistant',
+      redirect: (to) => {
+        const { trip, session } = assistantQuery(to.query)
+        if (!trip) return { name: 'trips', query: { notice: 'assistant' } }
+        return { name: 'trip-detail', params: { id: trip }, query: { phase: 'before', ...(session ? { session } : {}) }, hash: '#trip-consult' }
+      },
+    },
     { path: '/', name: 'home', component: HomeView, meta: { sidebar: 'home', sidebarDrawer: true } },
     {
       path: '/destinations',

@@ -75,6 +75,9 @@ onMounted(load)
         </div>
       </header>
       <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.</p>
+      <p v-if="route.query.notice === 'assistant'" class="notice-panel" role="status">
+        AI 일정 상담은 여행별로 진행해요. 상담할 여행을 선택하고 여행 전 화면에서 AI와 일정을 정해 보세요. 이전 대화 기록은 그대로 보관돼 있어요.
+      </p>
       <div class="tabs-row" role="group" aria-label="여행 상태">
         <button
           v-for="[value, label] in tabs"

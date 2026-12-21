@@ -29,6 +29,12 @@ class ManualPlace(ProposalSchema):
         return value
 
 
+class DayHint(ProposalSchema):
+    destination_id: RecordID
+    day_index: Day
+    meal: Literal["BREAKFAST", "LUNCH", "DINNER"] | None = None
+
+
 class Constraints(ProposalSchema):
     from_day_index: Day = 1
     budget: Budget | None = None
@@ -37,6 +43,8 @@ class Constraints(ProposalSchema):
     pace: Literal["RELAXED", "BALANCED", "ACTIVE"] = "BALANCED"
     preferred_categories: list[Literal["ATTRACTION", "CULTURE", "LEISURE", "FOOD"]] = Field(default_factory=list, max_length=4)
     not_before: datetime | None = None
+    day_hints: list[DayHint] = Field(default_factory=list, max_length=12)
+    minimize_walking: bool = False
 
     @field_validator("not_before")
     @classmethod

@@ -1,10 +1,13 @@
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from rest_framework import status
 from rest_framework.generics import GenericAPIView, ListCreateAPIView, RetrieveUpdateAPIView
 from rest_framework.response import Response
+
+from trips.models import Trip
 
 from .chat import prepare_turn, save_turn
 from .models import ChatSession
@@ -27,7 +30,14 @@ class ChatSessionListView(PrivateChatView, ListCreateAPIView):
     serializer_class = ChatSessionSerializer
 
     def get_queryset(self):
-        return self.sessions()
+        queryset = self.sessions()
+        trip = self.request.query_params.get("trip")
+        if trip is not None:
+            # The trip filter is only valid for the caller's own trips; others look like a missing trip.
+            if not trip.isdigit() or not Trip.objects.filter(pk=int(trip), user=self.request.user).exists():
+                raise Http404
+            queryset = queryset.filter(trip_id=int(trip))
+        return queryset
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

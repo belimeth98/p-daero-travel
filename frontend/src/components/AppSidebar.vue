@@ -10,7 +10,6 @@ const mainLinks = [
   ['recommendations', '맞춤 추천', 'compass'],
   ['favorites', '찜한 여행지', 'heart'],
   ['transport', '교통편 검색', 'train'],
-  ['assistant', '여행 AI 대화', 'note'],
   ['trips', '내 여행', 'calendar'],
   ['community', '커뮤니티', 'users'],
   ['profile', '마이페이지', 'user'],
@@ -48,7 +47,6 @@ const menus = {
     ['travel-analysis', '여행 취향 분석', 'chart'],
     ['favorites', '찜한 여행지', 'heart'],
     ['transport', '교통편 검색', 'train'],
-    ['assistant', '여행 AI 대화', 'note'],
   ],
   community: [
     ['community', '커뮤니티', 'users', ['post-detail', 'post-edit', 'public-profile']],

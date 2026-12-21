@@ -1,6 +1,7 @@
 <script setup>
 import TripExtras from '../components/TripExtras.vue'
 import TripGuide from '../components/TripGuide.vue'
+import TripConsult from '../components/TripConsult.vue'
 import ExternalPlaceRegistrationForm from '../components/ExternalPlaceRegistrationForm.vue'
 import ExternalPlaceDetails from '../components/ExternalPlaceDetails.vue'
 import { phaseLabels, phaseFromQuery, suggestedPhase, tripDay, registerExternalPlace } from '../api/tripGuide.js'
@@ -33,6 +34,7 @@ const route = useRoute(),
   writingPlan = ref(false),
   tripActionError = ref(''),
   tripConflict = ref(false)
+const shortDate = (value) => { const [, month, day] = value.split('-'); return `${Number(month)}월 ${Number(day)}일` }
 const filterCity = ref('')
 const phase = ref('before')
 const manual = computed(() => props.manualPage)
@@ -511,12 +513,12 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       </div>
     </div>
     <template v-if="trip && !loading">
-      <p class="small text-secondary">{{ trip.start_date ? `${trip.start_date} ~ ${trip.end_date}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명 · {{ amount(trip.budget, trip.base_currency_code) }}</p>
+      <p class="small text-secondary">{{ trip.start_date ? `${shortDate(trip.start_date)} ~ ${shortDate(trip.end_date)}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명<template v-if="trip.budget != null"> · {{ amount(trip.budget, trip.base_currency_code) }}</template></p>
       <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>
+      <TripConsult v-if="!manual && phase === 'before'" :key="`${trip.id}-consult`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @session-expired="requireLogin" />
       <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
-      <TripGuide v-if="!manual && phase === 'before'" :key="`${trip.id}-prepare`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @manual="openSchedule(null, null, false, true)" @flight="openSchedule(null, null, true)" @session-expired="requireLogin" @external-place="openExternalPlace" @manual-place="cityId => openSchedule(null, null, false, false, cityId)" />
       <section v-if="!manual && phase === 'during'" class="panel mb-4" aria-labelledby="today-title">
         <h2 id="today-title">오늘 여행에 집중해요</h2>
         <p>{{ today >= 1 && today <= trip.duration_days ? `여행 ${today}일차 · 예정된 일정 ${todayItems.length}개` : '현재 날짜가 여행 기간 밖이에요. 일차를 선택해 일정을 확인할 수 있어요.' }}</p>
@@ -538,7 +540,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </div>
       </section>
     </template>
-    <div v-if="trip && !loading && (phase !== 'after' || manual) && (items.length || manual)" class="trip-workspace">
+    <div v-if="trip && !loading && (manual || phase === 'during') && (items.length || manual)" class="trip-workspace">
       <aside v-if="manual" class="trip-manual-tools">
         <div class="panel">
           <dl>
@@ -582,8 +584,8 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
             <RouterLink class="sidebar-link" :to="{ name: 'checklist', params: { id: trip.id } }">
               <AppIcon name="note" />준비물
             </RouterLink>
-            <RouterLink class="sidebar-link" :to="{ name: 'assistant', query: { trip: trip.id } }">
-              <AppIcon name="note" />AI 대화
+            <RouterLink class="sidebar-link" :to="{ name: 'trip-detail', params: { id: trip.id }, query: { phase: 'before' }, hash: '#trip-consult' }">
+              <AppIcon name="note" />AI 일정 상담
             </RouterLink>
         </nav>
       </aside>
@@ -783,7 +785,8 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
 :global(body:has(.appointment-dialog[open])) { overflow: hidden; }
 .trip-phase-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0 1.5rem; }
 .trip-phase-tabs button { border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--white); padding: 1rem .5rem; }
-.trip-phase-tabs button.selected { background: var(--accent); border-color: var(--primary); }
+.trip-phase-tabs button.selected { background: #cfdffa; border-color: #8fb0e8; color: #1f3f7a; }
+.trip-phase-tabs button.selected small { color: #3a5a8c; }
 .trip-phase-tabs small { display: block; margin-top: .3rem; color: var(--muted); }
 .trip-workspace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
 .trip-workspace > *, .trip-manual-tools > * { min-width: 0; overflow-wrap: anywhere; }

@@ -8,6 +8,11 @@ class ChatSession(models.Model):
     trip = models.ForeignKey("trips.Trip", on_delete=models.SET_NULL, related_name="chat_sessions",
                              null=True, blank=True)
     title = models.CharField(max_length=150, null=True, blank=True)
+    # Confirmed scheduling conditions for trip consultations; a chat transcript is never a proposal input.
+    conditions = models.JSONField(default=dict, blank=True)
+    conditions_revision = models.PositiveBigIntegerField(default=0)
+    last_proposal = models.ForeignKey("assistant.AIProposal", on_delete=models.SET_NULL, related_name="+",
+                                      null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
