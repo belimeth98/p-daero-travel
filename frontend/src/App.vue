@@ -2,6 +2,7 @@
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { onMounted, ref, watch } from 'vue'
 import AppIcon from './components/AppIcon.vue'
+import AppSidebar from './components/AppSidebar.vue'
 import BrandLogo from './components/BrandLogo.vue'
 import { useAuthStore } from './stores/auth.js'
 const auth = useAuthStore()
@@ -34,11 +35,25 @@ async function submitLogout() {
 const menuOpen = ref(false)
 const route = useRoute()
 const exploreMenu = ref(null)
+const sidebarDrawer = ref(null)
+const sidebarOpen = ref(false)
+
+function openSidebar() {
+  sidebarDrawer.value.showModal()
+  sidebarOpen.value = true
+}
+
+function closeSidebar() {
+  sidebarDrawer.value?.close()
+  sidebarOpen.value = false
+}
+
 watch(
   () => route.fullPath,
   () => {
     menuOpen.value = false
     if (exploreMenu.value) exploreMenu.value.open = false
+    closeSidebar()
   },
 )
 </script>
@@ -52,26 +67,31 @@ watch(
         ><BrandLogo
       /></RouterLink>
       <button
+        v-if="route.meta.sidebarDrawer"
+        type="button"
+        class="icon-button sidebar-menu-toggle"
+        aria-label="사이드 메뉴 열기"
+        aria-haspopup="dialog"
+        aria-controls="sidebar-drawer"
+        :aria-expanded="sidebarOpen"
+        @click="openSidebar"
+      >
+        <AppIcon name="menu" />
+      </button>
+      <button
+        v-else
+        type="button"
         class="mobile-menu icon-button"
         aria-label="메뉴 열기"
+        aria-controls="primary-navigation"
         :aria-expanded="menuOpen"
         @click="menuOpen = !menuOpen"
       >
         <AppIcon name="menu" />
       </button>
-      <div class="header-menu" :class="{ open: menuOpen }">
+      <div id="primary-navigation" class="header-menu" :class="{ open: menuOpen }">
         <details ref="exploreMenu" class="explore-menu">
-          <summary
-            :class="{
-              active: [
-                'destinations',
-                'recommendations',
-                'favorites',
-                'destination-detail',
-                'assistant',
-              ].includes(route.name),
-            }"
-          >
+          <summary :class="{ active: route.meta.area === 'explore' }">
             여행 탐색 <AppIcon name="down" :size="17" />
           </summary>
           <div class="dropdown-panel">
@@ -81,9 +101,9 @@ watch(
             <RouterLink :to="{ name: 'assistant' }">여행 AI 대화</RouterLink>
           </div>
         </details>
-        <RouterLink class="header-link" to="/trips">내 여행</RouterLink
-        ><RouterLink class="header-link" to="/community">커뮤니티</RouterLink
-        ><RouterLink class="header-link" :to="{ name: 'profile' }"
+        <RouterLink class="header-link" :class="{ active: route.meta.area === 'travel' }" to="/trips">내 여행</RouterLink
+        ><RouterLink class="header-link" :class="{ active: route.meta.area === 'community' }" to="/community">커뮤니티</RouterLink
+        ><RouterLink class="header-link" :class="{ active: route.meta.area === 'profile' }" :to="{ name: 'profile' }"
           >마이페이지</RouterLink
         >
       </div>
@@ -113,11 +133,25 @@ watch(
       </div>
     </nav>
   </header>
+  <dialog v-if="route.meta.sidebarDrawer" id="sidebar-drawer" ref="sidebarDrawer" class="sidebar-drawer"
+    aria-labelledby="sidebar-drawer-title" @close="sidebarOpen = false" @click.self="closeSidebar">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+      <h2 id="sidebar-drawer-title" class="h5 mb-0">{{ route.meta.sidebar === 'auth' ? '계정 메뉴' : '빠른 메뉴' }}</h2>
+      <button type="button" class="icon-button" aria-label="사이드 메뉴 닫기" autofocus @click="closeSidebar"><AppIcon name="close" /></button>
+    </div>
+    <AppSidebar :section="route.meta.sidebar" @navigate="closeSidebar" />
+  </dialog>
   <main id="main-content">
     <p v-if="logoutError" class="shell notice-panel" role="alert">
       {{ logoutError }}
     </p>
-    <RouterView />
+    <RouterView v-slot="{ Component }">
+      <div v-if="route.meta.sidebar && !route.meta.sidebarDrawer" class="workspace shell route-layout">
+        <AppSidebar :section="route.meta.sidebar" />
+        <div class="workspace-main route-content"><component :is="Component" /></div>
+      </div>
+      <component :is="Component" v-else />
+    </RouterView>
   </main>
   <footer class="shell site-footer">
     <BrandLogo /><span>P들을 위한 여행가이드</span>

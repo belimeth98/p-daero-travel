@@ -140,6 +140,7 @@ svg {
   white-space: nowrap;
 }
 .header-link.router-link-active,
+.header-link.active,
 .explore-menu summary.active {
   background: var(--accent);
 }
@@ -513,6 +514,34 @@ svg {
 }
 .workspace-main {
   min-width: 0;
+}
+.route-content > :is(.shell, .container) {
+  margin-inline: 0;
+  padding-inline: 0;
+  padding-block: 0 !important;
+}
+.sidebar-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(20rem, 90vw);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  color: var(--ink);
+  background: var(--white);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sidebar-drawer::backdrop {
+  background: rgb(38 49 58 / 45%);
+}
+.sidebar-drawer .app-sidebar nav {
+  display: block;
+}
+.sidebar-menu-toggle {
+  flex-shrink: 0;
 }
 .app-sidebar {
   background: var(--soft);
@@ -983,6 +1012,9 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 @media (max-width: 1250px) {
+  .route-content .form-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .header-inner {
     gap: 20px;
   }
@@ -1282,7 +1314,7 @@ summary:focus-visible {
     display: block;
   }
   .form-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
   .field-title .icon-tile {
