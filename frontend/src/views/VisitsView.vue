@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -118,6 +119,7 @@ watch(root, load, { immediate: true })
 
 <template>
   <section class="shell py-5">
+    <TripBreadcrumb :trip-id="route.params.id" current="방문 기록" />
     <header class="page-heading">
       <div><h1>방문 기록</h1><p>{{ trip?.title }} · 실제로 다녀온 장소를 기록해 보세요.</p></div>
       <nav class="d-flex gap-2">

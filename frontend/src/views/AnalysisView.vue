@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
@@ -48,6 +49,7 @@ onBeforeUnmount(() => { serial++ })
 
 <template>
   <section class="shell py-5 analysis">
+    <TripBreadcrumb v-if="tripPath" :trip-id="route.params.id" current="시간·동선 분석" />
     <header class="page-heading">
       <div>
         <h1>{{ tripPath ? '시간·동선 분석' : '여행 취향 분석' }}</h1>

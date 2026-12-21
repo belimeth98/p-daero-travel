@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import TripExtras from '../components/TripExtras.vue'
 import TripGuide from '../components/TripGuide.vue'
 import TripConsult from '../components/TripConsult.vue'
@@ -480,12 +481,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
 </script>
 <template>
   <section class="shell py-5">
-    <p class="text-secondary d-flex gap-2 align-items-center">
-      <AppIcon name="home" :size="18" /><RouterLink to="/trips"
-        >내 여행</RouterLink
-      >
-      › 여행 상세
-    </p>
+    <TripBreadcrumb :trip-id="manual ? route.params.id : null" :current="manual ? '직접 일정 작성' : '여행 상세'" />
     <header class="page-heading">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h1>{{ trip?.title || '여행 일정' }}</h1>
@@ -582,20 +578,10 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
             @click="showTransport"><AppIcon name="train" />교통편</button>
           <RouterLink class="sidebar-link" to="/destinations"
             ><AppIcon name="pin" />관광지</RouterLink
-          ><RouterLink
-            class="sidebar-link"
-            :to="`/trips/${route.params.id}/expenses`"
-            ><AppIcon name="wallet" />예산·지출</RouterLink
           >
-            <RouterLink class="sidebar-link" :to="`/trips/${route.params.id}/visits`">
-              <AppIcon name="pin" />방문 기록
-            </RouterLink>
-            <RouterLink class="sidebar-link" :to="{ name: 'trip-analysis', params: { id: trip.id } }">
-              <AppIcon name="chart" />시간·동선 분석
-            </RouterLink>
-            <RouterLink class="sidebar-link" :to="{ name: 'checklist', params: { id: trip.id } }">
-              <AppIcon name="note" />준비물
-            </RouterLink>
+            
+            
+            
             <RouterLink class="sidebar-link" :to="{ name: 'trip-detail', params: { id: trip.id }, query: { phase: 'before' }, hash: '#trip-consult' }">
               <AppIcon name="note" />AI 일정 상담
             </RouterLink>

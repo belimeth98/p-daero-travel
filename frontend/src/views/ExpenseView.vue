@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -195,28 +196,9 @@ watch(() => route.params.id, () => {
 }, { immediate: true })
 </script>
 <template>
-  <div class="workspace shell">
-    <aside class="panel">
-      <h2 class="h5">{{ trip?.title || '여행 지출' }}</h2>
-      <p class="small text-secondary">{{ trip?.start_date || '날짜 미정' }}</p>
-      <hr />
-      <nav aria-label="여행 메뉴">
-        <RouterLink class="sidebar-link" :to="`/trips/${route.params.id}`"
-          ><AppIcon name="calendar" />여행 일정</RouterLink
-        ><RouterLink class="sidebar-link" to="/destinations"
-          ><AppIcon name="pin" />관광지</RouterLink
-        ><RouterLink class="sidebar-link" :to="`/trips/${route.params.id}/visits`"
-          ><AppIcon name="pin" />방문 기록</RouterLink
-        ><span class="sidebar-link selected"
-          ><AppIcon name="wallet" />지출 및 예산</span
-        >
-        <hr />
-        <RouterLink to="/trips" class="sidebar-link"
-          >← 내 여행 목록으로</RouterLink
-        >
-      </nav>
-    </aside>
-    <section class="workspace-main">
+  <section class="shell">
+    <TripBreadcrumb :trip-id="route.params.id" current="지출 및 예산" />
+    <section>
       <header class="page-heading">
         <div>
           <h1>지출 및 예산 관리</h1>
@@ -467,5 +449,5 @@ watch(() => route.params.id, () => {
         </section>
       </div>
     </section>
-  </div>
+  </section>
 </template>

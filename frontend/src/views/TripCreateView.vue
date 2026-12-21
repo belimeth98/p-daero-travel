@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -153,6 +154,7 @@ async function submit() {
 </script>
 <template>
   <section class="shell py-5">
+    <TripBreadcrumb :trip-id="editing ? route.params.id : null" :current="editing ? '여행 수정' : '여행 만들기'" />
     <header class="page-heading">
       <div>
         <h1>{{ editing ? '여행 수정' : '여행 만들기' }}</h1>

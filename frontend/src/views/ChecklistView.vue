@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, initializeCsrf } from '../api/client'
@@ -90,7 +91,7 @@ function addSelected() {
 
 <template>
   <section class="shell py-4 checklist">
-    <RouterLink class="text-link" :to="'/trips/' + route.params.id">← 여행 상세</RouterLink>
+    <TripBreadcrumb :trip-id="route.params.id" current="준비물" />
     <ApiNotice :loading="loading" :error="error" @retry="load" />
     <template v-if="summary">
       <header class="page-heading mt-4">

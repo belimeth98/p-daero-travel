@@ -1,4 +1,5 @@
 <script setup>
+import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -212,7 +213,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="shell py-5" aria-labelledby="proposal-title">
-    <RouterLink class="d-inline-block mb-3" :to="{ name: 'trip-detail', params: { id: route.params.id } }">‹ 여행 일정</RouterLink>
+    <TripBreadcrumb :trip-id="route.params.id" current="일정 변경 이력" />
     <header class="page-heading">
       <div><h1 id="proposal-title">일정 변경 이력</h1><p v-if="trip">{{ trip.title }}</p></div>
     </header>

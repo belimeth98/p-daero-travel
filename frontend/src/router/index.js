@@ -40,7 +40,7 @@ export default createRouter({
     { path: '/trips/:id(\\d+)/checklist', name: 'checklist', component: ChecklistView, meta: { area: 'travel', sidebar: 'trip' } },
     { path: '/courses', name: 'courses', component: CommunityView, meta: { area: 'community' } },
     { path: '/courses/:id(\\d+)', name: 'course', component: CourseView, meta: { area: 'community', sidebar: 'community' } },
-    { path: '/trips/:id(\\d+)/manage', name: 'trip-manual', component: TripDetailView, props: { manualPage: true }, meta: { area: 'travel' } },
+    { path: '/trips/:id(\\d+)/manage', name: 'trip-manual', component: TripDetailView, props: { manualPage: true }, meta: { area: 'travel', sidebar: 'trip' } },
     { path: '/trips', name: 'trips', component: TripListView, meta: { area: 'travel' } },
     { path: '/trips/new', name: 'trip-create', component: TripCreateView, meta: { area: 'travel', sidebar: 'travel' } },
     { path: '/trips/:id(\\d+)/visits', name: 'visits', component: VisitsView, meta: { area: 'travel', sidebar: 'trip' } },
@@ -63,7 +63,7 @@ export default createRouter({
       path: '/trips/:id(\\d+)/expenses',
       name: 'expenses',
       component: ExpenseView,
-      meta: { area: 'travel' },
+      meta: { area: 'travel', sidebar: 'trip' },
     },
     {
       path: '/community',
