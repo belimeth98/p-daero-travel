@@ -20,8 +20,7 @@ const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
 const avatarFailed = ref(false)
-// Only the owner's own photo is served by the API, so other members keep the initial.
-const avatarSrc = computed(() => member.value?.is_self && !avatarFailed.value ? auth.account?.avatar_url : null)
+const avatarSrc = computed(() => avatarFailed.value ? null : member.value?.avatar_url)
 let version = 0
 
 function select(name, number = 1) {
@@ -37,6 +36,7 @@ async function load() {
     const profile = await api.get('users/' + user + '/')
     if (ticket !== version) return
     member.value = profile.data
+    avatarFailed.value = false
     if (people.value && !auth.account) return
     const root = people.value ? 'users/' + user + '/' : ''
     const params = {page:page.value, page_size:10}

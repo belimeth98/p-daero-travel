@@ -26,7 +26,7 @@ class SocialTests(APITestCase):
     def test_public_only(self):
         profile = self.client.get(self.root)
         self.assertEqual(profile.data["post_count"], 1)
-        self.assertEqual(set(profile.data), {"id","nickname","is_self","following","follower_count",
+        self.assertEqual(set(profile.data), {"id","nickname","avatar_url","is_self","following","follower_count",
                                              "following_count","post_count","course_count"})
         rows = self.client.get("/api/v1/posts/", {"author_id": self.owner.pk}).data
         self.assertEqual([r["id"] for r in rows["results"]], [self.post.pk])

@@ -5,6 +5,7 @@ from . import challenges, courses, social, views
 app_name = "community"
 urlpatterns = [
     path("users/<int:pk>/", social.Profile.as_view()),
+    path("users/<int:pk>/avatar/", social.PublicAvatar.as_view()),
     path("users/<int:pk>/follow/", social.FollowAction.as_view()),
     path("users/<int:pk>/followers/", social.Relationships.as_view(followers=True)),
     path("users/<int:pk>/following/", social.Relationships.as_view()),

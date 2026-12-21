@@ -100,7 +100,8 @@
 
 경로는 `/api/v1/` 기준이다. 목록은 page 및 page_size를 지원한다. 쓰기는 Django 세션과 CSRF가 필요하다.
 
-- GET users/{id}/는 활성 계정의 공개 ID, 닉네임, 팔로워·팔로잉 수, 공개 게시글·코스 수, 본인 및 팔로우 여부만 제공한다. GET posts/와 courses/의 author_id로 공개 목록을 조회한다.
+- GET users/{id}/는 활성 계정의 공개 ID, 닉네임, 프로필 사진 주소(`avatar_url`, 없으면 `null`), 팔로워·팔로잉 수, 공개 게시글·코스 수, 본인 및 팔로우 여부만 제공한다. GET posts/와 courses/의 author_id로 공개 목록을 조회한다.
+- GET users/{id}/avatar/는 활성 계정의 프로필 사진(PNG)을 로그인 없이 제공한다. 사진이 없거나 비활성·없는 계정은 404다. 팔로워·팔로잉 목록에는 사진을 싣지 않는다. 본인용 accounts/me/avatar/는 기존대로 본인에게만 제공한다.
 - PUT/DELETE users/{id}/follow/는 회원 간 팔로우 관계를 생성·해제한다. 자기 팔로우는 400이다. GET users/{id}/followers/ 및 following/은 로그인한 회원에게만 관계 목록을 제공한다. GET posts/?following=true는 팔로잉 소식이다.
 - PUT/DELETE posts/{id}/like/는 공개 글의 좋아요를 처리한다. 게시글은 author_id, like_count, liked를 포함한다. 댓글·코스에도 author_id를 추가했다. 비활성 계정은 공개 조회와 집계에서 제외한다.
 - GET/POST challenges/, GET/PATCH/DELETE challenges/{id}/는 회원 전용이다. 수정·삭제는 작성자만 가능하다. title, description, start_date, end_date, timezone(기본 Asia/Seoul), country_code(선택), target_count와 안내용 goal_type(DISTINCT_VISITS)을 받는다. status에는 UPCOMING, ACTIVE, CLOSED, JOINED, MINE 필터를 지원한다.
