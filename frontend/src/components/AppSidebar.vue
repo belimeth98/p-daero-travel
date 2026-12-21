@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
+import CommunitySidebar from './CommunitySidebar.vue'
 const props = defineProps({ section: { type: String, default: 'travel' } })
 const emit = defineEmits(['navigate'])
 const route = useRoute()
@@ -47,14 +48,8 @@ const menus = {
     ['favorites', '찜한 여행지', 'heart'],
     ['transport', '교통편 검색', 'train'],
   ],
-  community: [
-    ['community', '커뮤니티', 'users', ['post-detail', 'post-edit', 'public-profile']],
-    ['courses', '공유 코스', 'route', ['course']],
-    ['challenges', '챌린지', 'check', ['challenge']],
-    ['post-create', '게시글 작성', 'edit'],
-  ],
 }
-const labels = { home: '빠른 메뉴', auth: '계정 메뉴', travel: '내 여행 메뉴', trip: '여행 메뉴', explore: '여행 탐색 메뉴', community: '커뮤니티 메뉴' }
+const labels = { home: '빠른 메뉴', auth: '계정 메뉴', travel: '내 여행 메뉴', trip: '여행 메뉴', explore: '여행 탐색 메뉴' }
 const items = computed(() => menus[props.section] || menus.travel)
 
 function target(name) {
@@ -68,7 +63,8 @@ function follow(event, navigate) {
 }
 </script>
 <template>
-  <aside class="app-sidebar">
+  <CommunitySidebar v-if="section === 'community'" @navigate="emit('navigate')" />
+  <aside v-else class="app-sidebar">
     <nav :aria-label="labels[section] || labels.travel">
       <RouterLink
         v-for="[name, label, icon, related = []] in items"

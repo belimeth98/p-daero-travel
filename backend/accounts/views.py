@@ -2,7 +2,7 @@ from contextlib import suppress
 from functools import partial
 from uuid import uuid4
 
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
 from django.http import FileResponse
@@ -26,6 +26,7 @@ from .serializers import (
     DeactivationSerializer,
     LoginSerializer,
     MyAccountSerializer,
+    PasswordChangeSerializer,
     SignupSerializer,
     TravelProfileSerializer,
 )
@@ -142,6 +143,32 @@ class DeactivationView(APIView):
             user.is_active = False
             logout(request._request)
 
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@method_decorator([never_cache, sensitive_post_parameters("current_password", "new_password")], name="dispatch")
+class PasswordChangeView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser]
+
+    @sensitive_variables("serializer", "password_hash")
+    def post(self, request):
+        user = request.user
+        serializer = PasswordChangeSerializer(data=request.data, context={"user": user})
+        serializer.is_valid(raise_exception=True)
+        password_hash = user.password
+        if not check_password(serializer.validated_data["current_password"], password_hash):
+            raise ValidationError({"current_password": ["현재 비밀번호를 확인해 주세요."]})
+
+        with transaction.atomic():
+            user.set_password(serializer.validated_data["new_password"])
+            changed = User.objects.filter(pk=user.pk, is_active=True, password=password_hash).update(
+                password=user.password,
+            )
+            if not changed:
+                return Response(error_payload(status.HTTP_409_CONFLICT), status=status.HTTP_409_CONFLICT)
+        # The password hash is part of the session; other devices are signed out, this one stays signed in.
+        update_session_auth_hash(request._request, user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

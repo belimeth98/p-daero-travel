@@ -5,6 +5,7 @@ import DestinationDetailView from '../views/DestinationDetailView.vue'
 import SignupView from '../views/SignupView.vue'
 import LoginView from '../views/LoginView.vue'
 import MyProfileView from '../views/MyProfileView.vue'
+import AccountSecurityView from '../views/AccountSecurityView.vue'
 
 import TripListView from '../views/TripListView.vue'
 import TripCreateView from '../views/TripCreateView.vue'
@@ -128,5 +129,6 @@ export default createRouter({
       component: MyProfileView,
       meta: { area: 'profile' },
     },
+    { path: '/mypage/security', name: 'account-security', component: AccountSecurityView, meta: { area: 'profile' } },
   ],
 })
