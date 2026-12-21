@@ -69,8 +69,7 @@ def domestic_city(row):
     parts[0]=aliases.get(parts[0],parts[0]);address=' '.join(parts)
     for prefix,(suffix,*_) in CITIES.items():
         if address==prefix or address.startswith(prefix+' '):
-            name=prefix.split()[-1][:-1] if ' ' in prefix else prefix[:2]
-            return 'kr-'+suffix,name,prefix.split()[0]
+            return 'kr-'+suffix,prefix,prefix.split()[0]
     region=str(row.get('lDongRegnCd') or '')
     # An explicit address takes precedence over a stale/mistagged API region code.
     province=next((p for p in PROVINCES.values() if address==p or address.startswith(p+' ')),None)

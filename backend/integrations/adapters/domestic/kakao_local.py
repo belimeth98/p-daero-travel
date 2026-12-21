@@ -20,6 +20,8 @@ class LocalSearchQuery:
     kind: Literal["keyword", "address"] = "keyword"
     page: int = 1
     size: int = 10
+    coordinate: CoordinateDTO | None = None
+    sort_distance: bool = False
 
 
 class KakaoLocalAdapter(DomesticAdapter):
@@ -32,7 +34,10 @@ class KakaoLocalAdapter(DomesticAdapter):
                 or not 1 <= query.size <= max_sizes[query.kind]):
             raise AdapterFailure(ErrorCode.INVALID_REQUEST)
         url = f"https://dapi.kakao.com/v2/local/search/{query.kind}.json"
-        payload = self.client.request(url, params={"query": text, "page": query.page, "size": query.size},
+        params = {"query": text, "page": query.page, "size": query.size}
+        if query.coordinate is not None and query.sort_distance:
+            params.update(x=query.coordinate.longitude, y=query.coordinate.latitude, sort="distance")
+        payload = self.client.request(url, params=params,
                                       headers={"Authorization": f"KakaoAK {self.key}"})
         rows = payload["documents"]
         if not isinstance(rows, list):

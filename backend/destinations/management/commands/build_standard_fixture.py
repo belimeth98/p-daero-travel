@@ -61,7 +61,7 @@ class Command(BaseCommand):
             addresses.add(address)
             points.add(point)
             city_key = fields["city"][1]
-            city_name = prefix.split()[-1][:-1] if " " in prefix else prefix[:2]
+            city_name = prefix
             cities[city_key] = {"model": "destinations.city", "fields": {
                 "country": "KR", "city_key": city_key, "name_ko": city_name,
                 "admin_area": prefix.split()[0], "timezone": "Asia/Seoul",

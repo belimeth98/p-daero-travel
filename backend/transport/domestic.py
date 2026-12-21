@@ -6,7 +6,7 @@ from common.enums import ErrorCode
 from integrations.adapters.domestic.common import ERROR_MESSAGES
 from integrations.adapters.domestic.kakao_local import KAKAO_LOCAL_POLICY, KakaoLocalAdapter
 from integrations.adapters.domestic.opinet import OPINET_POLICY, OpinetFuelPriceAdapter
-from integrations.adapters.domestic.road import ROAD_POLICIES, KakaoMobilityAdapter, OdsayTransitAdapter, TmapWalkingAdapter
+from integrations.adapters.domestic.road import ROAD_POLICIES, KakaoMobilityAdapter, KakaoTaxiAdapter, OdsayTransitAdapter, TmapWalkingAdapter
 from integrations.adapters.domestic.tago import (
     DOMESTIC_FLIGHT, EXPRESS_BUS, INTERCITY_BUS, TAGO_POLICY, TRAIN, TagoAdapter,
 )
@@ -37,6 +37,8 @@ class DomesticTransport:
         ):
             provider = adapter_class.provider
             self.routes.register(provider, adapter_class(env.get(key_name), client=client), ROAD_POLICIES[provider])
+        self.routes.register("KAKAO_TAXI", KakaoTaxiAdapter(env.get("KAKAO_REST_API_KEY"), client=client),
+                             ROAD_POLICIES["KAKAO_TAXI"])
         for provider, service in TAGO_ROUTES.items():
             self.routes.register(provider, TagoAdapter(env.get("DATA_GO_KR_KEY"), service, client=client), TAGO_POLICY)
         self.places = AdapterRegistry()

@@ -7,10 +7,10 @@ from common.dto import TransportOptionDTO
 from common.enums import CostBasis, CostType, ErrorCode, LocationType, Mode, VerificationStatus
 from integrations.policies import DataUse, ProviderPolicy
 
-from .domestic import DomesticTransport
+from .domestic import DomesticTransport, TAGO_ROUTES
 
 
-ROAD_PROVIDERS = {Mode.CAR: "KAKAO_MOBILITY", Mode.WALK: "TMAP", Mode.TRANSIT: "ODSAY"}
+ROAD_PROVIDERS = {Mode.CAR: "KAKAO_MOBILITY", Mode.WALK: "TMAP", Mode.TRANSIT: "ODSAY", Mode.TAXI: "KAKAO_TAXI"}
 TIMETABLE_PROVIDERS = {
     LocationType.STATION: (Mode.RAIL, ("TAGO_TRAIN",)),
     LocationType.TERMINAL: (Mode.BUS, ("TAGO_EXPRESS_BUS", "TAGO_INTERCITY_BUS")),
@@ -27,6 +27,10 @@ def eligible_providers(query):
     providers = []
     if origin.coordinate is not None and destination.coordinate is not None:
         providers.extend(provider for mode, provider in ROAD_PROVIDERS.items() if mode in allowed)
+    if origin.provider == destination.provider and origin.provider in TAGO_ROUTES:
+        service = TAGO_ROUTES[origin.provider]
+        if origin.external_id and destination.external_id and origin.location_type == destination.location_type == service.location_type and service.mode in allowed:
+            providers.append(origin.provider)
     if origin.provider == destination.provider == "TAGO" and origin.external_id and destination.external_id:
         if origin.location_type == destination.location_type and origin.location_type in TIMETABLE_PROVIDERS:
             mode, scheduled = TIMETABLE_PROVIDERS[origin.location_type]
@@ -111,6 +115,7 @@ def evaluate(candidate, query):
         candidate.selection_allowed = False
     if query.budget_is_hard_limit:
         if cost is not None and cost > query.budget:
+            candidate.reasons.append("BUDGET_EXCEEDED")
             return None
         if cost is None:
             candidate.reasons.append("BUDGET_UNVERIFIED")
@@ -170,6 +175,7 @@ class SearchResult:
     warnings: list[str]
     provider_errors: list[dict]
     all_failed: bool
+    excluded: list[dict] = field(default_factory=list)
 
     def response(self, ids=None):
         ids = ids or {}
@@ -192,6 +198,7 @@ class SearchResult:
             "unranked": [projected[id(row)] for row in self.candidates if row.score is None],
             "warnings": self.warnings,
             "provider_errors": self.provider_errors,
+            "excluded": self.excluded,
         }
 
 
@@ -208,7 +215,7 @@ def search_routes(query, *, transport=None, provider_key=None):
     if provider_key is not None:
         providers = [key for key in providers if key == provider_key]
     warnings = [] if providers else ["UNSUPPORTED_MODE"]
-    errors, candidates = [], []
+    errors, candidates, excluded = [], [], []
     groups, seen = {}, set()
     non_failure = False
 
@@ -238,13 +245,17 @@ def search_routes(query, *, transport=None, provider_key=None):
             candidate = Candidate(key, option, policy)
             metrics = evaluate(candidate, query)
             if metrics is None:
+                if "BUDGET_EXCEEDED" in candidate.reasons:
+                    excluded.append({"mode": str(option.mode), "reason": "BUDGET_EXCEEDED"})
                 continue
             candidates.append(candidate)
             if metrics:
                 groups.setdefault(option.includes_waiting, []).append((candidate, metrics))
     ranked = rank(groups)
     unranked = [row for row in candidates if row.score is None]
+    if excluded:
+        warnings.append("BUDGET_LIMIT_EXCLUDED")
     if not candidates and non_failure:
         warnings.append("NO_COMPATIBLE_ROUTES")
     return SearchResult(ranked + unranked, ranked, list(dict.fromkeys(warnings)), errors,
-                        bool(errors) and not non_failure)
+                        bool(errors) and not non_failure, excluded=excluded)
