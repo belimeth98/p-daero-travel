@@ -23,6 +23,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
     destination_id = serializers.PrimaryKeyRelatedField(
         source="destination", queryset=Destination.objects.none(), required=False, allow_null=True,
     )
+    google_place_id = serializers.CharField(read_only=True, allow_null=True)
     flight_id = serializers.IntegerField(source="flight.pk", read_only=True, allow_null=True)
     title = serializers.CharField(max_length=200, required=False)
     end_day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
@@ -39,7 +40,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Itinerary
         fields = [
-            "id", "city_id", "trip_city_id", "destination_id", "flight_id", "title", "kind", "day_index",
+            "id", "city_id", "trip_city_id", "destination_id", "google_place_id", "flight_id", "title", "kind", "day_index",
             "end_day_index", "sort_order",
             "start_date", "end_date", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
             "start_utc_offset_minutes", "end_utc_offset_minutes", "start_at", "end_at", "is_fixed", "status",
@@ -62,6 +63,11 @@ class ItinerarySerializer(serializers.ModelSerializer):
         return fields
 
     def validate(self, attrs):
+        if "google_place_id" in self.initial_data:
+            raise serializers.ValidationError({"google_place_id": "외부 장소 전용 등록 경로를 사용해 주세요."})
+        if self.instance and self.instance.google_place_id:
+            if attrs.get("destination") is not None or ("city" in attrs and attrs["city"].pk != self.instance.city_id):
+                raise serializers.ValidationError("외부 장소가 연결된 일정의 도시·관광지는 바꿀 수 없어요. 새 일정을 등록해 주세요.")
         if attrs.get("kind") == Itinerary.Kind.FLIGHT:
             raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 작성해 주세요."})
         current = self.instance

@@ -11,6 +11,10 @@ export const proposalStatuses = {
   VALIDATED: '승인 대기', REJECTED: '승인 가능한 후보 없음', EXPIRED: '만료', APPROVED: '반영 완료', CANCELLED: '취소됨',
 }
 export const proposalMessages = {
+  UNVERIFIED_PLACE: 'AI 제안 장소의 위치와 운영 여부는 지도 등에서 직접 확인해 주세요.',
+  REQUIRED_MANUAL_PLACE_MISSING: '선택한 AI 장소 후보가 일정에서 빠져 있어요.',
+  BEFORE_ALLOWED_TIME: '이미 지난 시각 또는 조정 가능한 시작 시각 이전의 일정이에요.',
+  PACE_LIMIT_EXCEEDED: '선택한 여행 속도에 비해 하루에 추가되는 장소가 많아요.',
   UNKNOWN_REFERENCE: '참조한 장소나 일정을 확인할 수 없어요.',
   ITINERARY_PROTECTED: '보호된 일정 또는 수정할 수 없는 일정이 포함됐어요.',
   ITINERARY_HAS_RECORDS: '방문 또는 지출 기록이 있는 일정은 삭제할 수 없어요.',

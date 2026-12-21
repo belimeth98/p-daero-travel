@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import datetime, time
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -15,10 +15,35 @@ Budget = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=4)]
 Offset = Annotated[int, Field(strict=True, ge=-840, le=840)]
 
 
+class ManualPlace(ProposalSchema):
+    name: str = Field(min_length=1, max_length=120)
+    city_id: RecordID
+    source: Literal["LLM_UNVERIFIED"] = "LLM_UNVERIFIED"
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value):
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("place name required")
+        return value
+
+
 class Constraints(ProposalSchema):
     from_day_index: Day = 1
     budget: Budget | None = None
     required_destination_ids: list[RecordID] = Field(default_factory=list, max_length=12)
+    manual_places: list[ManualPlace] = Field(default_factory=list, max_length=12)
+    pace: Literal["RELAXED", "BALANCED", "ACTIVE"] = "BALANCED"
+    preferred_categories: list[Literal["ATTRACTION", "CULTURE", "LEISURE", "FOOD"]] = Field(default_factory=list, max_length=4)
+    not_before: datetime | None = None
+
+    @field_validator("not_before")
+    @classmethod
+    def require_offset(cls, value):
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("timezone-aware cutoff required")
+        return value
 
     @field_validator("required_destination_ids")
     @classmethod
@@ -47,7 +72,7 @@ class ScheduledChange(ProposalSchema):
 
 class Add(ScheduledChange):
     action: Literal["ADD"]
-    ref: Annotated[str, Field(pattern=r"^D[1-9][0-9]{0,5}$")]
+    ref: Annotated[str, Field(pattern=r"^[DM][1-9][0-9]{0,5}$")]
 
 
 class Move(ScheduledChange):

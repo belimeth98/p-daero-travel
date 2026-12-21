@@ -4,7 +4,11 @@ from .flights import FlightCollectionView, FlightDetailView
 from .itineraries import ItineraryCollectionView, ItineraryDetailView, ItineraryValidationView
 from .views import TripCityCollectionView, TripCityDetailView, TripDetailView, TripListView
 
+from .external_places import ExternalPlaceItineraryView, ItineraryExternalPlaceView
+
 urlpatterns = [
+    path("trips/<int:tid>/external-place-itineraries/", ExternalPlaceItineraryView.as_view(), name="external-place-itinerary"),
+    path("trips/<int:tid>/itineraries/<int:pk>/external-place/", ItineraryExternalPlaceView.as_view(), name="itinerary-external-place"),
     path("trips/", TripListView.as_view(), name="trip-list"),
     path("trips/<int:tid>/", TripDetailView.as_view(), name="trip-detail"),
     path("trips/<int:tid>/cities/", TripCityCollectionView.as_view(), name="trip-city-list"),

@@ -69,6 +69,10 @@ class LocationDTO(DTO):
         if self.external_id is not None and not self.provider: raise ValueError('external ID requires provider')
         if self.location_type==LocationType.COORDINATE and self.coordinate is None: raise ValueError('coordinate required')
         return self
+class PlaceAttributionDTO(DTO):
+    provider: str = Field(min_length=1, max_length=300)
+    provider_uri: str|None = Field(default=None, max_length=2000)
+
 class PlaceDTO(DTO):
     provider: Nonempty
     external_id: Nonempty
@@ -81,6 +85,7 @@ class PlaceDTO(DTO):
     opening_hours: list[str]=Field(default_factory=list)
     rating: Money|None=None
     review_count: NonnegativeInt|None=None
+    attributions: list[PlaceAttributionDTO]=Field(default_factory=list, max_length=50)
     fetched_at: AwareDatetime
     @model_validator(mode='after')
     def consistent_source(self):
