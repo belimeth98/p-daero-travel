@@ -26,7 +26,7 @@ function submit() {
         <label class="d-grid gap-1">현지 시작 시각 (선택)<input v-model="start" class="form-control" type="time"></label>
         <label class="d-grid gap-1">현지 종료 시각 (선택)<input v-model="end" class="form-control" type="time"></label>
       </div>
-      <p class="small text-secondary mt-2">{{ city?.name_ko }} · {{ city?.timezone }} 기준. 시각은 비워 두고 나중에 정해도 괜찮아요.</p>
+      <p class="small text-secondary mt-2">{{ city?.name_ko }} · {{ city?.timezone }} 기준. 시각은 비워 두고 나중에 정해도 괜찮고, 시작 시각만 넣으면 1시간으로 등록돼요.</p>
       <label class="d-flex gap-2 align-items-start my-3"><input v-model="confirmed" type="checkbox" class="form-check-input flex-shrink-0">지도에서 위치를 확인했고 {{ city?.name_ko }} 일정으로 등록할게요.</label>
     </fieldset>
     <div class="d-flex gap-2 flex-wrap justify-content-end">

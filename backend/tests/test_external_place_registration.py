@@ -1,3 +1,4 @@
+from datetime import timedelta
 import json
 from unittest.mock import patch
 
@@ -213,10 +214,15 @@ class ExternalPlaceRegistrationTests(TripApiTestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.http.assert_not_called()
 
-    def test_partial_local_time_preserves_existing_untimed_utc_contract(self):
+    def test_start_time_alone_defaults_to_one_hour(self):
         self.assertEqual(self.register(local_start_time="14:00").status_code, 201)
         item = Itinerary.objects.get()
         self.assertEqual(item.local_start_time.isoformat(), "14:00:00")
+        self.assertEqual(item.local_end_time.isoformat(), "15:00:00")
+        self.assertEqual(item.end_at - item.start_at, timedelta(hours=1))
+
+    def test_no_time_stays_untimed(self):
+        self.assertEqual(self.register().status_code, 201)
+        item = Itinerary.objects.get()
         self.assertIsNone(item.local_end_time)
         self.assertIsNone(item.start_at)
-        self.assertIsNone(item.end_at)

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { api } from '../src/api/client.js'
+import { defaultEndTime } from '../src/api/trips.js'
 import {
   conditionChips, consultError, consultPreview, createDraft, draftError, firstSelectable, getConditions,
   listTripSessions, saveConditions, scheduleView, sendConsultMessage, withoutChip,
@@ -95,4 +96,12 @@ test('실패 안내는 입력과 조건이 유지됨을 알려준다', () => {
   assert.match(draftError(failure(400, { error: { fields: { trip: ['여행 날짜를 먼저 정하면 일정 초안을 만들 수 있어요.'] } } })), /날짜/)
   assert.match(draftError(failure(409, { error: { code: 'CONFLICT' } })), /최신/)
   assert.match(draftError(failure(504)), /시간이 초과/)
+})
+
+test('시작 시각만 있으면 종료는 1시간 뒤이고 하루를 넘기지 않는다', () => {
+  assert.equal(defaultEndTime('10:00'), '11:00')
+  assert.equal(defaultEndTime('09:30:00'), '10:30')
+  assert.equal(defaultEndTime('23:30'), '23:59')
+  assert.equal(defaultEndTime(''), null)
+  assert.equal(defaultEndTime(null), null)
 })

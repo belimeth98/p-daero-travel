@@ -34,7 +34,7 @@ SYSTEM_PROMPT = (
     "ADD uses a D or M ref. MOVE and REMOVE use an editable I ref. For ADD and MOVE give day_index, sort_order, "
     "start and end local clock times as HH:MM. Use free day/order slots and avoid overlapping occupied times. "
     "Every change needs action and ref. REMOVE has no other fields. Preserve protected items and required places. "
-    "Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
+    "Unless a meal or longer activity clearly needs more time, make each added visit one hour long (end = start + 1 hour). Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
     "A place with preferred_day should be scheduled on that day; with meal, at a fitting meal time "
     "(BREAKFAST 07:30-09:30, LUNCH 11:30-14:00, DINNER 17:30-20:00). "
     "When minimize_walking is true, group places of the same city_slot on the same day and avoid packed days. "

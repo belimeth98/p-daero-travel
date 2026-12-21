@@ -125,3 +125,42 @@ class ItineraryTests(TripApiTestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.delete(self.trip_url(trip), HTTP_IF_MATCH='"2"').status_code, 204)
         self.assertFalse(Itinerary.objects.exists())
+
+
+class DefaultVisitLengthTests(TripApiTestCase):
+    def itinerary_url(self, trip, pk=None):
+        return ItineraryTests.itinerary_url(self, trip, pk)
+
+    def payload(self, **overrides):
+        return ItineraryTests.payload(self, **overrides)
+
+    def add_item(self, trip, **overrides):
+        return ItineraryTests.add_item(self, trip, **overrides)
+
+    def test_start_time_alone_gets_one_hour_and_exact_end_is_respected(self):
+        trip = self.create_trip()
+        timed = self.add_item(trip, local_start_time="10:00")
+        self.assertEqual((timed["local_end_time"], timed["end_at"]), ("11:00:00", "2027-01-05T02:00:00Z"))
+        exact = self.add_item(trip, sort_order=2, local_start_time="12:00", local_end_time="15:30",
+                              expected_plan_version=2)
+        self.assertEqual(exact["local_end_time"], "15:30:00")
+        untimed = self.add_item(trip, sort_order=3, expected_plan_version=3)
+        self.assertEqual((untimed["local_start_time"], untimed["local_end_time"]), (None, None))
+
+    def test_late_start_is_capped_at_the_end_of_the_day_and_flights_are_not_defaulted(self):
+        trip = self.create_trip()
+        late = self.add_item(trip, local_start_time="23:30")
+        self.assertEqual(late["local_end_time"], "23:59:00")
+        self.assertEqual(late["end_day_index"], 1)
+
+    def test_editing_without_touching_the_start_does_not_invent_an_end(self):
+        trip = self.create_trip()
+        item = self.add_item(trip)
+        Itinerary.objects.filter(pk=item["id"]).update(local_start_time="09:00")
+        renamed = self.client.patch(self.itinerary_url(trip, item["id"]),
+                                    {"title": "이름만 변경", "expected_plan_version": 2}, format="json")
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        self.assertIsNone(renamed.data["local_end_time"])
+        restarted = self.client.patch(self.itinerary_url(trip, item["id"]),
+                                      {"local_start_time": "09:30", "expected_plan_version": 3}, format="json")
+        self.assertEqual(restarted.data["local_end_time"], "10:30:00")

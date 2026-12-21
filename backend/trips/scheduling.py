@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from rest_framework import serializers
@@ -10,6 +10,15 @@ TIMING_FIELDS = (
     "day_index", "end_day_index", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
     "start_utc_offset_minutes", "end_utc_offset_minutes",
 )
+
+
+DEFAULT_VISIT_LENGTH = timedelta(hours=1)
+
+
+def default_end_time(start):
+    """One hour after a local start time, capped at the end of the same day."""
+    end = datetime.combine(date(2000, 1, 1), start) + DEFAULT_VISIT_LENGTH
+    return end.time() if end.date() == date(2000, 1, 1) else time(23, 59)
 
 
 def day_date(trip, day_index):
