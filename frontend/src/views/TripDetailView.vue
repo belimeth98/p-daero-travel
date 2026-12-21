@@ -61,8 +61,9 @@ const editingSchedule = ref(false)
 const schedulePanel = ref(null)
 const scheduleDialog = ref(null)
 const transportDialog = ref(null), transportOpen = ref(false), openPairKey = ref('')
-const routePairs = computed(() => activeItems.value.slice(1).map((to, index) => {
-  const from = activeItems.value[index]
+const samePlace = (a, b) => (a.destination_id != null && a.destination_id === b.destination_id)
+  || (!!a.google_place_id && a.google_place_id === b.google_place_id)
+const routePairs = computed(() => activeItems.value.slice(1).map((to, index) => ({ from: activeItems.value[index], to })).filter(({ from, to }) => !samePlace(from, to)).map(({ from, to }) => {
   const segment = segments.value?.find((row) => row.from_itinerary_id === from.id && row.to_itinerary_id === to.id) ?? null
   return { key: `${from.id}:${to.id}`, from, to, segment, day: to.day_index }
 }))
