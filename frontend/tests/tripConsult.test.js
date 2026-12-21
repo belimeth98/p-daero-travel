@@ -178,3 +178,28 @@ test('수정 거부 사유를 장소 이름 없이 안내한다', () => {
   assert.match(editError(error), /겹쳐요/)
   assert.equal(editError({ response: { status: 409, data: {} } }), null)
 })
+
+test('시간을 정하면 그 일차의 시간 있는 일정이 오름차순으로 정렬된다', () => {
+  const items = [
+    { id: 1, title: 'A', day_index: 1, sort_order: 1, local_start_time: '09:00:00', local_end_time: '10:00:00', status: 'PLANNED', kind: 'VISIT' },
+    { id: 2, title: '시간 미정', day_index: 1, sort_order: 2, local_start_time: null, local_end_time: null, status: 'PLANNED', kind: 'VISIT' },
+    { id: 3, title: 'C', day_index: 1, sort_order: 3, local_start_time: '15:00:00', local_end_time: '16:00:00', status: 'PLANNED', kind: 'VISIT' },
+    { id: 4, title: 'D', day_index: 1, sort_order: 4, local_start_time: '18:00:00', local_end_time: '19:00:00', status: 'PLANNED', kind: 'VISIT' },
+  ]
+  const rows = draftRows(items, null)
+  const titles = (list) => groupRows(list)[0].rows.map((row) => row.title)
+  const moved = retimeRow(rows, 'item-4', { start: '07:30' }).rows
+  assert.deepEqual(titles(moved), ['D', '시간 미정', 'A', 'C'])
+  const filled = retimeRow(rows, 'item-2', { start: '12:00' }).rows
+  assert.deepEqual(titles(filled), ['A', '시간 미정', 'C', 'D'].map((t) => (t === '시간 미정' ? '시간 미정' : t)))
+  assert.deepEqual(groupRows(filled)[0].rows.map((row) => row.time), ['09:00', '12:00', '15:00', '18:00'])
+})
+
+test('고정된 일정의 순서가 달라지게 되면 자동 정렬하지 않는다', () => {
+  const items = [
+    { id: 1, title: '고정', day_index: 1, sort_order: 1, local_start_time: '18:00:00', local_end_time: '19:00:00', status: 'PLANNED', kind: 'VISIT', is_fixed: true },
+    { id: 2, title: '자유', day_index: 1, sort_order: 2, local_start_time: '20:00:00', local_end_time: '21:00:00', status: 'PLANNED', kind: 'VISIT' },
+  ]
+  const result = retimeRow(draftRows(items, null), 'item-2', { start: '08:00' })
+  assert.deepEqual(groupRows(result.rows)[0].rows.map((row) => row.title), ['고정', '자유'])
+})

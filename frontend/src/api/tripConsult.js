@@ -262,7 +262,19 @@ export function retimeRow(rows, key, { day, start, end }) {
   const next = rows.map((entry) => (entry.key !== key ? entry : {
     ...entry, day: target, start: nextStart, end: nextEnd, order: target === entry.day ? entry.order : last + 1,
   }))
-  return { rows: next }
+  return { rows: sortByTime(next, target) }
+}
+
+// Timed items of a day end up in ascending time order. They only trade the slots timed items already hold,
+// so untimed items stay where they are; if that would move a fixed item the day is left as it is.
+function sortByTime(rows, day) {
+  const inDay = sortRows(live(rows).filter((row) => row.day === day))
+  const timed = inDay.filter((row) => row.start)
+  const slots = timed.map((row) => row.order)
+  const ordered = [...timed].sort((a, b) => minutes(a.start) - minutes(b.start) || a.order - b.order)
+  const assigned = new Map(ordered.map((row, index) => [row.key, slots[index]]))
+  if (ordered.some((row) => !row.movable && assigned.get(row.key) !== row.order)) return rows
+  return rows.map((row) => (assigned.has(row.key) ? { ...row, order: assigned.get(row.key) } : row))
 }
 
 export function buildEdits(rows) {

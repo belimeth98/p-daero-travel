@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import ApiNotice from './ApiNotice.vue'
 import AssistantConversation from './AssistantConversation.vue'
-import TripPackingGuide from './TripPackingGuide.vue'
 import { api } from '../api/client.js'
 import { defaultEndTime } from '../api/trips.js'
 import { chatError } from '../api/assistant.js'
@@ -14,14 +13,14 @@ import {
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
 
 const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean })
-const emit = defineEmits(['changed', 'busy', 'session-expired'])
+const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing'])
 const route = useRoute()
 
 const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null)
 const chosen = ref(''), placeNames = ref({})
 const loading = ref(true), operation = ref(''), error = ref(''), notice = ref(''), dateNotice = ref(false)
 const placeNotes = ref([]), arranging = ref(false), working = ref([]), editingKey = ref(''), editNotice = ref('')
-const conversationBusy = ref(false), packingDone = ref(false), now = ref(Date.now()), noteDraft = ref('')
+const conversationBusy = ref(false), now = ref(Date.now()), noteDraft = ref('')
 let disposed = false, token = 0
 const readRequest = new AbortController()
 const clock = setInterval(() => { now.value = Date.now() }, 15000)
@@ -286,6 +285,10 @@ watch(() => props.trip.id, load, { immediate: true })
           <span class="consult-badge" :class="preview.tone">{{ preview.label }}</span>
         </header>
 
+        <p v-if="arranging" class="small text-secondary consult-lead">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
+        <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
+        <p v-else class="small text-secondary consult-lead">승인하면 여행 일정에 저장돼요. 그 전에는 지금 일정이 바뀌지 않아요.</p>
+
         <p v-if="stale" class="notice-panel consult-notice">여행 일정이 바뀌었거나 승인 기한이 지났어요. 조건을 확인하고 초안을 다시 만들어 주세요.</p>
         <p v-else-if="status === 'EXPIRED'" class="notice-panel consult-notice">승인 기한이 지났어요. 초안을 다시 만들어 주세요.</p>
         <p v-if="notice" class="small text-secondary" role="status">{{ notice }}</p>
@@ -346,31 +349,23 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <footer class="consult-footer">
           <template v-if="arranging">
-            <p class="small text-secondary mb-2">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
             <button type="button" class="btn btn-guide-primary w-100 consult-apply" :disabled="locked || !edits.length" @click="saveArrangement">
               {{ operation === 'arrange' ? '저장 중…' : '수정 내용 저장하기' }}
             </button>
             <button type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="stopArranging">수정 취소</button>
           </template>
           <template v-else>
-            <p v-if="approved" class="small text-secondary mb-2">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
-            <p v-else class="small text-secondary mb-2">승인하면 여행 일정에 저장돼요. 그 전에는 지금 일정이 바뀌지 않아요.</p>
             <button type="button" class="btn btn-guide-primary w-100 consult-apply" :disabled="locked || !canApply" @click="apply">
               {{ operation === 'apply' ? '반영 중…' : approved ? '반영 완료' : '이 일정 반영하기' }}
             </button>
             <button v-if="!candidate && days.length" type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="startArranging">
               {{ approved ? '일정 다시 수정하기' : '저장된 일정 수정하기' }}
             </button>
+            <button v-if="approved" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('packing')">다음 단계 · 준비물 추천</button>
           </template>
         </footer>
       </section>
     </div>
-
-    <section v-if="approved && !packingDone" class="panel consult-next" aria-label="다음 단계 준비물 추천">
-      <h2 class="h5">다음 단계 · 준비물 추천</h2>
-      <p class="small text-secondary">확정한 일정에 맞춰 준비물을 추천받으면 여행 전 준비가 끝나요.</p>
-      <TripPackingGuide :trip="trip" :disabled="props.disabled || !!operation" @busy="emit('busy', $event)" @session-expired="emit('session-expired')" @complete="packingDone = true" />
-    </section>
   </section>
 </template>
 
@@ -431,6 +426,7 @@ watch(() => props.trip.id, load, { immediate: true })
 .consult-placeholder { padding: 1.5rem 0; }
 .consult-messages { padding-left: 1.1rem; margin: .75rem 0 0; }
 .consult-footer { margin-top: 1.25rem; }
+.consult-lead { margin: -.5rem 0 .75rem; }
 .consult-apply { padding: .9rem; font-size: 1.15rem; font-weight: 700; border-radius: .8rem; }
 .consult-next { margin-top: 1.25rem; }
 

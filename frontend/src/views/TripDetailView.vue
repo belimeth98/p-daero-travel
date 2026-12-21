@@ -2,6 +2,7 @@
 import TripExtras from '../components/TripExtras.vue'
 import TripGuide from '../components/TripGuide.vue'
 import TripConsult from '../components/TripConsult.vue'
+import TripPackingGuide from '../components/TripPackingGuide.vue'
 import ExternalPlaceRegistrationForm from '../components/ExternalPlaceRegistrationForm.vue'
 import ExternalPlaceDetails from '../components/ExternalPlaceDetails.vue'
 import { phaseLabels, phaseFromQuery, suggestedPhase, tripDay, registerExternalPlace } from '../api/tripGuide.js'
@@ -57,6 +58,16 @@ function aiTarget() {
 const editingSchedule = ref(false)
 const schedulePanel = ref(null)
 const scheduleDialog = ref(null)
+const packingDialog = ref(null), packingOpen = ref(false)
+async function openPacking() {
+  packingOpen.value = true
+  await nextTick()
+  packingDialog.value?.showModal()
+}
+function closePacking() {
+  packingDialog.value?.close()
+  packingOpen.value = false
+}
 const scheduleCityId = ref(null)
 const externalSelection = ref(null), externalDialog = ref(null), externalError = ref(''), externalConflict = ref(false)
 const externalPreviews = ref({})
@@ -483,6 +494,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <div v-if="trip" class="page-heading-actions flex-wrap">
         <RouterLink v-if="manual" class="btn btn-guide-outline" :to="aiTarget()">AI 추천으로 돌아가기</RouterLink>
         <button v-else type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" @click="router.push(manualTarget())">직접 작성</button>
+        <button v-if="!manual && phase === 'before'" type="button" class="btn btn-guide-outline" :disabled="deleting" @click="openPacking">준비물 추천</button>
         <RouterLink v-if="phase === 'after' || manual" class="btn btn-outline-secondary" :to="{ name: 'course-share', params: { id: trip.id } }">
           <AppIcon name="route" />공유하기</RouterLink
         ><RouterLink v-if="manual" :to="{ name: 'trip-edit', params: { id: trip.id } }" class="btn btn-outline-secondary">
@@ -517,7 +529,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>
-      <TripConsult v-if="!manual && phase === 'before'" :key="`${trip.id}-consult`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @session-expired="requireLogin" />
+      <TripConsult v-if="!manual && phase === 'before'" :key="`${trip.id}-consult`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @packing="openPacking" @session-expired="requireLogin" />
       <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
       <section v-if="!manual && phase === 'during'" class="panel mb-4" aria-labelledby="today-title">
         <h2 id="today-title">오늘 여행에 집중해요</h2>
@@ -593,7 +605,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <div class="section-heading">
           <h2>여행 일정</h2>
           <div v-if="manual" class="d-flex gap-2 flex-wrap">
-            <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }" class="btn btn-outline-secondary btn-sm">AI 일정 제안</RouterLink>
+            <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }" class="btn btn-outline-secondary btn-sm">일정 변경 이력</RouterLink>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="checkingSchedule || writingPlan || deleting || !items.length"
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
@@ -761,6 +773,16 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </section>
       </section>
     </div>
+    <dialog v-if="trip && !manual && packingOpen" ref="packingDialog" class="panel appointment-dialog" aria-labelledby="packing-dialog-title" @cancel.prevent="!writingPlan && closePacking()" @click.self="!writingPlan && closePacking()">
+      <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+        <div>
+          <h2 id="packing-dialog-title" class="h4 mb-1">준비물 추천</h2>
+          <p class="small text-secondary mb-0">일정에 맞춰 준비물을 추천받으면 여행 전 준비가 끝나요.</p>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan" @click="closePacking">닫기</button>
+      </div>
+      <TripPackingGuide :trip="trip" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @session-expired="requireLogin" @complete="closePacking" />
+    </dialog>
     <dialog v-if="trip && externalSelection" ref="externalDialog" class="panel appointment-dialog" aria-labelledby="external-place-register-title" @cancel.prevent="!writingPlan && closeExternalPlace()">
       <ExternalPlaceRegistrationForm :trip="trip" :selection="externalSelection" :initial-day="selectedDay || 1"
         :saving="writingPlan" :error="externalError" :conflict="externalConflict"

@@ -33,13 +33,12 @@ const menus = {
   trip: [
     ['trip-detail', '여행 일정', 'calendar', ['trip-edit']],
     ['trip-manual', '직접 일정 작성', 'edit'],
-    ['trip-proposals', 'AI 일정 제안', 'note'],
+    ['trip-proposals', '일정 변경 이력', 'note'],
     ['expenses', '지출 및 예산', 'wallet'],
     ['visits', '방문 기록', 'pin'],
     ['trip-analysis', '시간·동선 분석', 'chart'],
     ['checklist', '준비물', 'check'],
     ['course-share', '코스 공유', 'route'],
-    ['trips', '내 여행 목록', 'chevron'],
   ],
   explore: [
     ['destinations', '관광지 탐색', 'pin', ['destination-detail']],
