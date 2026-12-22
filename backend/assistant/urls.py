@@ -7,6 +7,7 @@ from .views import ChatMessageView, ChatSessionDetailView, ChatSessionListView
 from .consult import ArrangeView, ConditionsView, ConsultMessageView, DraftView
 from .guide import GuideView, GuidePlacesView, GuideRecommendationView, GuideProposalView
 from .guide_places import GuidePlaceSearchView
+from .place_preview import PlacePreviewView
 
 urlpatterns = [
     path("trips/<int:tid>/guide/place-search/", GuidePlaceSearchView.as_view(), name="trip-guide-place-search"),
@@ -21,6 +22,7 @@ urlpatterns = [
     path("ai/sessions/<int:pk>/conditions/", ConditionsView.as_view(), name="ai-consult-conditions"),
     path("ai/sessions/<int:pk>/draft/", DraftView.as_view(), name="ai-consult-draft"),
     path("ai/sessions/<int:pk>/arrange/", ArrangeView.as_view(), name="ai-consult-arrange"),
+    path("ai/sessions/<int:pk>/place-preview/", PlacePreviewView.as_view(), name="ai-consult-place-preview"),
     path("trips/<int:tid>/ai-proposals/", ProposalCollectionView.as_view(), name="ai-proposal-list"),
     path("trips/<int:tid>/ai-proposals/<int:pid>/", ProposalDetailView.as_view(), name="ai-proposal-detail"),
     path("trips/<int:tid>/ai-proposals/<int:pid>/approval/", ProposalApprovalView.as_view(),

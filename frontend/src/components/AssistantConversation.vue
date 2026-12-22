@@ -1,7 +1,9 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ApiNotice from './ApiNotice.vue'
 import AppIcon from './AppIcon.vue'
+import PlaceMention from './PlaceMention.vue'
+import { splitMentions } from '../api/placeMentions.js'
 import { chatError, getChatMessages, sendChatMessage } from '../api/assistant.js'
 import { consultError, sendConsultMessage } from '../api/tripConsult.js'
 
@@ -13,6 +15,7 @@ const props = defineProps({
   purpose: { type: String, default: 'GENERATE' },
   disabled: Boolean,
   placeholder: { type: String, default: '' },
+  feedback: { type: String, default: '' },
   greeting: { type: String, default: '여행에 관해 궁금한 점을 물어보세요.' },
 })
 const emit = defineEmits(['session-expired', 'turn-saved', 'conditions', 'busy'])
@@ -103,6 +106,7 @@ function onKeydown(event) {
 }
 
 onMounted(loadMessages)
+watch(() => props.feedback, scrollToLatest)
 </script>
 
 <template>
@@ -121,8 +125,13 @@ onMounted(loadMessages)
           <div class="chat-bubble">
             <p v-if="!consult" class="fw-semibold small mb-1">{{ message.role === 'USER' ? '나' : '여행 AI' }}</p>
             <p v-else class="visually-hidden">{{ message.role === 'USER' ? '나' : '여행 AI' }}</p>
-            <p class="chat-text mb-0">{{ message.content }}</p>
+            <p v-if="consult && message.role !== 'USER'" class="chat-text mb-0"><template v-for="(part, index) in splitMentions(message.content)" :key="index"><PlaceMention v-if="part.place" :session-id="sessionId" :name="part.value" /><template v-else>{{ part.value }}</template></template></p>
+            <p v-else class="chat-text mb-0">{{ message.content }}</p>
           </div>
+        </li>
+        <li v-if="consult && feedback" class="chat-line">
+          <span class="chat-avatar" aria-hidden="true"><AppIcon name="bot" :size="22" /></span>
+          <div class="chat-bubble"><p class="chat-text mb-0" role="status">{{ feedback }}</p></div>
         </li>
       </ol>
     </div>

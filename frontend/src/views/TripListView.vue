@@ -6,7 +6,7 @@ import AppSidebar from '../components/AppSidebar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import { allRows, serviceMessage } from '../api/viewHelpers'
-import { tripPlaceEntry, tripLoginTarget, tripStatuses } from '../api/trips.js'
+import { tripError, tripPlaceEntry, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { useAuthStore } from '../stores/auth.js'
 const route = useRoute()
 const auth = useAuthStore()
@@ -17,6 +17,9 @@ const trips = ref([]),
   search = ref(''),
   page = ref(1),
   loginRequired = ref(false)
+const confirmingId = ref(null),
+  deletingId = ref(null),
+  deleteError = ref('')
 const tabs = [
   ['ALL', '전체'],
   ...Object.entries(tripStatuses),
@@ -51,6 +54,36 @@ async function load() {
 function select(value) {
   status.value = value
   page.value = 1
+  confirmingId.value = null
+}
+function askDelete(trip) {
+  confirmingId.value = trip.id
+  deleteError.value = ''
+}
+async function remove(trip) {
+  if (deletingId.value !== null) return
+  deletingId.value = trip.id
+  deleteError.value = ''
+  try {
+    await writeTrip('delete', `trips/${trip.id}/`, { version: trip.plan_version })
+    trips.value = trips.value.filter((row) => row.id !== trip.id)
+    // 마지막 페이지의 마지막 카드를 지우면 빈 페이지가 남지 않게 한다.
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / 6)))
+    confirmingId.value = null
+  } catch (e) {
+    if (e.response?.status === 401) {
+      auth.account = null
+      await load()
+    } else if ([404, 409].includes(e.response?.status)) {
+      confirmingId.value = null
+      await load()
+      deleteError.value = '여행이 다른 곳에서 변경돼 최신 목록을 불러왔어요. 확인한 뒤 다시 삭제해 주세요.'
+    } else {
+      deleteError.value = tripError(e)
+    }
+  } finally {
+    deletingId.value = null
+  }
 }
 onMounted(load)
 // 카드의 자동차 위치: 완료는 도착, 진행 중은 가운데, 나머지는 출발점.
@@ -101,6 +134,7 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
       </div>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
       <RouterLink v-if="loginRequired" class="btn btn-primary" :to="tripLoginTarget(route)">로그인</RouterLink>
+      <p v-if="deleteError" class="alert alert-danger" role="alert">{{ deleteError }}</p>
       <div v-if="!loading && !error && !visible.length" class="state-panel">
         <AppIcon name="calendar" :size="45" />
         <h2 class="h4 mt-3">{{ trips.length ? '조건에 맞는 여행이 없어요' : '아직 등록된 여행이 없어요' }}</h2>
@@ -122,9 +156,8 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
               <p class="trip-meta">{{ trip.cities.map((visit) => visit.name_ko).join(' → ') }}</p>
               <p class="trip-meta">
                 <AppIcon name="calendar" :size="18" />
-                <span><span class="text-nowrap">{{
-                  trip.start_date ? `${trip.start_date} ~ ${trip.end_date}` : '날짜 미정'
-                }}</span> <span class="text-nowrap">· {{ trip.duration_days }}일</span></span>
+                <!-- 좁은 카드에서는 날짜 단위로 줄을 바꿔 테두리 밖으로 넘치지 않게 한다. -->
+                <span class="trip-date"><template v-if="trip.start_date"><span class="text-nowrap">{{ trip.start_date }} ~</span> <span class="text-nowrap">{{ trip.end_date }}</span></template><template v-else>날짜 미정</template> <span class="text-nowrap">· {{ trip.duration_days }}일</span></span>
               </p>
               <p class="trip-meta">
                 <AppIcon name="users" :size="18" />{{ trip.party_size }}명
@@ -144,6 +177,22 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
             class="btn btn-outline-secondary"
             >{{ destinationQuery.place_entry === 'manual' ? '이 여행에 직접 입력' : destinationQuery.destination ? '이 여행에 추가' : '여행 상세 보기' }} <AppIcon name="chevron" :size="18"
           /></RouterLink>
+          <!-- 장소를 담을 여행을 고르는 중에는 삭제를 보여 주지 않는다. -->
+          <template v-if="!destinationQuery.destination && !destinationQuery.place_entry">
+            <div v-if="confirmingId === trip.id" class="trip-delete-confirm" role="group" :aria-label="`${trip.title} 삭제 확인`">
+              <p>이 여행을 삭제할까요? 일정·방문 기록·지출·준비물도 함께 삭제되며 되돌릴 수 없어요.</p>
+              <div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="deletingId !== null" @click="confirmingId = null">취소</button>
+                <button type="button" class="btn btn-sm btn-danger" :disabled="deletingId !== null" @click="remove(trip)">
+                  {{ deletingId === trip.id ? '삭제 중…' : '삭제하기' }}
+                </button>
+              </div>
+            </div>
+            <div v-else class="trip-card-actions">
+              <RouterLink class="btn btn-link btn-sm trip-edit" :to="{ name: 'trip-edit', params: { id: trip.id } }" :aria-label="`${trip.title} 일정 수정`">일정 수정</RouterLink>
+              <button type="button" class="btn btn-link btn-sm trip-delete" :aria-label="`${trip.title} 여행 삭제`" :disabled="deletingId !== null" @click="askDelete(trip)">여행 삭제</button>
+            </div>
+          </template>
         </article>
       </div>
       <nav
@@ -169,3 +218,14 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
     </section>
   </div>
 </template>
+<style scoped>
+.trip-card-body > div, .trip-date { min-width: 0; }
+.trip-card-actions { display: flex; justify-content: center; gap: 1.25rem; margin-top: -10px; }
+.trip-card .trip-card-actions .btn { margin-top: 0; }
+.trip-card .trip-edit { color: var(--ink); }
+.trip-card .trip-delete { color: #a3453a; }
+.trip-card .trip-delete-confirm .btn { margin-top: 0; }
+.trip-delete-confirm { margin-top: .75rem; padding: .75rem; border: 1px solid #e3bcb6; border-radius: .7rem; background: #fbf0ee; }
+.trip-delete-confirm p { margin: 0 0 .6rem; font-size: .85rem; }
+.trip-delete-confirm div { display: flex; justify-content: flex-end; gap: .5rem; }
+</style>

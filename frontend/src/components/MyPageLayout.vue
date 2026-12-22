@@ -2,6 +2,7 @@
 import { RouterLink } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { useAuthStore } from '../stores/auth.js'
+import { showTravelChallenges } from '../config/features.js'
 
 // Shared "마이페이지" frame: the menu on the left, the page's own content on the right.
 const auth = useAuthStore()
@@ -32,7 +33,7 @@ const auth = useAuthStore()
           저장한 여행지
           <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
         </RouterLink>
-        <RouterLink class="profile-menu-item" to="/challenges?status=JOINED">
+        <RouterLink v-if="showTravelChallenges" class="profile-menu-item" to="/challenges?status=JOINED">
           <AppIcon name="flag" :size="22" />내 챌린지
           <AppIcon class="profile-menu-go" name="external" :size="18" aria-hidden="true" />
         </RouterLink>
