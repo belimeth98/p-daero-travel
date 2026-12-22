@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const roadPath = 'M60 210 C200 40 300 60 400 160 S620 270 720 140 S940 40 1040 130'
 const roadWidth = 30
+const carStart = 0.22
 const art = ref(null)
 const road = ref(null)
 const car = ref(null)
@@ -12,6 +13,7 @@ onMounted(() => {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const path = road.value
   const length = path.getTotalLength()
+  const startDistance = length * carStart
   const roadTop = path.getBBox().y - roadWidth / 2
   const finish = path.getPointAtLength(length)
   const viewHeight = art.value.viewBox.baseVal.height
@@ -26,8 +28,8 @@ onMounted(() => {
     const artTop = Math.max(-height, Math.min(startTop, top))
     // Keep the final stop visible at arrival. The car then leaves with the artwork.
     const arrivalTop = 56 - finish.y * scale
-    const progress = motion.matches ? 0.22 : Math.min(1, (startTop - artTop) / (startTop - arrivalTop))
-    const distance = progress * length
+    const progress = motion.matches ? 0 : Math.min(1, (startTop - artTop) / (startTop - arrivalTop))
+    const distance = startDistance + progress * (length - startDistance)
     if (distance === lastDistance) return
     lastDistance = distance
 
