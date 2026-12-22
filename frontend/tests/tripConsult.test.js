@@ -3,6 +3,7 @@ import test from 'node:test'
 import { api } from '../src/api/client.js'
 import { placeCheckNotes } from '../src/api/tripConsult.js'
 import { defaultEndTime } from '../src/api/trips.js'
+import { conditionFeedback, noMatchingPlacesFeedback } from '../src/api/tripConsult.js'
 import {
   arrangeSchedule, conditionChips, consultError, consultPreview, createDraft, draftError, firstSelectable, getConditions,
   listTripSessions, saveConditions, scheduleView, sendConsultMessage, withoutChip,
@@ -15,6 +16,27 @@ const conditions = {
     { query: '없는 곳', name: null, destination_id: null, day_index: null, meal: null },
   ],
 }
+
+test('여행 조건 입력 안내만 대화 피드백으로 분류한다', () => {
+  const failure = (status, fields) => ({ response: { status, data: { error: { fields } } } })
+  assert.equal(conditionFeedback(failure(400, { conditions: ['조건을 알려 주세요.'] })), '조건을 알려 주세요.')
+  assert.equal(conditionFeedback(failure(400, { notes: ['인사말은 조건이 아니에요.'] })), '인사말은 조건이 아니에요.')
+  for (const error of [failure(502, { conditions: ['실패'] }), failure(504, {}),
+    failure(400, { trip: ['날짜를 정해 주세요.'] }), {}]) {
+    assert.equal(conditionFeedback(error), '')
+  }
+})
+
+test('빈 관광지 초안은 조건 수정을 안내하고 일정 충돌·만료·서비스 오류와 구분한다', () => {
+  const message = noMatchingPlacesFeedback({ status: 'REJECTED', candidates: [] })
+  assert.match(message, /조건에 맞는 관광지를 찾지 못했어요/)
+  assert.match(message, /조건을 수정/)
+  for (const proposal of [null, { status: 'VALIDATED', candidates: [] }, { status: 'EXPIRED', candidates: [] },
+    { status: 'REJECTED', candidates: [{ selectable: false, issues: ['TIME_OVERLAP'] }] },
+    { status: 'REJECTED' }, { response: { status: 502 } }]) {
+    assert.equal(noMatchingPlacesFeedback(proposal), '')
+  }
+})
 
 test('확인한 조건을 칩으로 보여주고 해당 조건만 뺀다', () => {
   const chips = conditionChips(conditions)
@@ -105,6 +127,8 @@ test('실패 안내는 입력과 조건이 유지됨을 알려준다', () => {
   assert.match(draftError(failure(400, { error: { fields: { trip: ['여행 날짜를 먼저 정하면 일정 초안을 만들 수 있어요.'] } } })), /날짜/)
   assert.match(draftError(failure(409, { error: { code: 'CONFLICT' } })), /최신/)
   assert.match(draftError(failure(504)), /시간이 초과/)
+  assert.match(draftError(failure(503)), /관광지 정보를 확인하지 못했어요/)
+  assert.equal(conditionFeedback(failure(503)), '')
 })
 
 test('시작 시각만 있으면 종료는 1시간 뒤이고 하루를 넘기지 않는다', () => {
@@ -122,7 +146,7 @@ test('카카오맵 확인 결과를 장소별 문장으로 보여 준다', () =>
   assert.deepEqual(placeCheckNotes(), [])
 })
 
-import { buildEdits, draftRows, groupRows, moveRow, retimeRow, editError } from '../src/api/tripConsult.js'
+import { buildEdits, draftRows, groupRows, moveRow, retimeRow, editError, toggleRemove } from '../src/api/tripConsult.js'
 
 const savedItems = [
   { id: 1, title: '기존 산책', day_index: 1, sort_order: 1, local_start_time: '09:00:00', local_end_time: '10:00:00', status: 'PLANNED', kind: 'VISIT' },
@@ -206,4 +230,11 @@ test('고정된 일정의 순서가 달라지게 되면 자동 정렬하지 않�
   ]
   const result = retimeRow(draftRows(items, null), 'item-2', { start: '08:00' })
   assert.deepEqual(groupRows(result.rows)[0].rows.map((row) => row.title), ['고정', '자유'])
+})
+
+test('초안에서 뺀 일정은 삭제 요청이 되고 되돌릴 수 있다', () => {
+  const rows = draftRows([], { changes: [{ action: 'ADD', destination_id: 7, day_index: 1, sort_order: 1, start: '10:00', end: '11:00' }] })
+  const removed = toggleRemove(rows, rows[0].key)
+  assert.deepEqual(buildEdits(removed), [{ index: 0, remove: true }])
+  assert.deepEqual(buildEdits(toggleRemove(removed, rows[0].key)), [])
 })

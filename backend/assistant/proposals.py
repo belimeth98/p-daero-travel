@@ -24,22 +24,31 @@ from trips.scheduling import day_date, validate_schedule
 from trips.versioning import PlanConflict
 
 from .chat import request_reply
+from .candidate_selection import OTHER, balanced_queue, ranked_candidates
 from .models import AIProposal
 from .proposal_schema import Constraints, ManualPlace, ModelOutput
 
 
 PROPOSAL_TTL = timedelta(minutes=30)
 MAX_PLACES = 18
+# Room kept for other places so a single preference cannot turn the whole trip into one type.
+VARIETY_PLACES = 6
 SYSTEM_PROMPT = (
     "Return JSON only: {\"candidates\":[{\"changes\":[...]}]}. Use only the opaque refs supplied. "
     "ADD uses a D or M ref. MOVE and REMOVE use an editable I ref. For ADD and MOVE give day_index, sort_order, "
     "start and end local clock times as HH:MM. Use free day/order slots and avoid overlapping occupied times. "
     "Every change needs action and ref. REMOVE has no other fields. Preserve protected items and required places. "
+    "day_index and sort_order MUST be positive integers starting at 1, never 0. Use free positive order slots for each day. "
+    'Example of one change: {"action":"ADD","ref":"D1","day_index":1,"sort_order":1,"start":"09:00","end":"10:00"}. '
     "Unless a meal or longer activity clearly needs more time, make each added visit one hour long (end = start + 1 hour). Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
     "A place with preferred_day should be scheduled on that day; with meal, at a fitting meal time "
     "(BREAKFAST 07:30-09:30, LUNCH 11:30-14:00, DINNER 17:30-20:00). "
     "When minimize_walking is true, group places of the same city_slot on the same day and avoid packed days. "
     "Return one to three useful alternatives with at most 12 changes each, or an empty candidates list."
+    " A place with priority is something the user wants: 1 is wanted most. Schedule lower priority numbers first and "
+    "use places with a higher number or without priority only to fill the remaining slots."
+    " When requested_interest_slots are supplied, include places covering the different interest_slots "
+    "where schedule capacity permits. A place may cover several slots. These are preferences, not facts to invent."
 )
 
 
@@ -92,24 +101,38 @@ def check_request(trip, request_type, constraints):
         raise serializers.ValidationError({"constraints": "여행 도시의 이용 가능한 관광지를 선택해 주세요."})
 
 
-def generation_context(trip, constraints, items):
+def generation_context(trip, constraints, items, *, place_filter=None, interest_filters=()):
     rows = available_places(trip)
     required_places = list(rows.filter(pk__in=constraints.required_destination_ids).order_by("pk"))
-    profile = getattr(trip.user, "travel_profile", None)
-    categories = constraints.preferred_categories or (profile.preferred_categories if profile else [])
+    categories = constraints.preferred_categories
     if constraints.preferred_categories:
         from django.db.models import Q
         rows = rows.filter(Q(category_code__in=categories) | Q(pk__in=constraints.required_destination_ids))
-    groups = defaultdict(deque)
-    for place in rows.exclude(pk__in=constraints.required_destination_ids).order_by("pk"):
-        groups[(place.city_id, place.category_code)].append(place)
-    # Preferences influence ordering without removing food, outdoor or other cities entirely.
-    keys = sorted(groups, key=lambda key: (key[1] not in categories, key[0], key[1]))
+    # Consultation conditions only move places up; other places still fill the remaining slots.
+    wanted = set(rows.filter(place_filter).values_list('pk', flat=True)) if place_filter is not None else set()
+    pool = ranked_candidates(trip, constraints, items, rows, wanted)
     chosen = list(required_places)
-    while len(chosen) < MAX_PLACES and any(groups.values()):
-        for key in keys:
-            if groups[key] and len(chosen) < MAX_PLACES:
-                chosen.append(groups[key].popleft())
+    chosen_ids = {place.pk for place in chosen}
+    interest_ids = [set(rows.filter(query).values_list('pk', flat=True)) for query in interest_filters]
+    interests = [balanced_queue(place for place in pool if place.pk in ids) for ids in interest_ids]
+    while len(chosen) < MAX_PLACES and any(interests):
+        for queue in interests:
+            while queue and queue[0].pk in chosen_ids:
+                queue.popleft()
+            if queue and len(chosen) < MAX_PLACES:
+                place = queue.popleft()
+                chosen.append(place)
+                chosen_ids.add(place.pk)
+    # Wanted places first, then a little variety, then whatever is still left.
+    ordered = balanced_queue(pool)
+    for queue, limit in (([place for place in ordered if place.preference_tier < OTHER], MAX_PLACES - VARIETY_PLACES),
+                         ([place for place in ordered if place.preference_tier == OTHER], MAX_PLACES),
+                         (ordered, MAX_PLACES)):
+        for place in queue:
+            if len(chosen) < limit and place.pk not in chosen_ids:
+                chosen.append(place)
+                chosen_ids.add(place.pk)
+    priorities = {place.pk: place.preference_tier + 1 for place in pool if place.preference_tier < OTHER}
     place_refs = {f"D{index}": place.pk for index, place in enumerate(chosen, 1)}
     item_refs = {f"I{index}": item.pk for index, item in enumerate(items, 1)}
     known_refs = {place_id: ref for ref, place_id in place_refs.items()}
@@ -121,6 +144,8 @@ def generation_context(trip, constraints, items):
     place_data = [
         {"ref": ref, "city_slot": city_slots[place.city_id],
          "required": place.pk in constraints.required_destination_ids,
+         **({'interest_slots': [index for index, ids in enumerate(interest_ids, 1) if place.pk in ids]} if interest_ids else {}),
+         **({"priority": priorities[place.pk]} if place.pk in priorities else {}),
          **({"preferred_day": hints[place.pk].day_index, "meal": hints[place.pk].meal} if place.pk in hints else {})}
         for ref, place in zip(place_refs, chosen)
     ]
@@ -137,6 +162,7 @@ def generation_context(trip, constraints, items):
         for ref, item in zip(item_refs, items)
     ]
     context = {"duration_days": trip.duration_days, "party_size": trip.party_size,
+               **({'requested_interest_slots': list(range(1, len(interest_ids) + 1))} if interest_ids else {}),
                "start_date": trip.start_date.isoformat() if trip.start_date else None,
                "city_timezones": {city_slots[visit.city_id]: visit.city.timezone
                                   for visit in trip.cities.select_related("city")},
@@ -316,25 +342,31 @@ def translate_changes(model_candidate, place_refs, item_refs, manual_refs=None):
     return changes
 
 
-def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None):
+def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=()):
     if version != trip.plan_version:
         raise PlanConflict()
     check_request(trip, request_type, constraints)
     items = list(trip.itineraries.all())
-    context, place_refs, item_refs = generation_context(trip, constraints, items)
+    context, place_refs, item_refs = generation_context(trip, constraints, items, place_filter=place_filter,
+                                                       interest_filters=interest_filters)
     manual_refs = {f"M{index}": place.model_dump(mode="json")
                    for index, place in enumerate(constraints.manual_places, 1)}
     context.update(request_type=request_type, request_reason=reason)
-    reply = request_reply([
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
-    ], json_output=True, max_output_tokens=3600)
-    try:
-        output = ModelOutput.model_validate_json(reply)
-    except SchemaError:
-        error = APIException()
-        error.status_code = 502
-        raise error from None
+    if not context["places"] and not any(item["editable"] for item in context["items"]):
+        # No eligible places or editable items: return the existing empty-draft
+        # result directly instead of asking the model to invent a destination.
+        output = ModelOutput(candidates=[])
+    else:
+        reply = request_reply([
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+        ], json_output=True, max_output_tokens=3600)
+        try:
+            output = ModelOutput.model_validate_json(reply)
+        except SchemaError:
+            error = APIException()
+            error.status_code = 502
+            raise error from None
 
     with transaction.atomic():
         if not Trip.objects.filter(pk=trip.pk, user=trip.user, plan_version=version).update(

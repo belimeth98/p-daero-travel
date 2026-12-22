@@ -3,14 +3,17 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import ApiNotice from './ApiNotice.vue'
 import AssistantConversation from './AssistantConversation.vue'
+import PlaceMention from './PlaceMention.vue'
 import ScheduleValidationReport from './ScheduleValidationReport.vue'
 import { api } from '../api/client.js'
 import { defaultEndTime } from '../api/trips.js'
 import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { chatError } from '../api/assistant.js'
+import { conditionFeedback } from '../api/tripConsult.js'
+import { consultThemeGroups, hasTheme, maxSelectedThemes, selectedThemeCount, themeAvailable, toggleTheme } from '../api/consultThemes.js'
 import {
-  arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
-  listTripSessions, mealLabels, paceChipLabels, placeInput, saveConditions, scheduleView, startTripSession, withoutChip,
+  arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, toggleRemove, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
+  listTripSessions, mealLabels, noMatchingPlacesFeedback, paceChipLabels, placeInput, saveConditions, scheduleView, startTripSession, withoutChip,
 } from '../api/tripConsult.js'
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
 
@@ -28,7 +31,10 @@ const sessions = ref([]), session = ref(null), conditions = ref(null), proposal 
 const chosen = ref(''), placeNames = ref({}), scheduleValidation = ref(null)
 const loading = ref(true), operation = ref(''), error = ref(''), notice = ref(''), dateNotice = ref(false)
 const placeNotes = ref([]), arranging = ref(false), working = ref([]), editingKey = ref(''), editNotice = ref('')
-const conversationBusy = ref(false), now = ref(Date.now()), noteDraft = ref('')
+const conversationBusy = ref(false), now = ref(Date.now())
+const placeFeedback = ref('')
+const noteError = ref('')
+const themesOpen = ref(false)
 let disposed = false, token = 0
 const readRequest = new AbortController()
 const clock = setInterval(() => { now.value = Date.now() }, 15000)
@@ -36,6 +42,7 @@ const clock = setInterval(() => { now.value = Date.now() }, 15000)
 const pending = computed(() => !!operation.value || conversationBusy.value)
 const locked = computed(() => props.disabled || pending.value)
 const chips = computed(() => conditionChips(conditions.value))
+const selectedThemes = computed(() => selectedThemeCount(conditions.value?.notes))
 const status = computed(() => (proposal.value ? effectiveProposalStatus(proposal.value, now.value) : null))
 const preview = computed(() => consultPreview(proposal.value ? { ...proposal.value, status: status.value } : null))
 const stale = computed(() => status.value === 'VALIDATED' && proposal.value.base_plan_version !== props.trip.plan_version)
@@ -67,6 +74,11 @@ function applyEdit(result) {
 }
 const shift = (row, direction) => applyEdit(moveRow(working.value, row.key, direction))
 const retime = (row, values) => applyEdit(retimeRow(working.value, row.key, values))
+function removeRow(row) {
+  scheduleValidation.value = null
+  working.value = toggleRemove(working.value, row.key)
+  editingKey.value = ''; editNotice.value = ''
+}
 const toggleTime = (row) => { editingKey.value = editingKey.value === row.key ? '' : row.key }
 function startArranging() { if (!locked.value) { arranging.value = true; notice.value = '' } }
 const stopArranging = () => { arranging.value = false }
@@ -89,6 +101,15 @@ onBeforeUnmount(() => { disposed = true; readRequest.abort(); clearInterval(cloc
 
 function fail(issue, describe = consultError) {
   if (disposed) return
+  const feedback = conditionFeedback(issue)
+  if (feedback) {
+    if (operation.value === 'edit') { noteError.value = feedback; return }
+    placeFeedback.value = feedback
+    if (operation.value === 'draft') {
+      proposal.value = null; chosen.value = ''; arranging.value = false
+    }
+    return
+  }
   scheduleValidation.value = issue.response?.data?.error?.fields?.validation ?? null
   if (issue.response?.status === 401) emit('session-expired')
   else error.value = describe(issue)
@@ -98,7 +119,7 @@ async function run(name, action, describe) {
   if (operation.value || props.disabled || disposed) return
   operation.value = name
   emit('busy', true)
-  error.value = ''; notice.value = ''; placeNotes.value = []; scheduleValidation.value = null
+  error.value = ''; notice.value = ''; placeFeedback.value = ''; placeNotes.value = []; scheduleValidation.value = null
   try { await action() } catch (issue) { fail(issue, describe) }
   finally { if (!disposed) { operation.value = ''; emit('busy', false) } }
 }
@@ -113,7 +134,7 @@ async function checkSavedSchedule() {
 }
 
 async function loadProposal(id) {
-  proposal.value = null; chosen.value = ''
+  proposal.value = null; chosen.value = ''; placeFeedback.value = ''
   if (!id) return
   const row = await getTripProposal(props.trip.id, id, readRequest.signal)
   if (disposed) return
@@ -124,6 +145,7 @@ async function loadProposal(id) {
   }
   if (disposed) return
   proposal.value = row
+  placeFeedback.value = noMatchingPlacesFeedback(row)
   chosen.value = row.selected_key ?? firstSelectable(row)
   const ids = [...new Set(row.candidates.flatMap((entry) => entry.changes.map((change) => change.destination_id).filter(Boolean)))]
   await Promise.allSettled(ids.map(async (id) => {
@@ -134,7 +156,7 @@ async function loadProposal(id) {
 
 async function open(entry) {
   const mine = ++token
-  session.value = entry; conditions.value = null; proposal.value = null; dateNotice.value = false
+  session.value = entry; conditions.value = null; proposal.value = null; placeFeedback.value = ''; noteError.value = ''; dateNotice.value = false; themesOpen.value = false
   try {
     const data = await getConditions(entry.id, readRequest.signal)
     if (disposed || mine !== token) return
@@ -170,14 +192,24 @@ async function choose(event) {
   if (entry && entry.id !== session.value?.id && !pending.value) await open(entry)
 }
 
-function onConditions(next) { conditions.value = next }
+function onConditions(next) {
+  conditions.value = next; placeFeedback.value = ''; noteError.value = ''
+  if (proposal.value && next.last_proposal_id !== proposal.value.id) {
+    proposal.value = null; chosen.value = ''; notice.value = ''
+  }
+}
+function onConversationBusy(value) {
+  conversationBusy.value = value
+  if (value) placeFeedback.value = ''
+}
 
 async function edit(changes) {
+  noteError.value = ''
   await run('edit', async () => {
     try {
-      conditions.value = await saveConditions(session.value.id, conditions.value.revision, changes)
+      onConditions(await saveConditions(session.value.id, conditions.value.revision, changes))
     } catch (issue) {
-      if (issue.response?.status === 409) conditions.value = await getConditions(session.value.id, readRequest.signal)
+      if (issue.response?.status === 409) onConditions(await getConditions(session.value.id, readRequest.signal))
       throw issue
     }
   })
@@ -187,10 +219,16 @@ const dropChip = (chip) => edit(withoutChip(conditions.value, chip))
 const changePlace = (index, values) => edit({
   places: conditions.value.places.map((place, at) => placeInput(at === index ? { ...place, ...values } : place)),
 })
-function addNote() {
-  const value = noteDraft.value.trim()
-  if (!value || conditions.value.notes.includes(value)) { noteDraft.value = ''; return }
-  edit({ notes: [...conditions.value.notes, value] }).then(() => { noteDraft.value = '' })
+function themeDisabled(value) {
+  return locked.value || !conditions.value || (!hasTheme(conditions.value.notes, value)
+    && (selectedThemes.value >= maxSelectedThemes || !themeAvailable(conditions.value, value)))
+}
+async function chooseTheme(value, event) {
+  event.target.checked = hasTheme(conditions.value.notes, value)
+  if (themeDisabled(value)) return
+  const result = toggleTheme(conditions.value.notes, value)
+  if (result.error) { noteError.value = result.error; return }
+  await edit({ notes: result.notes })
 }
 
 async function makeDraft() {
@@ -202,9 +240,9 @@ async function makeDraft() {
     conditions.value = data.conditions
     placeNotes.value = placeCheckNotes(data.place_checks)
     await loadProposal(data.proposal.id)
-    if (!selectable.value.length) notice.value = '조건에 맞는 승인 가능한 일정을 찾지 못했어요. 조건을 바꿔 다시 만들어 보세요.'
+    if (!selectable.value.length && !placeFeedback.value) notice.value = '조건에 맞는 승인 가능한 일정을 찾지 못했어요. 조건을 바꿔 다시 만들어 보세요.'
   }, draftError)
-  // A failed request leaves the conditions and any earlier draft untouched; the same button retries it.
+  // Conditions remain available for retry; failed condition validation clears the earlier draft.
 }
 
 async function apply() {
@@ -245,8 +283,9 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <template v-if="session">
           <AssistantConversation :key="session.id" consult :purpose="purpose" :session-id="session.id" :disabled="props.disabled || !conditions || !!operation"
+            :feedback="placeFeedback"
             :greeting="replan ? '일정이 어떻게 밀렸나요? 남은 시간과 체력, 빼거나 옮기고 싶은 일정, 새로 가고 싶은 곳을 알려 주세요.' : `${trip.cities.map((city) => city.name_ko).join('·')} ${trip.duration_days}일 일정이네요. 함께 가는 사람과 걷는 정도, 꼭 가고 싶은 곳을 알려 주세요.`"
-            @conditions="onConditions" @busy="conversationBusy = $event" @session-expired="emit('session-expired')">
+            @conditions="onConditions" @busy="onConversationBusy" @session-expired="emit('session-expired')">
             <template #between>
               <section class="consult-conditions" aria-labelledby="consult-conditions-title">
                 <div class="consult-conditions-head">
@@ -261,9 +300,31 @@ watch(() => props.trip.id, load, { immediate: true })
                     <button type="button" :aria-label="`${chip.label} 조건 빼기`" :disabled="locked" @click="dropChip(chip)">×</button>
                   </li>
                 </ul>
-                <p v-else class="small text-secondary mb-2">대화에서 확인한 조건이 여기에 나타나요. 아직 없어도 초안을 만들 수 있어요.</p>
+                <p v-else class="small text-secondary mb-2">‘여행 테마 선택’을 눌러 원하는 테마를 골라 주세요.</p>
+                <section v-if="conditions" class="consult-themes" aria-labelledby="consult-themes-title">
+                  <h4 id="consult-themes-title">
+                    <button type="button" class="consult-themes-toggle" :aria-expanded="themesOpen" aria-controls="consult-themes-body" @click="themesOpen = !themesOpen">
+                      <span>여행 테마 선택</span>
+                      <span class="consult-themes-count">{{ selectedThemes }} / {{ maxSelectedThemes }}개</span>
+                      <span class="consult-themes-arrow" aria-hidden="true">▾</span>
+                    </button>
+                  </h4>
+                  <div v-show="themesOpen" id="consult-themes-body">
+                  <p class="small text-secondary mb-2">최대 3개까지 선택할 수 있어요. 고른 테마의 장소를 먼저 담고, 남는 자리는 다른 장소로 채워요.</p>
+                  <fieldset v-for="(group, index) in consultThemeGroups" :key="group.title" class="consult-theme-group">
+                    <legend>{{ index + 1 }}. {{ group.title }}</legend>
+                    <div class="consult-theme-options">
+                      <label v-for="value in group.options" :key="value" class="consult-theme-choice" :class="{ selected: hasTheme(conditions.notes, value), unavailable: !themeAvailable(conditions, value) }">
+                        <input type="checkbox" :checked="hasTheme(conditions.notes, value)" :disabled="themeDisabled(value)" @change="chooseTheme(value, $event)">
+                        <span>{{ value }}<small v-if="!themeAvailable(conditions, value)" class="d-block">이 지역 후보 없음</small></span>
+                      </label>
+                    </div>
+                  </fieldset>
+                  </div>
+                  <p v-if="noteError" class="small text-danger mt-2 mb-0" role="alert">{{ noteError }}</p>
+                </section>
                 <details v-if="conditions" class="consult-edit">
-                  <summary>조건 직접 고치기</summary>
+                  <summary>여행 속도·이동·방문 시간</summary>
                   <div class="consult-edit-body">
                     <label>여행 속도
                       <select class="form-select form-select-sm" :value="conditions.pace ?? ''" :disabled="locked" @change="edit({ pace: $event.target.value || null })">
@@ -284,10 +345,6 @@ watch(() => props.trip.id, load, { immediate: true })
                         </select>
                       </label>
                     </fieldset>
-                    <form class="consult-note" @submit.prevent="addNote">
-                      <input v-model="noteDraft" class="form-control form-control-sm" maxlength="40" placeholder="추가 조건 (예: 오전은 천천히)" aria-label="추가 조건" :disabled="locked">
-                      <button class="btn btn-sm btn-guide-outline" :disabled="locked || !noteDraft.trim()">추가</button>
-                    </form>
                   </div>
                 </details>
                 <p v-if="dateNotice" class="notice-panel consult-notice" role="alert">
@@ -312,10 +369,12 @@ watch(() => props.trip.id, load, { immediate: true })
         <p v-if="arranging" class="small text-secondary consult-lead">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
         <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
         <p v-else class="small text-secondary consult-lead">승인 전에 시간 겹침과 이동시간을 다시 확인해요. 이동시간 미확인 구간은 직접 확인해 주세요.</p>
+        <p v-if="candidate && items.length" class="small text-secondary">‘기존’은 저장된 일정이고, 연두색은 이번 초안에서 추가하거나 바꾸는 일정이에요.</p>
 
         <p v-if="stale" class="notice-panel consult-notice">여행 일정이 바뀌었거나 승인 기한이 지났어요. 조건을 확인하고 초안을 다시 만들어 주세요.</p>
         <p v-else-if="status === 'EXPIRED'" class="notice-panel consult-notice">승인 기한이 지났어요. 초안을 다시 만들어 주세요.</p>
         <p v-if="notice" class="small text-secondary" role="status">{{ notice }}</p>
+        <p v-if="placeFeedback" class="notice-panel consult-notice" role="status">{{ placeFeedback }}</p>
         <ul v-if="placeNotes.length" class="small text-secondary ps-3 mb-2" role="status">
           <li v-for="note in placeNotes" :key="note">{{ note }}</li>
         </ul>
@@ -331,8 +390,11 @@ watch(() => props.trip.id, load, { immediate: true })
                 <span class="consult-dot" aria-hidden="true"></span>
                 <button v-if="editing && row.movable && !row.removed" type="button" class="consult-time consult-time-btn" :aria-expanded="editingKey === row.key" :aria-label="`${row.title} 시간과 일차 바꾸기`" :disabled="locked" @click="toggleTime(row)">{{ row.time || '시간 미정' }}</button>
                 <time v-else class="consult-time">{{ row.time || '시간 미정' }}</time>
-                <span class="consult-title">{{ row.title }}
+                <span class="consult-title">
+                  <PlaceMention v-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" />
+                  <template v-else>{{ row.title }}</template>
                   <em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
+                  <small v-else-if="candidate" class="consult-existing">기존</small>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
                   <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">카카오맵에서 장소 확인 ↗</a>
@@ -340,6 +402,10 @@ watch(() => props.trip.id, load, { immediate: true })
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">
                   <button type="button" :disabled="locked || position === 0" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>
                   <button type="button" :disabled="locked || position === group.rows.length - 1" :aria-label="`${row.title} 아래로`" @click="shift(row, 1)">↓</button>
+                  <button type="button" class="consult-remove" :disabled="locked" :aria-label="`${row.title} 일정 빼기`" title="이 일정 빼기" @click="removeRow(row)">×</button>
+                </span>
+                <span v-else-if="editing && row.userRemoved" class="consult-move">
+                  <button type="button" class="consult-restore" :disabled="locked" :aria-label="`${row.title} 일정 되돌리기`" @click="removeRow(row)">되돌리기</button>
                 </span>
                 <div v-if="editingKey === row.key" class="consult-retime">
                   <label>일차
@@ -367,7 +433,7 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <p v-if="editNotice" class="small text-danger" role="alert">{{ editNotice }}</p>
         <p v-if="edits.length" class="small text-secondary">
-          순서나 시간을 직접 바꿨어요. 승인하면 이 내용으로 저장돼요.
+          일정을 직접 바꿨어요. 저장하거나 반영하면 이 내용대로 저장되고, 뺀 일정은 지워져요.
           <button type="button" class="btn btn-link btn-sm p-0 align-baseline" :disabled="locked" @click="resetWorking">처음 초안으로 되돌리기</button>
         </p>
         <ul v-if="messages.length" class="consult-messages small text-secondary" aria-label="확인할 내용"><li v-for="text in messages" :key="text">{{ text }}</li></ul>
@@ -420,7 +486,22 @@ watch(() => props.trip.id, load, { immediate: true })
 .consult-check { display: flex !important; align-items: center; gap: .4rem; }
 .consult-place { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .6rem; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
 .consult-place legend { float: none; width: auto; font-size: .85rem; font-weight: 600; margin: 0; padding: 0 .3rem; }
-.consult-note { display: flex; gap: .5rem; }
+.consult-themes { margin: 1rem 0; }
+.consult-themes h4 { margin: 0; font-size: .95rem; font-weight: 600; }
+.consult-themes-toggle { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .65rem .9rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--white); color: var(--ink); font: inherit; text-align: left; }
+.consult-themes-toggle:hover, .consult-themes-toggle[aria-expanded='true'] { background: var(--soft); }
+.consult-themes-count { margin-left: auto; font-size: .85rem; font-weight: 400; color: var(--muted); }
+.consult-themes-arrow { color: var(--muted); }
+.consult-themes-toggle[aria-expanded='true'] .consult-themes-arrow { transform: rotate(180deg); }
+#consult-themes-body { margin-top: .5rem; }
+.consult-theme-group { border: 1px solid var(--line); border-radius: .7rem; padding: .65rem; margin: .65rem 0; min-width: 0; }
+.consult-theme-group legend { float: none; width: auto; margin: 0; padding: 0 .3rem; font-size: .85rem; font-weight: 600; }
+.consult-theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.consult-theme-choice { display: flex; align-items: center; gap: .5rem; padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; font-size: .85rem; cursor: pointer; }
+.consult-theme-choice input { accent-color: #6d9148; flex-shrink: 0; }
+.consult-theme-choice.selected { background: var(--accent); border-color: var(--accent-2); }
+.consult-theme-choice.unavailable { color: var(--muted); background: var(--soft); }
+.consult-theme-choice small { font-size: .72rem; }
 .consult-notice { margin: .75rem 0 0; flex-wrap: wrap; }
 
 .consult-badge { padding: .25rem .8rem; border-radius: .5rem; font-size: .9rem; background: #dbe5f2; color: #4a6280; }
@@ -446,10 +527,13 @@ watch(() => props.trip.id, load, { immediate: true })
 .consult-move { display: inline-flex; gap: .2rem; }
 .consult-move button { border: 1px solid var(--line); background: var(--white); border-radius: .4rem; width: 1.8rem; height: 1.8rem; line-height: 1; padding: 0; }
 .consult-move button:disabled { opacity: .35; }
+.consult-move .consult-remove { color: #a3453a; margin-left: .25rem; }
+.consult-move .consult-restore { width: auto; padding: 0 .55rem; font-size: .8rem; white-space: nowrap; }
 .consult-retime { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-top: .4rem; padding: .6rem; background: var(--white); border: 1px solid var(--line); border-radius: .6rem; }
 .consult-retime label { display: grid; gap: .15rem; font-size: .8rem; }
 .consult-retime p { flex-basis: 100%; }
 .consult-change { white-space: nowrap; font-style: normal; font-size: .75rem; margin-left: .35rem; padding: .05rem .45rem; border-radius: .4rem; background: rgba(0, 0, 0, .07); }
+.consult-existing { margin-left: .35rem; color: var(--muted); font-size: .75rem; white-space: nowrap; }
 .consult-placeholder { padding: 1.5rem 0; }
 .consult-messages { padding-left: 1.1rem; margin: .75rem 0 0; }
 .consult-footer { margin-top: 1.25rem; }

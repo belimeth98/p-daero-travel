@@ -56,6 +56,7 @@ export function consultError(error, field = 'content') {
 }
 
 export function draftError(error) {
+  if (error.response?.status === 503) return '관광지 정보를 확인하지 못했어요. 조건은 그대로예요. 잠시 후 다시 시도해 주세요.'
   const fields = error.response?.data?.error?.fields
   const message = fields?.trip
   if (error.response?.status === 400 && message) return Array.isArray(message) ? message.join(' ') : String(message)
@@ -63,6 +64,13 @@ export function draftError(error) {
     return '다른 곳에서 상담 조건이나 여행이 바뀌었어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.'
   }
   return proposalError(error)
+}
+
+export function conditionFeedback(error) {
+  if (error.response?.status !== 400) return ''
+  const fields = error.response?.data?.error?.fields
+  const message = fields?.conditions ?? fields?.notes
+  return Array.isArray(message) ? message.filter(value => typeof value === 'string').join(' ') : typeof message === 'string' ? message : ''
 }
 
 // Chips mirror the server-confirmed conditions one to one, so removing a chip removes exactly that condition.
@@ -111,11 +119,18 @@ function group(rows) {
 
 // Day-by-day view of the schedule. A pending candidate is overlaid on the saved itinerary and every
 // affected row says what changes; an approved or absent draft shows the saved itinerary as it is.
+// 장소 미리보기에 필요한 값. 항공·이동 일정은 장소가 아니어서 강조하지 않는다.
+const placeFields = (item) => ({
+  ...(item.destination_id ? { destinationId: item.destination_id } : {}),
+  ...(['FLIGHT', 'MOVE'].includes(item.kind) ? { notPlace: true } : {}),
+})
+
 export function scheduleView(items, candidate, names = {}, changedIds = []) {
   const active = items.filter((item) => item.status !== 'CANCELLED')
   const rows = new Map(active.map((item) => [item.id, {
     key: `item-${item.id}`, day: item.day_index, order: item.sort_order, time: hhmm(item.local_start_time),
     title: item.title || `일정 ${item.id}`, change: changedIds.includes(item.id) ? 'SAVED' : null,
+    ...placeFields(item),
   }]))
   const added = []
   for (const [index, change] of (candidate?.changes ?? []).entries()) {
@@ -123,7 +138,7 @@ export function scheduleView(items, candidate, names = {}, changedIds = []) {
       added.push({
         key: `add-${index}`, day: change.day_index, order: change.sort_order, time: hhmm(change.start), change: 'ADD',
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
-        unverified: Boolean(change.manual_place),
+        unverified: Boolean(change.manual_place), destinationId: change.destination_id ?? null,
       })
       continue
     }
@@ -144,6 +159,11 @@ export const changeLabels = { ADD: '추가', MOVE: '이동', REMOVE: '삭제', S
 
 export function firstSelectable(proposal) {
   return proposal?.candidates.find((candidate) => candidate.selectable)?.key ?? ''
+}
+
+export function noMatchingPlacesFeedback(proposal) {
+  if (proposal?.status !== 'REJECTED' || !Array.isArray(proposal.candidates) || proposal.candidates.length) return ''
+  return '조건에 맞는 관광지를 찾지 못했어요. 여행 지역이나 방문하고 싶은 장소 등의 조건을 수정한 뒤 다시 초안을 만들어 주세요.'
 }
 
 export function consultPreview(proposal) {
@@ -185,7 +205,7 @@ export function draftRows(items, candidate, names = {}) {
     const row = {
       key: `item-${item.id}`, source: { itemId: item.id }, day: item.day_index, order: item.sort_order,
       start: hhmm(item.local_start_time), end: hhmm(item.local_end_time), title: item.title || `일정 ${item.id}`,
-      change: null, movable: movable(item), removed: false,
+      change: null, movable: movable(item), removed: false, ...placeFields(item),
     }
     return [item.id, { ...row, original: { day: row.day, order: row.order, start: row.start, end: row.end } }]
   }))
@@ -278,8 +298,24 @@ function sortByTime(rows, day) {
   return rows.map((row) => (assigned.has(row.key) ? { ...row, order: assigned.get(row.key) } : row))
 }
 
+// 사용자가 뺀 일정은 저장 전까지 목록에 남겨 되돌릴 수 있게 한다.
+export function toggleRemove(rows, key) {
+  return rows.map((row) => {
+    if (row.key !== key) return row
+    if (row.userRemoved) {
+      const { userRemoved, previousChange, ...rest } = row
+      return { ...rest, removed: false, change: previousChange }
+    }
+    if (row.removed || !row.movable) return row
+    return { ...row, removed: true, userRemoved: true, previousChange: row.change, change: 'REMOVE' }
+  })
+}
+
 export function buildEdits(rows) {
   const edits = []
+  for (const row of rows.filter((entry) => entry.userRemoved)) {
+    edits.push({ ...(row.source.index !== undefined ? { index: row.source.index } : { itinerary_id: row.source.itemId }), remove: true })
+  }
   for (const row of live(rows)) {
     const { original } = row
     if (row.day === original.day && row.order === original.order && row.start === original.start && row.end === original.end) continue
@@ -304,6 +340,7 @@ const editMessages = {
   DUPLICATE_SLOT: '같은 일차의 순서가 겹쳐요.',
   ITINERARY_PROTECTED: '고정된 일정은 옮길 수 없어요.',
   PACE_LIMIT_EXCEEDED: '하루에 넣을 수 있는 장소 수를 넘었어요.',
+  ITINERARY_HAS_RECORDS: '방문 기록이나 지출이 연결된 일정은 뺄 수 없어요.',
   DAY_OUTSIDE_REQUEST: '여행 기간 밖의 일차예요.',
   BEFORE_ALLOWED_TIME: '이미 지난 시각이에요.',
 }

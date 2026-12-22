@@ -1,6 +1,7 @@
 """Trip-linked scheduling consultation: chat, confirmed conditions and draft creation."""
 import json
 import os
+import re
 from typing import Literal
 
 from django.db import transaction
@@ -18,11 +19,16 @@ from integrations.adapters.domestic.kakao_local import KakaoLocalAdapter, LocalS
 from trips.versioning import PlanConflict, PlanVersionSerializer
 
 from .chat import HISTORY_MESSAGE_LIMIT, ChatChanged, redact_private_text, request_reply, save_turn
+from .condition_rules import (SECURITY_NOTE, has_travel_conditions, is_smalltalk,
+                              security_cancelled, security_requested, security_topic)
+from .condition_matching import (CLARIFY_CONDITIONS, UnmatchedConditions, grounded_notes,
+                                 matching_place_filter, selected_theme_filters, theme_options)
 from .models import ChatSession
 from .proposal_schema import Constraints, Day, DayHint, ManualPlace, ProposalSchema
 from .approval import EditsRejected, approve_proposal
 from .models import AIProposal
 from .proposal_views import EditInput, ProposalSerializer
+from .place_preview import same_place, short_city
 from .proposals import PROPOSAL_TTL, available_places, eligible_trip, evaluate_candidate, generate_proposal
 from .serializers import ChatInputSerializer, ChatMessageSerializer
 from .views import PrivateChatView
@@ -31,6 +37,13 @@ Pace = Literal["RELAXED", "BALANCED", "ACTIVE"]
 Meal = Literal["BREAKFAST", "LUNCH", "DINNER"]
 MAX_PLACES = 8
 MAX_NOTES = 5
+EARLIER_REQUESTS = 10
+MAX_RECOMMENDED = 6
+PER_DAY = {"RELAXED": 3, "BALANCED": 5, "ACTIVE": 8}
+CONDITION_INPUT_GUIDANCE = (
+    '입력한 표현을 해석할 수 없거나 여행 지역에 맞는 후보를 찾지 못해 반영하지 않았어요. '
+    '목록에서 다른 여행 테마를 선택하거나 반영한 조건을 확인해 주세요.'
+)
 
 CONSULT_PROMPT = (
     "당신은 P대로의 여행 일정 상담 어시스턴트입니다. 한국어로 짧고 친근하게 답하세요. "
@@ -45,7 +58,13 @@ CONSULT_PROMPT = (
     "사용자가 바꾸거나 취소한 항목은 고치거나 빼세요. pace는 RELAXED/BALANCED/ACTIVE 또는 null, "
     "걷는 거리를 줄이고 싶다고 하면 walk_less를 true로 하세요. places의 query는 사용자가 말한 장소 이름 그대로 "
     "30자 이내로 쓰고, day_index는 1부터 duration_days 사이 정수 또는 null, meal은 BREAKFAST/LUNCH/DINNER 또는 null입니다. "
-    "notes는 30자 이내 짧은 한국어 조건 최대 5개입니다. 확인하지 못한 장소를 지어내지 마세요."
+    "notes는 30자 이내 짧은 한국어 여행 조건 최대 5개입니다. 인사말·감사·잡담은 조건에 넣지 마세요. "
+    "북한·안보·통일 등 사용자가 요청한 관광 주제는 notes에 보존하세요. 확인하지 못한 장소를 지어내지 마세요. "
+    "사용자가 가고 싶은 곳의 종류를 말하거나 추천을 요청하면, 답변과 함께 available_themes 중 맞는 이름을 그대로 notes에 "
+    "바로 추가하세요(예: 사진 찍을 곳 → 사진·풍경, 문화재 구경 → 역사·유적). 앞선 대화의 요청을 조건으로 넣어 달라고 "
+    "하면 그 요청들도 같은 방식으로 추가하세요. 테마는 최대 3개이고 notes에 도시 이름은 쓰지 마세요. "
+    "reply에서 구체적인 관광지·식당 같은 장소의 고유 이름은 하나씩 [[이름]]으로 감싸세요(예: [[광교호수공원]]). "
+    "도시·동네 이름, 일반 명사, 빼라고 한 장소는 감싸지 말고, conditions에는 대괄호를 쓰지 마세요."
 )
 
 
@@ -79,7 +98,7 @@ class ConsultPlace(ProposalSchema):
     @field_validator("query")
     @classmethod
     def clean_query(cls, value):
-        value = " ".join(redact_private_text(value).split())
+        value = " ".join(redact_private_text(value).replace("[", " ").replace("]", " ").split())
         if not value:
             raise ValueError("place name required")
         return value
@@ -95,7 +114,7 @@ class Conditions(ProposalSchema):
     @classmethod
     def clean_notes(cls, notes):
         cleaned = [" ".join(redact_private_text(note).split())[:40] for note in notes]
-        return list(dict.fromkeys(note for note in cleaned if note))
+        return list(dict.fromkeys(note for note in cleaned if note and not is_smalltalk(note)))
 
 
 class ModelPlace(ProposalSchema):
@@ -173,11 +192,19 @@ def represent(session, trip, user):
         if row["name"] is None:
             row["destination_id"] = None
         rows.append(row)
+    proposal_id = session.last_proposal_id if has_travel_conditions(conditions) else None
+    if proposal_id is not None:
+        try:
+            matching_place_filter(conditions.notes, available_places(trip))
+        except UnmatchedConditions:
+            proposal_id = None
     return {
         "session_id": session.pk, "trip_id": trip.pk, "revision": session.conditions_revision,
         "pace": conditions.pace, "walk_less": conditions.walk_less, "places": rows, "notes": conditions.notes,
-        "last_proposal_id": session.last_proposal_id, "plan_version": trip.plan_version,
+        "last_proposal_id": proposal_id,
+        "plan_version": trip.plan_version,
         "start_date": trip.start_date.isoformat() if trip.start_date else None,
+        "theme_options": theme_options(available_places(trip)),
     }
 
 
@@ -201,7 +228,13 @@ def consult_turn(session, content, purpose="GENERATE"):
     previous = stored_conditions(session)
     revision = session.conditions_revision
     prior = list(session.messages.order_by("-sequence").only("role", "content", "sequence")[:HISTORY_MESSAGE_LIMIT])
+    if is_smalltalk(content):
+        return (prior[0].sequence if prior else 0), (
+            "여행 계획을 함께 정해 볼게요. 원하는 관광지 유형이나 꼭 가고 싶은 장소, 걷는 정도를 알려 주세요."
+        ), previous, revision
+    places_here = available_places(trip)
     context = {"trip": trip_context(trip, purpose),
+               "available_themes": [row["value"] for row in theme_options(places_here) if row["available"]],
                "current_conditions": {"pace": previous.pace, "walk_less": previous.walk_less, "notes": previous.notes,
                                       "places": [{"query": p.query, "day_index": p.day_index, "meal": p.meal}
                                                  for p in previous.places]}}
@@ -222,14 +255,33 @@ def consult_turn(session, content, purpose="GENERATE"):
         error.status_code = 502
         raise error
     conditions = normalize(trip, session.user, Conditions.model_validate(output.conditions.model_dump()), previous)
+    if security_cancelled(content):
+        conditions.notes = [note for note in conditions.notes if not security_topic(note)]
+    elif security_requested(content) and not any(security_topic(note) for note in conditions.notes):
+        conditions.notes = [SECURITY_NOTE, *conditions.notes][:MAX_NOTES]
+    conditions.notes, rejected = grounded_notes(
+        conditions.notes, content, places_here,
+        [visit.city.name_ko for visit in trip.cities.select_related("city")], limit=MAX_NOTES,
+        earlier=list(reversed(session.messages.filter(role__iexact="user").order_by("-sequence")
+                              .values_list("content", flat=True)[:EARLIER_REQUESTS])),
+    )
+    gained = (set(conditions.notes) - set(previous.notes)
+              or {place.query for place in conditions.places} - {place.query for place in previous.places})
+    if rejected and not gained:
+        # Keep the chat turn, but never register conditions that cannot be
+        # grounded. Preserve the user's previous preferences and draft.
+        reply, conditions = CONDITION_INPUT_GUIDANCE, previous
     return (prior[0].sequence if prior else 0), reply, conditions, revision
 
 
 @transaction.atomic
 def save_consult_turn(sessions, session, last_sequence, content, reply, conditions, revision):
     messages = save_turn(sessions, session, last_sequence, content, reply)
+    values = {'conditions': conditions.model_dump(mode='json'), 'conditions_revision': F('conditions_revision') + 1}
+    if session.conditions != values['conditions']:
+        values['last_proposal'] = None
     if not ChatSession.objects.filter(pk=session.pk, conditions_revision=revision).update(
-        conditions=conditions.model_dump(mode="json"), conditions_revision=F("conditions_revision") + 1,
+        **values,
     ):
         raise ChatChanged()
     return messages
@@ -280,6 +332,11 @@ class ConditionsInput(serializers.Serializer):
     places = serializers.ListField(child=serializers.DictField(), max_length=MAX_PLACES, required=False)
     notes = serializers.ListField(child=serializers.CharField(max_length=40), max_length=MAX_NOTES, required=False)
 
+    def validate_notes(self, notes):
+        if any(is_smalltalk(note) for note in notes):
+            raise serializers.ValidationError('인사말은 여행 조건으로 추가할 수 없어요. 원하는 관광지나 여행 취향을 적어 주세요.')
+        return notes
+
     def validate_places(self, places):
         # Resolution to catalog places is the server's job; a client-supplied destination id is never trusted.
         if any(set(place) - {"query", "day_index", "meal"} for place in places):
@@ -303,6 +360,8 @@ class ConditionsView(ConsultView):
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
         trip, previous = session.trip, stored_conditions(session)
+        if data['expected_revision'] != session.conditions_revision:
+            raise ConditionsConflict()
         merged = previous.model_dump()
         merged.update({key: data[key] for key in ("pace", "walk_less", "places", "notes") if key in data})
         try:
@@ -312,8 +371,16 @@ class ConditionsView(ConsultView):
         if any(place.day_index and place.day_index > trip.duration_days for place in requested.places):
             raise serializers.ValidationError({"places": "여행 기간 안의 일차를 선택해 주세요."})
         updated = normalize(trip, request.user, requested, previous)
+        if 'notes' in data and set(updated.notes) - set(previous.notes):
+            # Always allow removal of legacy invalid notes so the user can fix
+            # older sessions; additions must pass the same check as a draft.
+            try:
+                matching_place_filter(updated.notes, available_places(trip))
+            except UnmatchedConditions:
+                raise serializers.ValidationError({'notes': CONDITION_INPUT_GUIDANCE}) from None
         changed = ChatSession.objects.filter(pk=session.pk, conditions_revision=data["expected_revision"]).update(
             conditions=updated.model_dump(mode="json"), conditions_revision=F("conditions_revision") + 1,
+            **({'last_proposal': None} if session.conditions != updated.model_dump(mode='json') else {}),
             updated_at=timezone.now(),
         )
         if not changed:
@@ -407,6 +474,47 @@ def check_unresolved(trip, constraints, places):
     return checks
 
 
+def recommended_names(session):
+    """Places marked in the latest assistant reply that recommended any."""
+    for content in session.messages.filter(role__iexact="ASSISTANT").order_by("-sequence").values_list(
+        "content", flat=True,
+    )[:EARLIER_REQUESTS]:
+        names = re.findall(r"\[\[([^\[\]]{1,60})\]\]", content)
+        if names:
+            return list(dict.fromkeys(names))
+    return []
+
+
+def add_recommendations(trip, session, constraints):
+    """Put what the chat recommended into the draft. Names that cannot be confirmed are left out quietly."""
+    visits = [visit for visit in trip.cities.select_related("city").order_by("visit_order") if visit.city.is_enabled]
+    scheduled = set(trip.itineraries.exclude(status="CANCELLED").values_list("destination_id", flat=True))
+    titles = set(trip.itineraries.exclude(status="CANCELLED").values_list("title", flat=True))
+    rows = available_places(trip)
+    catalog = list(rows.values_list("pk", "name", "city_id"))
+    limit = min(MAX_RECOMMENDED, PER_DAY[constraints.pace] * trip.duration_days)
+    added = 0
+    for name in recommended_names(session):
+        used = len(constraints.required_destination_ids) + len(constraints.manual_places)
+        if added >= limit or used >= 12:
+            break
+        match = next((pk for visit in visits for pk, title, city_id in catalog
+                      if city_id == visit.city_id and same_place(title, name, short_city(visit.city.name_ko))), None)
+        if match is not None:
+            if match not in scheduled and match not in constraints.required_destination_ids:
+                constraints.required_destination_ids.append(match)
+                added += 1
+            continue
+        title = redact_private_text(name)
+        if title in titles or any(place.name == title for place in constraints.manual_places):
+            continue
+        for visit in visits:
+            if visit.city.country_id == "KR" and kakao_confirms(visit.city, name):
+                constraints.manual_places.append(ManualPlace(name=title, city_id=visit.city_id))
+                added += 1
+                break
+
+
 class DraftView(ConsultView):
     serializer_class = ProposalSerializer
 
@@ -421,8 +529,23 @@ class DraftView(ConsultView):
         if trip.start_date is None:
             raise serializers.ValidationError({"trip": "여행 날짜를 먼저 정하면 일정 초안을 만들 수 있어요."})
         conditions = stored_conditions(session)
+        if data['expected_plan_version'] != trip.plan_version:
+            raise PlanConflict()
+        if not has_travel_conditions(conditions):
+            raise serializers.ValidationError({'conditions': '먼저 원하는 관광지 유형이나 가고 싶은 장소, 여행 속도 같은 조건을 알려 주세요.'})
+        try:
+            place_filter = matching_place_filter(conditions.notes, available_places(trip))
+        except UnmatchedConditions:
+            raise serializers.ValidationError({'conditions': CLARIFY_CONDITIONS}) from None
         constraints, unresolved = build_constraints(trip, conditions)
         checks = check_unresolved(trip, constraints, unresolved)
+        if any(check['status'] == 'unavailable' for check in checks):
+            error = APIException('장소 검색 서비스에 연결하지 못했어요. 입력한 조건은 유지했어요. 잠시 후 다시 시도해 주세요.')
+            error.status_code = 503
+            raise error
+        if any(check['status'] in ('not_found', 'unsupported', 'skipped') for check in checks):
+            raise serializers.ValidationError({'conditions': CLARIFY_CONDITIONS})
+        add_recommendations(trip, session, constraints)
         reason = redact_private_text("; ".join(conditions.notes))[:500]
         request_type = data["purpose"]
         if request_type == "REPLAN":
@@ -440,7 +563,8 @@ class DraftView(ConsultView):
                 raise ConditionsConflict()
 
         proposal = generate_proposal(trip, request_type, reason, constraints, data["expected_plan_version"],
-                                     on_created=attach)
+                                     on_created=attach, place_filter=place_filter,
+                                     interest_filters=selected_theme_filters(conditions.notes))
         session.refresh_from_db()
         return Response({"proposal": self.get_serializer(proposal).data, "place_checks": checks,
                          "conditions": represent(session, trip, request.user)}, status=status.HTTP_201_CREATED)
@@ -472,7 +596,7 @@ class ArrangeView(ConsultView):
             raise PlanConflict()
         if not eligible_trip(trip):
             raise serializers.ValidationError({"trip": "시작일이 있는 활성 여행에서 일정을 수정할 수 있어요."})
-        changes = [{
+        changes = [{"action": "REMOVE", "itinerary_id": edit["itinerary_id"]} if edit.get("remove") else {
             "action": "MOVE", "itinerary_id": edit["itinerary_id"], "day_index": edit["day_index"],
             "sort_order": edit["sort_order"], "start": edit["start"].isoformat() if edit["start"] else None,
             "end": edit["end"].isoformat() if edit["end"] else None,

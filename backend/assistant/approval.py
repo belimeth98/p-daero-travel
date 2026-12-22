@@ -73,15 +73,34 @@ class ScheduleRejected(serializers.ValidationError):
 
 
 def with_edits(changes, edits):
-    """Apply the user's reordering and time edits to a stored candidate before it is validated and applied.
+    """Apply the user's removals, reordering and time edits to a stored candidate before it is validated and applied.
 
     An edit either names a position in the candidate (``index``) or an existing itinerary (``itinerary_id``),
-    which becomes a move. Only day, order and local times can change; everything else comes from the candidate.
+    which becomes a move. An edit can drop that entry (``remove``) or change its day, order and local times;
+    everything else comes from the candidate.
     """
     result = [dict(change) for change in changes]
     targeted = {change["itinerary_id"] for change in result if "itinerary_id" in change}
     seen = set()
+    dropped = set()
     for edit in edits:
+        if edit.get("remove"):
+            if "index" in edit:
+                index = edit["index"]
+                if index in seen or index >= len(result) or result[index]["action"] == "REMOVE":
+                    raise EditsRejected({"edits": "수정할 수 없는 일정이 포함됐어요."})
+                seen.add(index)
+                if result[index]["action"] == "ADD":
+                    dropped.add(index)
+                else:
+                    result[index] = {"action": "REMOVE", "itinerary_id": result[index]["itinerary_id"]}
+            else:
+                item_id = edit["itinerary_id"]
+                if item_id in targeted:
+                    raise EditsRejected({"edits": "같은 일정을 두 번 수정할 수 없어요."})
+                targeted.add(item_id)
+                result.append({"action": "REMOVE", "itinerary_id": item_id})
+            continue
         values = {name: edit[name] for name in ("day_index", "sort_order", "start", "end")}
         values["start_offset_minutes"] = values["end_offset_minutes"] = None
         if "index" in edit:
@@ -95,7 +114,36 @@ def with_edits(changes, edits):
                 raise EditsRejected({"edits": "같은 일정을 두 번 수정할 수 없어요."})
             targeted.add(item_id)
             result.append({"action": "MOVE", "itinerary_id": item_id, **values})
-    return result
+    return [change for index, change in enumerate(result) if index not in dropped]
+
+
+def released(trip, constraints, changes, edits):
+    """A place the user takes out is no longer required, whatever the chat asked for earlier."""
+    destinations, titles = set(), set()
+    removed_items = []
+    for edit in edits:
+        if not edit.get("remove"):
+            continue
+        if "itinerary_id" in edit:
+            removed_items.append(edit["itinerary_id"])
+        elif edit["index"] < len(changes):
+            change = changes[edit["index"]]
+            if change["action"] != "ADD":
+                removed_items.append(change["itinerary_id"])
+            elif change.get("manual_place"):
+                titles.add(change["manual_place"]["name"])
+            else:
+                destinations.add(change.get("destination_id"))
+    for destination_id, title in trip.itineraries.filter(pk__in=removed_items).values_list("destination_id", "title"):
+        destinations.add(destination_id)
+        titles.add(title)
+    if not destinations and not titles:
+        return constraints
+    return constraints.model_copy(update={
+        "required_destination_ids": [pk for pk in constraints.required_destination_ids if pk not in destinations],
+        "day_hints": [hint for hint in constraints.day_hints if hint.destination_id not in destinations],
+        "manual_places": [place for place in constraints.manual_places if place.name not in titles],
+    })
 
 
 def approve_proposal(trip, proposal, key, version, edits=()):
@@ -112,7 +160,8 @@ def approve_proposal(trip, proposal, key, version, edits=()):
         chosen = next((row for row in proposal.candidates if row['key'] == key and row['selectable']), None)
         if chosen is not None:
             changes = with_edits(chosen['changes'], edits) if edits else chosen['changes']
-            candidate = evaluate_candidate(trip, Constraints.model_validate(proposal.constraints), changes)
+            constraints = released(trip, Constraints.model_validate(proposal.constraints), chosen['changes'], edits)
+            candidate = evaluate_candidate(trip, constraints, changes)
             if not candidate.issues:
                 validation = validate_trip_schedule(trip, candidate.items.values())
                 if validation['conflicts']:
@@ -128,7 +177,8 @@ def approve_proposal(trip, proposal, key, version, edits=()):
             if chosen is None:
                 raise ProposalConflict()
             changes = with_edits(chosen["changes"], edits) if edits else chosen["changes"]
-            candidate = evaluate_candidate(trip, Constraints.model_validate(locked.constraints), changes)
+            constraints = released(trip, Constraints.model_validate(locked.constraints), chosen["changes"], edits)
+            candidate = evaluate_candidate(trip, constraints, changes)
             if candidate.issues:
                 if edits:
                     raise EditsRejected({"edits": sorted(set(candidate.issues))})
