@@ -16,6 +16,7 @@ import TripItineraryForm from '../components/TripItineraryForm.vue'
 import TripTransportPanel from '../components/TripTransportPanel.vue'
 import ScheduleValidationReport from '../components/ScheduleValidationReport.vue'
 import OverseasCityMap from '../components/OverseasCityMap.vue'
+import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
 import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
@@ -698,11 +699,8 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <section v-else-if="selected" class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
           <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
-          <div v-else class="map-placeholder">
-          <AppIcon name="pin" :size="44" /><span
-            >지도 미리보기를 준비하고 있어요.</span
-          >
-        </div>
+          <ItineraryPlaceMap v-else :destination-id="selected.destination_id"
+            :trip-id="trip.id" :itinerary-id="selected.id" :plan-version="trip.plan_version" />
         <hr />
         <h3><AppIcon name="pin" /> 일정 정보</h3>
         <p class="mt-3">{{ itineraryTitle(selected) }}</p>

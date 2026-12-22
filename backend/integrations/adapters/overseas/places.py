@@ -69,10 +69,11 @@ def normalize_place(row, now):
 class GooglePlacesAdapter(DomesticAdapter):
     # Reuse the project's existing JSON transport and safe ApiResultDTO error boundary.
     provider = "GOOGLE_PLACES"
+    countries = COUNTRIES
     url = "https://places.googleapis.com/v1/places"
 
     def fetch_data(self, query, now):
-        if query.country_code not in COUNTRIES:
+        if query.country_code not in self.countries:
             raise AdapterFailure(ErrorCode.INVALID_REQUEST)
         text = query.text.strip()
         if (sum([bool(text), query.center is not None, bool(query.place_id)]) != 1

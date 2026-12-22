@@ -228,6 +228,15 @@
 [등록 흐름·공급원별 제한과 대안·검증](external-place-itinerary-registration.md)
 
 
+### 저장된 일정 이름으로 지도 위치 조회 (2026-12-22, A)
+
+- `GET trips/{tid}/itineraries/{pk}/map-place/`: 로그인한 소유자의 여행·일정만 조회한다. 임의 검색어·좌표를 요청으로 받지 않고 저장된 일정의 제목과 방문 도시를 사용한다. 활성 국내 도시의 취소되지 않은 방문·활동 일정만 검색한다. 외부 조회 전에는 해당 도시의 제공 가능한 DB 장소를 이름으로 확인한다(공백·구두점, 해변/해수욕장 표기 정규화). 지역·통화·일정이나 plan_version을 변경하지 않는다.
+- DB 조회 응답은 `{source:"DB",results:[기존 public_place],auto_select:0|null}`이다. DB 연결이 없는 일정의 이름 검색은 Google Places New Text Search를 최대 5개 후보로 조회한다. `{source:"GOOGLE_PLACES",results:[{name,address,map_url,attributions,latitude,longitude,attribution,source_url,name_matches,city_matches}],auto_select:0|null,fetched_at}`를 반환한다. auto_select는 이름과 도시가 확인되는 단일 후보의 인덱스이며, 불확실하면 null이다. 화면은 null이어도 첫 번째 후보를 먼저 표시하고 장소·주소 확인 알림을 제공한다. 여러 후보는 펼침 목록에서 변경할 수 있다. 국가가 일치하지 않거나 좌표가 없는 결과는 후보에서 제외한다. 입력 일정이 조회 대상이 아니면 `{source:"NONE",results:[],auto_select:null}`을 반환한다.
+- `MAP_PLACE_POLICY`는 Google 지도에 표시할 좌표·이름·주소·지도 링크·출처의 DISPLAY만 허용한다. PERSIST/CACHE/CALCULATE/AI_EXPORT는 허용하지 않는다. 이름 검색 결과를 DB·캐시·브라우저 저장소·AI 제안·GMS에 복제하지 않고 지도에서 제공 출처를 표시한다. Google ID도 이 조회로 저장하지 않으며 기존 명시적 등록 계약은 유지한다.
+- Google 기본 어댑터의 지원 국가 8개와 일반 검색/등록 정책은 유지한다. 지도 전용 하위 어댑터에서만 KR 이름 검색을 허용한다. 기존 `GOOGLE_MAPS_SERVER_KEY`를 재사용한다. 조회 응답은 private/no-store이고 익명 401, 다른 소유자/다른 여행의 일정 404, 외부 조회 도중 일정/계획 변경 409, 공급원 한도 429·응답/형식/연결 502·키/권한 503·시간초과 504를 반환한다. 공통 오류 응답을 사용한다.
+- 최신 Kakao 공식 FAQ(2026-12-16)는 응답의 타사 API 입력 사용을 제한하므로 이번 Google 지도 표시에는 Kakao 좌표를 전달하지 않는다. Google Places 자체 결과를 Google 지도에 표시한다. 기존 Kakao 이름 검색/등록 정책은 바꾸지 않았다. [Kakao 공식 FAQ](https://devtalk.kakao.com/t/faq-api/153591), [Google Places 표시 정책](https://developers.google.com/maps/documentation/places/web-service/policies).
+
+
 ### 가입 후 로그인 및 보호 화면 진입 (2026-12-22, A)
 
 - 공통 라우터에서 /trips·/mypage와 모든 하위 화면, /profile 별칭, /favorites, /travel-analysis 진입 전에 세션을 확인한다. 비회원은 /login으로 보내고 로그인 후 원래 화면으로 복귀한다. 서버의 인증과 소유권 검사는 별도로 유지한다.

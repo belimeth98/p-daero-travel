@@ -1,4 +1,5 @@
 <script setup>
+import SceneBanner from '../components/scenes/SceneBanner.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { catalogQuery } from '../api/catalogRoute'
@@ -122,6 +123,7 @@ onMounted(async () => {
     <header class="mb-4 d-flex flex-wrap align-items-start justify-content-between gap-3">
       <div><p class="eyebrow">P대로 · 나의 다음 여행</p><h1>{{ title }}</h1><p class="text-secondary mt-3 mb-0">{{ descriptions[mode] }}</p></div>
       <RouterLink v-if="mode === 'recommendations'" class="btn btn-outline-secondary" to="/travel-analysis">여행 취향 분석 →</RouterLink>
+      <SceneBanner variant="explore" />
     </header>
     <form v-if="mode !== 'favorites'" class="filter-panel row g-3 mb-4" @submit.prevent="applyFilters">
       <div class="col-md-3"><label for="country" class="form-label">국가</label><select id="country" v-model="country" class="form-select" @change="city = ''"><option value="">모든 국가</option><option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option></select></div>

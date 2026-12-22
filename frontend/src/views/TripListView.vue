@@ -1,4 +1,5 @@
 <script setup>
+import SceneBanner from '../components/scenes/SceneBanner.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
@@ -52,6 +53,8 @@ function select(value) {
   page.value = 1
 }
 onMounted(load)
+// 카드의 자동차 위치: 완료는 도착, 진행 중은 가운데, 나머지는 출발점.
+const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip.status] || '0%'
 </script>
 <template>
   <div class="workspace shell">
@@ -73,6 +76,7 @@ onMounted(load)
             ><AppIcon name="plus" />여행 만들기</RouterLink
           >
         </div>
+        <SceneBanner variant="trips" />
       </header>
       <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.</p>
       <p v-if="route.query.notice === 'assistant'" class="notice-panel" role="status">
@@ -124,6 +128,14 @@ onMounted(load)
               </p>
             </div>
           </div>
+          <ol v-if="trip.cities.length > 1" class="trip-route" aria-hidden="true">
+            <svg class="trip-route-car" viewBox="0 0 98 40" :style="{ left: routeProgress(trip) }">
+              <path d="M0 28V16L14 12L28 0H66L80 14L98 18V28Z" fill="#E4F0D0" stroke="#2F3B47" stroke-width="3" />
+              <path d="M30 4H44V13H21ZM50 4H64L73 13H50Z" fill="#A1B5D8" />
+              <circle cx="22" cy="30" r="9" fill="#2F3B47" /><circle cx="76" cy="30" r="9" fill="#2F3B47" />
+            </svg>
+            <li v-for="(visit, index) in trip.cities" :key="index">{{ visit.name_ko }}</li>
+          </ol>
           <RouterLink
             :to="{ name: 'trip-detail', params: { id: trip.id }, query: destinationQuery }"
             class="btn btn-outline-secondary"
