@@ -3,6 +3,7 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, urlunsplit
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Case, F, IntegerField, Q, Value, When
 
 from integrations.policies import DataUse, ProviderPolicy
 
@@ -103,3 +104,22 @@ def public_content(place):
     else:
         result['image_license'], result['image_license_url'] = LICENSES[content.image_license_code]
     return result
+
+
+def with_display_readiness(queryset):
+    """Order the catalog presentation by displayable content, never AI/quality scores.
+
+    Mirror the public projection's source/license checks. Unapproved content must
+    not gain a display advantage merely because a stored URL is non-empty.
+    """
+    reviewed = Q(content__provider='TOURAPI', content__source_external_id__regex=r'\A[0-9]+\Z')
+    image = reviewed & Q(
+        content__image_license_code__in=LICENSES,
+        content__image_url__regex=r'\A(?=.{1,1000}\Z)https://tong\.visitkorea\.or\.kr/cms/resource/[^\s?#]+\.(?i:jpe?g|png|webp)\Z',
+        content__image_source_url=F('content__image_url'),
+    ) & ~Q(content__image_credit='')
+    description = reviewed & Q(content__description_source_url=SOURCE_URL, content__description__regex=r'\S')
+    return queryset.annotate(
+        display_image=Case(When(image, then=Value(1)), default=Value(0), output_field=IntegerField()),
+        display_description=Case(When(description, then=Value(1)), default=Value(0), output_field=IntegerField()),
+    ).annotate(display_readiness=F('display_image') + F('display_description'))

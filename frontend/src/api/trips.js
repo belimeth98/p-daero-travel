@@ -20,8 +20,17 @@ export function tripDestinationQuery(value) {
   return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) ? { destination: value } : {}
 }
 
+export function tripPlaceEntry(query = {}) {
+  const destination = tripDestinationQuery(query.destination)
+  if (destination.destination) return destination
+  if (query.place_entry !== 'manual') return {}
+  const title = typeof query.place_title === 'string'
+    ? query.place_title.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+  return { place_entry: 'manual', ...(title ? { place_title: title } : {}) }
+}
+
 export function tripLoginTarget(route) {
-  return { name: 'login', query: { next: route.path, ...tripDestinationQuery(route.query.destination), ...tripPhaseQuery(route.query.phase) } }
+  return { name: 'login', query: { next: route.path, ...tripPlaceEntry(route.query), ...tripPhaseQuery(route.query.phase) } }
 }
 
 export function tripPhaseQuery(value) {

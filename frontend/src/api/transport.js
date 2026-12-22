@@ -111,7 +111,7 @@ function makeLocation(input, label, timetable) {
   const place = { name }
   if (timetable) {
     if (typeof input.searchText === 'string' && (!isAddressSelected(input) || input.timetableMode !== timetable.lookupMode)) {
-      throw new Error(`${label} 주소를 선택하고 연결된 ${timetable.codeLabel}를 확인해 주세요.`)
+      throw new Error(`${label} 주소를 선택하고 연결된 역·터미널·공항을 확인해 주세요.`)
     }
     const externalId = input.externalId.trim()
     if (!/^[A-Za-z0-9_-]{1,50}$/.test(externalId)) {
@@ -145,13 +145,19 @@ export function buildLocationPair(draft, timetable) {
   return { origin, destination }
 }
 
-export function buildTransportQuery(draft) {
+// datetime-local 입력과 같은 형식의 한국 시각
+export function koreanNow(now = new Date()) {
+  return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 16)
+}
+
+export function buildTransportQuery(draft, now = new Date()) {
   const timetable = draft.kind === 'timetable' ? timetableModes[draft.timetableMode] : null
   const modes = timetable ? [draft.timetableMode] : [...new Set(draft.roadModes)]
   if (!modes.length) throw new Error('이용할 교통수단을 한 가지 이상 선택해 주세요.')
 
   const { origin, destination } = buildLocationPair(draft, timetable)
-  if (timetable && !draft.departure) throw new Error('시간표를 조회할 출발 날짜와 시각을 입력해 주세요.')
+  const departure = draft.departNow ? koreanNow(now) : draft.departure
+  if (timetable && !departure) throw new Error('시간표를 조회할 출발 날짜와 시각을 입력해 주세요.')
   if (!Number.isInteger(draft.party) || draft.party < 1) {
     throw new Error('인원을 한 명 이상 입력해 주세요.')
   }
@@ -162,7 +168,7 @@ export function buildTransportQuery(draft) {
   return {
     origin: { ...origin, ...locale },
     destination: { ...destination, ...locale },
-    departure_at: draft.departure ? `${draft.departure}+09:00` : null,
+    departure_at: departure ? `${departure}+09:00` : null,
     party_size: draft.party,
     base_currency_code: 'KRW',
     allowed_modes: modes,

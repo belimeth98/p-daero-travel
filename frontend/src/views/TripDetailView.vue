@@ -17,7 +17,7 @@ import TripTransportPanel from '../components/TripTransportPanel.vue'
 import OverseasCityMap from '../components/OverseasCityMap.vue'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
-import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
+import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
 const props = defineProps({ manualPage: Boolean })
@@ -136,6 +136,7 @@ const flightDetail = ref(null)
 const flightError = ref('')
 const flightLoading = ref(false)
 const incomingPlace = ref(null)
+const incomingManual = ref(false), initialScheduleTitle = ref('')
 const selectedPlace = ref(null)
 const placeEntryError = ref('')
 const removingItem = ref(null)
@@ -251,17 +252,18 @@ function startFromPlace() {
 }
 
 function clearPlaceEntry() {
-  const { destination, ...query } = route.query
+  const { destination, place_entry, place_title, ...query } = route.query
   incomingPlace.value = null
   selectedPlace.value = null
+  incomingManual.value = false; initialScheduleTitle.value = ''
   placeEntryError.value = ''
-  if (destination) router.replace({ name: manual.value ? 'trip-manual' : 'trip-detail', params: { id: route.params.id }, query })
+  if (destination || place_entry) router.replace({ name: manual.value ? 'trip-manual' : 'trip-detail', params: { id: route.params.id }, query })
 }
 
 function closeSchedule() {
   scheduleDialog.value?.close()
   editingSchedule.value = false
-  if (selectedPlace.value) clearPlaceEntry()
+  if (selectedPlace.value || incomingManual.value) clearPlaceEntry()
 }
 
 function confirmScheduleRemoval(item) {
@@ -287,6 +289,7 @@ async function load() {
   filterCity.value = ''
   editingSchedule.value = false
   incomingPlace.value = null
+  incomingManual.value = false; initialScheduleTitle.value = ''
   selectedPlace.value = null
   placeEntryError.value = ''
   removingItem.value = null
@@ -305,7 +308,8 @@ async function load() {
     trip.value = data
     items.value = schedule
     selected.value = items.value[0] || null
-    const { destination } = tripDestinationQuery(route.query.destination)
+    const entry = tripPlaceEntry(route.query)
+    const { destination } = entry
     if (destination) {
       try {
         const { data } = await api.get(`destinations/${destination}/`)
@@ -318,6 +322,12 @@ async function load() {
       } catch (e) {
         if (id === requestId) placeEntryError.value = tripError(e)
       }
+    } else if (entry.place_entry === 'manual') {
+      incomingManual.value = true
+      initialScheduleTitle.value = entry.place_title || ''
+      await nextTick()
+      if (id !== requestId) return
+      await openSchedule()
     }
   } catch (e) {
     if (id === requestId) {
@@ -479,8 +489,8 @@ async function checkSchedule() {
   }
 }
 watch(() => route.params.id, load, { immediate: true })
-watch(() => route.query.destination, (value) => {
-  if (tripDestinationQuery(value).destination && trip.value) load()
+watch(() => [route.query.destination, route.query.place_entry, route.query.place_title], () => {
+  if (Object.keys(tripPlaceEntry(route.query)).length && trip.value && !loading.value) load()
 })
 watch(manual, () => { closeSchedule(); removingItem.value = null })
 watch(selected, loadFlight)
@@ -681,10 +691,11 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </div>
       </section>
       <section v-if="manual && editingSchedule" ref="schedulePanel" class="panel" tabindex="-1">
+        <p v-if="incomingManual" class="small text-secondary" role="status">검색한 장소 이름을 옮겼어요. 방문 도시와 일차를 확인한 뒤 저장해 주세요.</p>
         <TripItineraryForm
           :key="`${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? selectedPlace?.id ?? 'new'}`"
           :trip="trip" :items="items" :item="draftItem"
-          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId"
+          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId" :initial-title="initialScheduleTitle"
           :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
           @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
         />
@@ -820,7 +831,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <TripItineraryForm
         :key="`modal-${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? 'new'}`"
         :trip="trip" :items="items" :item="draftItem" :destination="selectedPlace"
-        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId"
+        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId" :initial-title="initialScheduleTitle"
         :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
         @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
       />

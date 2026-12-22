@@ -44,3 +44,12 @@ test('기존 시간표 역 코드 방식과 내부 좌표 요청도 유지한다
     origin: { name: '출발역', externalId: 'NATTEST1' }, destination: { name: '도착역', externalId: 'NATTEST2' } }
   assert.equal(buildTransportQuery(data).origin.provider, 'TAGO')
 })
+
+test('지금 출발은 입력한 시각 대신 조회 순간의 한국 시각을 보낸다', () => {
+  const place = (name, latitude) => ({ name, latitude, longitude: 127, externalId: '' })
+  const draft = { kind: 'road', roadModes: ['WALK'], origin: place('가', 37), destination: place('나', 36),
+    departure: '', departNow: true, party: 1, budget: '', hardLimit: false }
+  const now = new Date('2026-12-22T15:30:45Z')
+  assert.equal(buildTransportQuery(draft, now).departure_at, '2026-12-23T00:30+09:00')
+  assert.equal(buildTransportQuery({ ...draft, departNow: false }, now).departure_at, null)
+})
