@@ -168,3 +168,13 @@ class TripCityTests(TripApiTestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(self.list_cities).status_code, 404)
         self.assertEqual(self.add_visit().status_code, 404)
+
+
+class TripCurrencyDefaultTests(TripApiTestCase):
+    def test_currency_is_filled_in_when_the_form_does_not_send_it(self):
+        for city, expected in ((self.seoul, "KRW"), (self.tokyo, "JPY")):
+            data = self.trip_payload(city_ids=[city.pk])
+            data.pop("base_currency_code")
+            response = self.client.post(self.list_url, data, format="json")
+            self.assertEqual(response.status_code, 201, response.data)
+            self.assertEqual(response.data["base_currency_code"], expected)

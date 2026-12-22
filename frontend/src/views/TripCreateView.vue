@@ -5,7 +5,6 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import TripCityPicker from '../components/TripCityPicker.vue'
-import { getTravelProfile } from '../api/accounts.js'
 import { api } from '../api/client'
 import { tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { allRows } from '../api/viewHelpers'
@@ -21,10 +20,8 @@ const router = useRouter(),
   departure = ref(null),
   start = ref(''),
   end = ref(''),
-  party = ref(1),
-  currency = ref('')
+  party = ref(1)
 const countries = ref([]),
-  currencies = ref([]),
   error = ref(''),
   saving = ref(false),
   loading = ref(true),
@@ -69,25 +66,17 @@ async function load() {
   conflict.value = false
   trip.value = null
   try {
-    const [nextCountries, nextCurrencies, tripResult, profileResult] = await Promise.all([
+    const [nextCountries, tripResult] = await Promise.all([
       allRows('countries/'),
-      allRows('currencies/'),
       editing.value ? api.get(`trips/${route.params.id}/`) : null,
-      editing.value ? null : getTravelProfile(),
     ])
     if (request !== loadRequest) return
     countries.value = nextCountries
-    currencies.value = nextCurrencies
     trip.value = tripResult?.data ?? null
     title.value = trip.value?.title ?? ''
     start.value = trip.value?.start_date ?? ''
     end.value = trip.value?.end_date ?? ''
     party.value = trip.value?.party_size ?? 1
-    const profileCurrency = profileResult?.data.base_currency_code
-    currency.value = trip.value?.base_currency_code
-      ?? nextCurrencies.find(({ code }) => code === profileCurrency)?.code
-      ?? nextCurrencies.find(({ code }) => code === 'KRW')?.code
-      ?? ''
     status.value = trip.value?.status ?? 'PLANNED'
     const departureId = trip.value?.departure_city_id
     const existingCity = trip.value?.cities.find(({ city_id }) => city_id === departureId)
@@ -124,7 +113,6 @@ async function submit() {
       duration_days: days.value || trip.value?.duration_days,
       party_size: Number(party.value),
       departure_city_id: departure.value?.id ?? null,
-      base_currency_code: currency.value,
       status: status.value,
     }
     const previous = trip.value
@@ -272,25 +260,6 @@ async function submit() {
               </button>
             </div>
           </div>
-          <div class="form-row">
-            <label for="trip-currency" class="field-title"
-              ><span class="icon-tile"><AppIcon name="coins" /></span>여행 통화
-              *</label
-            >
-            <div>
-              <select id="trip-currency" v-model="currency" class="form-select" required>
-                <option disabled value="">통화를 선택해 주세요</option>
-                <option v-if="trip && !currencies.some(({ code }) => code === trip.base_currency_code)" :value="trip.base_currency_code">{{ trip.base_currency_code }}</option>
-                <option
-                  v-for="item in currencies"
-                  :key="item.code"
-                  :value="item.code"
-                >
-                  {{ item.code }} ({{ item.name }})
-                </option>
-              </select>
-            </div>
-          </div>
         </div>
         <aside class="panel">
           <div class="summary-heading">
@@ -307,8 +276,6 @@ async function submit() {
             <dd>{{ days > 0 ? `${days}일` : '-' }}</dd>
             <dt><AppIcon name="users" />여행 인원</dt>
             <dd>{{ party }}명</dd>
-            <dt><AppIcon name="coins" />통화</dt>
-            <dd>{{ currency || '—' }}</dd>
           </dl>
           <div class="summary-note">
             <AppIcon name="info" />
