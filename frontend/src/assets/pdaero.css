@@ -100,7 +100,7 @@ svg {
 .brand-cat-ears {
   position: absolute;
   right: -.28em;
-  top: -.28em;
+  top: -.32em;
   width: .87em;
   height: auto;
   color: var(--accent-2);
