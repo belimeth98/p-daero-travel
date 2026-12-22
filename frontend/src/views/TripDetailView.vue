@@ -624,7 +624,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+            <button v-if="trip.trip_type === 'INTERNATIONAL'" type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule(null, null, true)"><AppIcon name="plane" :size="18" /> 수동 국제선 추가</button>
           </div>
         </div>
