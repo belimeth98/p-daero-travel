@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import RedBus from './RedBus.vue'
 
 // 좁은 화면에서는 그림을 그대로 줄이면 글씨가 읽히지 않아, 제목을 위로 올리고 그림만 다시 배치한다.
 const query = window.matchMedia('(max-width: 700px)')
@@ -20,17 +21,7 @@ onBeforeUnmount(() => query.removeEventListener('change', update))
       </filter>
       <path class="cta-line" filter="url(#pd-sketchline)"
         :d="compact ? 'M8 146C100 143 150 149 220 146S340 143 392 146' : 'M93 300C330 294 445 306 680 300S990 295 1175 298'" />
-      <g :transform="compact ? 'translate(16 70)' : 'translate(101 225)'" aria-hidden="true">
-        <g filter="url(#pd-sketch)">
-          <path d="M8 52V34Q8 26 18 25L42 22L58 6Q62 2 70 2H112Q120 2 125 8L140 24L162 28Q172 31 172 40V52Q172 57 166 57H14Q8 57 8 52Z" fill="#E4F0D0" stroke="#26313A" stroke-width="3" stroke-linejoin="round" />
-          <path d="M62 10H88V24H49ZM96 10H112L126 24H96Z" fill="#A1B5D8" stroke="#26313A" stroke-width="2" />
-          <rect x="66" y="-10" width="42" height="12" rx="3" fill="#738290" stroke="#26313A" stroke-width="2" />
-        </g>
-        <circle cx="46" cy="58" r="15" fill="#26313A" />
-        <path d="M46 48V68M36 58H56" stroke="#CBD2DA" stroke-width="3" />
-        <circle cx="136" cy="58" r="15" fill="#26313A" />
-        <path d="M136 48V68M126 58H146" stroke="#CBD2DA" stroke-width="3" />
-      </g>
+      <RedBus :transform="compact ? 'translate(30 32) scale(.62)' : 'translate(86 155) scale(.78)'" aria-hidden="true" />
       <RouterLink v-slot="{ href, navigate }" to="/trips/new" custom>
         <a class="cta-link" :href="href" @click="navigate">
           <path class="cta-line" filter="url(#pd-sketchline)" :d="compact ? 'M272 27V132' : 'M1079 139V282'" />

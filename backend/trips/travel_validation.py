@@ -30,6 +30,11 @@ def selected_duration(segment, start, end, original, now, allowed_modes):
     policy = TAGO_POLICY if segment.provider == 'TAGO' else ROAD_POLICIES.get(segment.provider)
     if policy is None or not policy.allows('duration_sec', DataUse.CALCULATE):
         return None
+    # Retiming departure invalidates the selected service. The new schedule needs a fresh
+    # choice; the old departure must not make an otherwise valid replan impossible to approve.
+    previous_start = original.get(start.pk)
+    if previous_start is None or previous_start.end_at != start.end_at:
+        return None
     for item in (start, end):
         before = original.get(item.pk)
         if before is None or any(getattr(before, key) != getattr(item, key)

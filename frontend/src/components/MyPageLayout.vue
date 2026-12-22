@@ -251,6 +251,10 @@ const auth = useAuthStore()
   max-width: 44rem;
 }
 
+/* 여행 취향 분석 카드와 같은 폭 */
+.profile-content.profile-content-fixed { max-width: 1080px; }
+.profile-content-fixed .profile-account-panel { max-width: none; }
+
 .profile-deactivation-field {
   grid-template-columns: minmax(3.25rem, 20%) minmax(0, 1fr) auto;
   padding-top: .75rem;

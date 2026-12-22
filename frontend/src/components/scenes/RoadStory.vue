@@ -1,5 +1,5 @@
 <template>
-<svg role="img" aria-label="둘러보기, 이동 비교, AI 일정, 기록 순서의 여행 길" viewBox="0 0 1100 300" class="pd-road-art">
+<svg role="img" aria-label="둘러보기, 초안 작성, AI 일정, 기록 순서의 여행 길" viewBox="0 0 1100 300" class="pd-road-art">
 <path d="M60 210 C200 40 300 60 400 160 S620 270 720 140 S940 40 1040 130" fill="none" stroke="#738290" stroke-width="30" stroke-linecap="round">
 </path>
 <path d="M60 210 C200 40 300 60 400 160 S620 270 720 140 S940 40 1040 130" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="12 14">
@@ -16,7 +16,7 @@
 <text x="72" y="262">① 둘러보기</text>
 <circle cx="400" cy="160" r="22" fill="#E4F0D0" stroke="#44525F" stroke-width="4">
 </circle>
-<text x="400" y="120">② 이동 비교</text>
+<text x="400" y="120">② 초안 작성</text>
 <circle cx="720" cy="140" r="22" fill="#E4F0D0" stroke="#44525F" stroke-width="4">
 </circle>
 <text x="720" y="196">③ AI 일정</text>

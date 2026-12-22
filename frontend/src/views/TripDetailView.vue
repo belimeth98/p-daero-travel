@@ -842,6 +842,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
 .trip-workspace > *, .trip-manual-tools > * { min-width: 0; overflow-wrap: anywhere; }
 .schedule-only { grid-column: 1 / -1; }
 .itinerary-row[aria-pressed='true'] { background: #e4eefc !important; box-shadow: inset 4px 0 0 #5b8def; }
+.itinerary-row .time-chip { flex-shrink: 0; white-space: nowrap; }
 .trip-manual-tools { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .trip-manual-tools .panel { margin: 0; }
 .trip-manual-tools .app-sidebar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
