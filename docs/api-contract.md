@@ -242,3 +242,13 @@
 - 일정 경로 조회에서 확인된 관광지 좌표가 없고 사용자 위치 지정도 없으면 HTTP 400과 주소 선택 안내를 반환한다. 도시 대표 좌표는 사용하지 않는다. 프런트는 해당 일정의 주소 선택을 기본으로 열며 택시만 허용한 여행도 주소 기반 조회가 가능하다.
 - 카카오맵 검색 링크는 원래 일정/AI 초안의 이름과 저장된 방문 도시로 클라이언트에서 생성한다. 국내 방문·활동 및 국내 미확인 초안 장소에 표시하고 Google 검색 결과나 지도 좌표를 입력으로 옮기지 않는다.
 - 공식 근거: [카카오맵 REST API](https://developers.kakao.com/docs/ko/kakaomap/rest-api), [Kakao FAQ의 타사 API 입력 제한](https://devtalk.kakao.com/t/faq-api/153591), [ODsay 플랫폼 설정 가이드](https://lab.odsay.com/guide/guide).
+
+### 일정 확정 시 이동시간 검증 (2026-12-22, A)
+
+- AI 제안 승인과 `POST ai/sessions/{pk}/arrange/`는 사용자 편집을 적용한 최종 일정으로 시간 겹침·이동시간을 검사한다. 이동시간 부족은 HTTP 400 `SCHEDULE_VALIDATION_FAILED`와 `error.fields.validation`을 반환하고 일정·계획 버전·승인 상태를 변경하지 않는다. 기존 겹침·고정/방문 완료/항공 보호·계획 버전 충돌·만료·승인 재요청의 응답 계약은 유지한다.
+- 외부 조회는 계획 쓰기 잠금 이전에 수행하며, 실제 반영 시 `change_plan`에서 버전과 보호 조건을 다시 검사한다. 요청당 외부 조회는 최대 4회이고 나머지는 미확인이다. 외부 수치와 파생 검증 보고서를 AIProposal·승인 스냅샷·DB·캐시에 추가 저장하지 않는다. 승인 성공 응답은 기존 형태와 재요청 동일성을 유지하고 화면은 읽기 전용 일정 검증 API로 최신 상태를 조회한다.
+- `POST trips/{tid}/itinerary-validation/`의 기존 `conflicts`, `warnings`에 `travel`, `plan_version`을 추가한다. 세션·소유권·CSRF를 검사하고 응답은 no-store다. 검사 도중 계획이 바뀌면 409다. 일차/일정 ID 필터는 실제 전체 인접 구간을 만든 뒤 선택한 일정과 맞닿는 구간에 적용하므로 중간 일정을 건너뛴 가상 구간을 만들지 않는다.
+- `travel` 항목은 `from_itinerary_id`, `to_itinerary_id`, 원래 일정의 `from_title`/`to_title`, `status`, `reason`을 포함한다. 시각이 있으면 `available_sec`, 계산이 허용된 경우 `required_sec`, 선택 시간표에는 `provider`, 공급원 오류에는 원문 대신 `error_codes`를 반환한다. 초 단위이며 원문·경로 좌표는 포함하지 않는다. 승인 전 새 일정의 ID는 임시 음수일 수 있다.
+- 상태: `FEASIBLE`=조회 기준 이동 가능, `INFEASIBLE`=이동시간 부족/출발편 놓침/시간 순서 역전, `LOOKUP_FAILED`=허용된 공급원 조회 실패, `UNVERIFIED`=시각·위치·재선택·접근시간·계산 권한 미확인, `NOT_REQUIRED`=이미 지난 구간. 빈 경로·만료·일부 수단 미확인은 불가능으로 단정하지 않는다. 부족하면 `TRAVEL_TIME_INFEASIBLE` 충돌, 조회 실패는 `TRAVEL_TIME_LOOKUP_FAILED`, 미확인은 `TRAVEL_TIME_UNVERIFIED` 경고다. 기존 시간 겹침과 같은 구간의 충돌은 중복 추가하지 않는다. 실패·미확인은 경고로 반영을 허용한다.
+- 현재 공급원 정책은 확대하지 않는다. 신선한 선택 구간도 출발/도착 장소·수단·정책이 맞아야 사용한다. TAGO 시간표에는 대기를 포함해 비교하고 출발편 놓침·늦은 도착은 차단하지만 역·터미널 접근시간은 별도 미확인으로 남긴다. 기존 도로/해외 공급원의 duration CALCULATE 기본 차단 때문에 대부분의 새 도로 구간은 현재 `UNVERIFIED`이며 실시간 자동 검증 완료를 보장하지 않는다.
+- 과거 보호는 요청의 `not_before` 유무와 관계없이 현재 시각을 적용한다. 시각 미정인 오늘/지난 일정도 AI 변경 대상에서 제외하고, 미래 날짜의 시각 미정 일정은 기존 편집을 허용한다. 생성 시각·보호 기준은 서버가 판단한다.

@@ -2,6 +2,7 @@ import json
 from dataclasses import dataclass, field
 from collections import defaultdict, deque
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from itertools import pairwise
 
@@ -19,7 +20,7 @@ from transport.search import group_amount
 from transport.segments import effective_status, trip_segments
 from trips.itineraries import ItinerarySerializer
 from trips.models import Itinerary, Trip
-from trips.scheduling import validate_schedule
+from trips.scheduling import day_date, validate_schedule
 from trips.versioning import PlanConflict
 
 from .chat import request_reply
@@ -54,9 +55,14 @@ def eligible_trip(trip):
 
 
 def editable(item, first_day, not_before=None):
-    return (item.status == Itinerary.Status.PLANNED and not item.is_fixed
-            and item.kind != Itinerary.Kind.FLIGHT and item.day_index >= first_day
-            and (not_before is None or (item.start_at is not None and item.start_at >= not_before)))
+    if (item.status != Itinerary.Status.PLANNED or item.is_fixed
+            or item.kind == Itinerary.Kind.FLIGHT or item.day_index < first_day):
+        return False
+    cutoff = max(not_before, timezone.now()) if not_before else timezone.now()
+    return item.start_at >= cutoff if item.start_at else (
+        day_date(item.trip, item.day_index) is not None
+        and day_date(item.trip, item.day_index) > cutoff.astimezone(
+            ZoneInfo(item.start_timezone or item.city.timezone)).date())
 
 
 def available_places(trip):
@@ -155,7 +161,7 @@ class ScheduleCandidate:
 def evaluate_candidate(trip, constraints, changes):
     items = {item.pk: item for item in trip.itineraries.select_related("city", "flight").all()}
     candidate = ScheduleCandidate(items.copy())
-    cutoff = max(constraints.not_before, timezone.now()) if constraints.not_before else None
+    cutoff = max(constraints.not_before, timezone.now()) if constraints.not_before else timezone.now()
     additions = defaultdict(int)
     seen = set()
     place_ids = {change["destination_id"] for change in changes if change["action"] == "ADD" and "destination_id" in change}
@@ -215,7 +221,9 @@ def evaluate_candidate(trip, constraints, changes):
             candidate.issues.append("INVALID_ITINERARY_TIME_OR_LOCATION")
             continue
         values = serializer.validated_data
-        if cutoff and (values["start_at"] is None or values["start_at"] < cutoff):
+        if ((values["start_at"] is not None and values["start_at"] < cutoff)
+                or (values["start_at"] is None and day_date(trip, values['day_index'])
+                    <= cutoff.astimezone(ZoneInfo(values['start_timezone'])).date())):
             candidate.issues.append("BEFORE_ALLOWED_TIME")
             continue
         if action == "ADD":

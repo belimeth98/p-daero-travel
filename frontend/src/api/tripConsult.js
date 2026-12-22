@@ -178,6 +178,7 @@ export function placeCheckNotes(checks = []) {
 const minutes = (value) => (value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5)) : null)
 const clock = (total) => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 const movable = (item) => !item.is_fixed && item.status === 'PLANNED' && item.kind !== 'FLIGHT'
+  && (!item.start_at || Date.parse(item.start_at) >= Date.now())
 
 export function draftRows(items, candidate, names = {}) {
   const rows = new Map(items.filter((item) => item.status !== 'CANCELLED').map((item) => {
