@@ -45,6 +45,7 @@
 - `search_locations(LocalSearchQuery)`는 Kakao Local 키워드 또는 주소 검색을 교통 경로 입력의 `LocationDTO` 목록으로 반환한다. 공급원 ID와 좌표는 요청 중 사용하며, 영구 보관이나 캐시에 사용하지 않는다.
 - 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
 - `POST /api/v1/transport/search/`는 세션·CSRF 및 `RouteQueryDTO`로 공급원 후보를 조회한다. 응답에 `recommended`, `alternatives`, `options`, `unranked`, `warnings`, `provider_errors`가 있다. 비용은 동일 통화의 일행 전체 비용으로 비교하고, 대기 포함 기준이 같고 계산이 허용된 경우에만 시간 50%, 비용 35%, 환승 15%를 적용한다. 요건 위반 후보는 제외하고 미확인 후보에는 사유와 선택 가능 여부를 표시한다.
+- `GET trips/{id}/segment-distance/?from_itinerary_id=&to_itinerary_id=`는 소유자에게 두 국내 일정의 직선거리 `distance_km`와 숨길 시간표 `hidden_modes`를 반환한다(30km 미만 RAIL·BUS·FLIGHT, 200km 미만 FLIGHT). 좌표는 카탈로그를 우선하고 없으면 Kakao Local 키워드 검색 중 이름(앞의 도시명 제외 비교)과 도시가 모두 같은 결과를 요청 중에만 사용한다. `route-search/`와 `selection/`도 `query`에 출발지·도착지가 없고 좌표가 없는 일정이면 같은 조회를 사용하며, 찾지 못하면 기존처럼 주소 선택을 요청하는 400을 반환한다. 확인하지 못하면 `null`과 빈 목록이며 저장·캐시하지 않는다. 사용자당 30회/분.
 - 여행 구간의 `route-search/`와 `route-segments/selection/`은 `from_itinerary_id`, `to_itinerary_id`, `expected_plan_version`과 선택적인 `query` 변경값을 받는다. 선택할 때 같은 조회 조건과 `route-search/`가 발급한 `option_id`를 전송한다. ID의 유효 기간은 5분이며 공급원 재조회에서 조건이나 후보가 바뀌면 409 `OPTION_CHANGED`를 반환한다. 성공 응답에는 저장한 구간과 새 `plan_version`이 포함된다.
 - `GET /api/v1/trips/{tid}/route-segments/`는 저장한 구간을 페이지로 반환한다. `route-summary/`는 활성 인접 구간의 선택·미선택·갱신 필요 개수와 거리·시간·일행 전체 비용 각각의 부분합 및 확인·미확인 개수를 반환한다. 두 경로의 `day_index`는 출발 일정이 끝난 현지 일차를 기준으로 한다. 갱신이 필요한 구간은 합계에서 제외하며, 전부 미확인인 항목의 부분합은 `null`이다.
 
@@ -68,7 +69,7 @@
 | `/api/v1/posts/{id}/comments/` | GET, POST | 공개 글의 댓글 목록, 댓글 작성 |
 | `/api/v1/posts/{id}/comments/{cid}/` | PATCH, DELETE | 해당 글에 속한 댓글 수정, 삭제 |
 
-- 글은 `board_type`(REVIEW, KNOWHOW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
+- 글은 `board_type`(REVIEW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
 - 연결한 관광지가 만료되거나 비활성화되면 글 목록과 상세에서 `destination_id`를 null로 표시한다. 수정할 때 이 필드를 생략하면 기존 연결을 유지하고, 명시적으로 null을 보내면 해제한다. 이전과 같은 ID로 본문이나 공개 범위만 수정할 수 있다. 이용 불가 장소를 새로 연결하면 400이다.
 - 목록은 공개 글을 반환한다. 로그인 후 `mine=true`로 비공개 글을 포함한 자신의 글을 조회한다. REMOVED는 노출하지 않는다. `board_type`, `search`(제목·본문), `ordering`(recent, oldest), `page`, `page_size`(최대 100)를 지원한다.
 - 서버 내부에서 `integrations.adapters.overseas.registry.build_registry()`로 등록한다. `GOOGLE_PLACES`는 PlaceQuery의 국가 코드와 검색어, 중심 좌표, 장소 ID 중 한 가지 검색 조건을 받는다. 지원 국가는 US, JP, AU, IT, CH, SG, TW, VN이다. 결과의 국가가 일치해야 하며 저장 허용 필드는 external_id로 제한한다.
@@ -290,6 +291,30 @@
 
 - 승인 후보에서 출발 일정의 종료 시각이 저장된 일정과 달라지면, 기존 선택 시간표를 새 출발 조건의 근거로 사용하지 않는다. 구간은 `UNVERIFIED`/`ROUTE_RESELECTION_REQUIRED`로 반환한다. 승인 후 기존 `invalidate_segments`로 해당 선택을 STALE 처리하고 사용자가 새 조건으로 다시 선택한다. 변경 전 출발편을 놓친다는 이유만으로 정상적인 지연 재조정이 막히는 문제를 수정했다.
 - 출발 조건이 그대로인 선택 시간표의 부족/출발편 놓침 차단, 시각 겹침·고정/과거 보호·계획 버전·정책 권한·승인 응답은 유지한다. DB 모델·API 필드 추가 없음.
+
+## 2026-12-22 · 게시판 사진
+
+- 게시글 응답에 읽기 전용 `images: [{id, url}]`를 업로드 순서로 추가했다. 첫 항목이 대표 사진이다. 게시글 POST/PATCH 본문으로는 바꿀 수 없다.
+- `POST posts/{id}/images/`: 작성자 전용, CSRF 필요, `multipart/form-data`의 `images` 필드 1개 이상. 게시글당 합계 10장, 한 장 5 MiB·1,600만 픽셀 이하의 정지 JPEG/PNG/WebP. 한 장이라도 거절되면 전체를 저장하지 않는다. 성공은 201과 전체 사진 목록.
+- `GET posts/{id}/images/{image_id}/`: 게시글을 볼 수 있는 사람에게만 `image/webp`를 `no-store`로 제공한다. 공개 글은 누구나, 비공개 글은 작성자만. 삭제 상태 글과 비활성 작성자의 사진은 404.
+- `DELETE posts/{id}/images/{image_id}/`: 작성자 전용, 204. 게시글 삭제 시에도 파일을 함께 지운다.
+- 저장 시 방향을 바로잡고 긴 변 1600px 이하 WebP로 다시 인코딩해 위치 정보 등 원본 메타데이터를 남기지 않는다.
+
+- 작성자는 자기 글에 좋아요를 누를 수 없고(400), 과거에 저장된 본인 좋아요는 `like_count`에서 제외한다. 작성자의 `courses/{id}/copies/` 요청도 400이다.
+
+## 2026-12-22 · 예산·지출·요금 기능 제거
+
+제거 이유: API 정책에 따라 예산 저장 불가, 소비자의 불필요한 동작 증가.
+
+이 절이 위의 예산·지출·환율·요금·비용 관련 설명보다 우선한다. DB 테이블과 저장된 값은 유지하며 마이그레이션은 없다.
+
+- 삭제한 API: `trips/{tid}/expenses/`(목록·상세), `trips/{tid}/expense-summary/`, `exchange-rates/` (모두 404).
+- 여행 응답·입력에서 `budget`, `budget_is_hard_limit`을, 여행 설정에서 `default_budget`을 뺐다. 항공 일정의 `estimated_amount`, `currency_code`도 뺐다. 보내면 무시한다.
+- 저장 구간 응답에서 `amount`, `currency_code`, `cost_status`, `cost_basis`, `cost_components`, `fuel_estimate_inputs`를, `route-summary/`에서 `cost`를 뺐다.
+- 교통 검색 응답에서 `costs`, `total_cost`, `fuel_estimate`를 뺐다. `budget`, `budget_is_hard_limit`은 공통 DTO에는 남아 있지만 검색에서 사용하지 않는다. 추천 순위는 소요시간 0.75, 환승 0.25로 계산한다. 자동차 조회의 유가(오피넷) 조회와 연료비 계산을 삭제했다.
+- AI 제안 후보에서 `known_cost`, `currency_code`를 뺐고 `BUDGET_*`, `TOTAL_COST_UNVERIFIED` 판정을 하지 않는다. AI 상담에 예산을 보내지 않는다.
+- 관광지 응답에서 `price_info`, `price_source_url`, `price_checked_at`, `price_status`를 뺐다. `menu_info`, `website_url`은 유지한다.
+- 여행과 여행 설정의 `priority`에서 `COST`를 받지 않는다(400). 이미 저장된 `COST`는 응답에서 `BALANCED`로 보이며 DB 값은 유지한다.
 
 
 ## 2026-12-22 · 상담 초안의 조건 확인

@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './components/AppIcon.vue'
 import AppSidebar from './components/AppSidebar.vue'
 import BrandLogo from './components/BrandLogo.vue'
+import BackToTop from './components/BackToTop.vue'
 import IntroLoader from './components/IntroLoader.vue'
 import SceneFilters from './components/scenes/SceneFilters.vue'
 import { useAuthStore } from './stores/auth.js'
@@ -192,6 +193,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', placeUnderline))
       </div>
     </RouterView>
   </main>
+  <BackToTop />
   <footer class="shell site-footer">
     <BrandLogo /><span>P들을 위한 여행가이드</span>
   </footer>

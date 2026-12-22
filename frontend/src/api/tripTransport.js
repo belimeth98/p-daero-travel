@@ -1,4 +1,5 @@
 import { buildLocationPair, roadModes, travelModes, timetableModes } from './transport.js'
+import { api } from './client.js'
 import { tripError, writeTrip } from './trips.js'
 import { allRows } from './viewHelpers.js'
 
@@ -22,6 +23,13 @@ export function buildSegmentOverrides(draft, from, allowedModes) {
     query.departure_at = `${draft.departure}+09:00`
   }
   return query
+}
+
+export async function readSegmentDistance(tripId, fromId, toId) {
+  const { data } = await api.get(`trips/${tripId}/segment-distance/`, {
+    params: { from_itinerary_id: fromId, to_itinerary_id: toId },
+  })
+  return { km: data?.distance_km ?? null, hiddenModes: Array.isArray(data?.hidden_modes) ? data.hidden_modes : [] }
 }
 
 export async function searchTripRoutes(tripId, version, data) {

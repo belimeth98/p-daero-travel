@@ -21,9 +21,6 @@ const fields = [
   { name: 'base_currency_code', label: '기본 통화' },
   { name: 'departure_country_code', label: '출발 국가' },
   { name: 'priority', label: '여행 우선순위' },
-  { name: 'default_budget', label: '기본 예산', decimal: true, optional: true },
-  { name: 'fuel_efficiency_km_per_l', label: '연비 (km/L)', decimal: true },
-  { name: 'fuel_type', label: '유종' },
 ]
 const groups = [
   {
@@ -44,8 +41,7 @@ const editable = [...fields, ...groups]
 const selectOptions = computed(() => ({
   base_currency_code: Object.fromEntries(currencies.value.map(({ code, name }) => [code, `${code} (${name})`])),
   departure_country_code: Object.fromEntries(countries.value.map(({ code, name_ko }) => [code, name_ko])),
-  priority: { BALANCED: '균형 있게', TIME: '시간', COST: '비용', COMFORT: '편안함' },
-  fuel_type: { GASOLINE: '휘발유', PREMIUM_GASOLINE: '고급 휘발유', DIESEL: '경유', LPG: 'LPG' },
+  priority: { BALANCED: '균형 있게', TIME: '시간', COMFORT: '편안함' },
 }))
 
 const changes = computed(() => {
@@ -62,7 +58,7 @@ const changes = computed(() => {
       continue
     }
 
-    const value = !current && (name === 'departure_country_code' || name === 'default_budget') ? null : current
+    const value = !current && (name === 'departure_country_code') ? null : current
     if (value === previous) continue
     const units = decimal ? decimalUnits(value) : null
     if (units !== null && units === decimalUnits(previous)) continue

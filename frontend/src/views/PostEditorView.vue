@@ -1,9 +1,10 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boards, issue, post, write } from '../api/community'
 import { api } from '../api/client'
-import { communityQuery } from '../api/communityRoute'
+import { MAX_POST_IMAGES, pickImages, uploadForm } from '../api/postImages'
+import { communityQuery, writeBoard } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 const router = useRouter()
@@ -12,8 +13,9 @@ const auth = useAuthStore()
 const id = computed(() => route.params.id)
 const isCourse = ref(false)
 const originalPlace = ref(null)
+const fixedBoard = computed(() => (id.value ? null : writeBoard(route.query.board_type)))
 const emptyDraft = () => ({
-  board_type: 'REVIEW',
+  board_type: fixedBoard.value ?? 'FREE',
   title: '',
   body: '',
   visibility: 'PUBLIC',
@@ -30,6 +32,52 @@ const keyword = ref(''),
   searchStatus = ref('')
 let lookup = 0
 let version = 0
+// A new post whose photos failed is edited from then on, so a retry cannot create it twice.
+const savedId = ref(null)
+const targetId = computed(() => id.value ?? savedId.value)
+const photos = ref([])
+const removed = ref([])
+const added = ref([])
+const photoProblem = ref('')
+const photoCount = computed(() => photos.value.length + added.value.length)
+const cover = computed(() => photos.value[0]?.url ?? added.value[0]?.preview)
+
+function choosePhotos(event) {
+  const { accepted, problem: message } = pickImages(event.target.files, photoCount.value)
+  event.target.value = ''
+  added.value.push(...accepted.map(file => ({ file, preview: URL.createObjectURL(file) })))
+  photoProblem.value = message
+}
+function removePhoto(photo) {
+  photos.value = photos.value.filter(item => item !== photo)
+  removed.value.push(photo.id)
+  photoProblem.value = ''
+}
+function dropAdded(index) {
+  URL.revokeObjectURL(added.value[index].preview)
+  added.value.splice(index, 1)
+  photoProblem.value = ''
+}
+function resetPhotos() {
+  added.value.forEach(item => URL.revokeObjectURL(item.preview))
+  photos.value = []
+  removed.value = []
+  added.value = []
+  photoProblem.value = ''
+}
+onBeforeUnmount(resetPhotos)
+
+async function savePhotos(postId) {
+  for (const imageId of [...removed.value]) {
+    try {
+      await write('delete', postId + '/images/' + imageId + '/')
+    } catch (e) {
+      if (e.response?.status !== 404) throw e
+    }
+    removed.value = removed.value.filter(value => value !== imageId)
+  }
+  if (added.value.length) await write('post', postId + '/images/', uploadForm(added.value.map(item => item.file)))
+}
 function selectPlace(place) {
   draft.destination_id = place.id
   selectedName.value = place.name
@@ -40,6 +88,8 @@ async function load() {
   Object.assign(draft, emptyDraft())
   isCourse.value = false
   originalPlace.value = null
+  savedId.value = null
+  resetPhotos()
   choices.value = []
   keyword.value = selectedName.value = searchStatus.value = problem.value = ''
   loading.value = true
@@ -48,7 +98,7 @@ async function load() {
     await auth.restoreSession()
     if (request !== version) return
     if (!auth.account)
-      return router.replace({ name: 'login', query: { next: route.path } })
+      return router.replace({ name: 'login', query: { next: route.path, board_type: fixedBoard.value ?? undefined } })
     if (id.value) {
       const { data } = await post(id.value)
       if (request !== version) return
@@ -58,6 +108,7 @@ async function load() {
       }
       isCourse.value = Boolean(data.course_id)
       originalPlace.value = data.destination_id
+      photos.value = data.images
       for (const field of Object.keys(draft)) draft[field] = data[field]
     }
   } catch (e) {
@@ -66,7 +117,7 @@ async function load() {
     if (request === version) loading.value = false
   }
 }
-watch(id, load, { immediate: true })
+watch(() => [id.value, fixedBoard.value].join(), load, { immediate: true })
 async function findPlace() {
   const version = ++lookup
   choices.value = []
@@ -94,14 +145,23 @@ async function submit() {
         draft.board_type === 'REVIEW' ? draft.destination_id : null,
     }
     // A hidden, unavailable link must survive unrelated edits.
-    if (id.value && draft.board_type === 'REVIEW' && payload.destination_id === originalPlace.value) {
+    if (targetId.value && draft.board_type === 'REVIEW' && payload.destination_id === originalPlace.value) {
       delete payload.destination_id
     }
     const { data } = await write(
-      id.value ? 'patch' : 'post',
-      id.value ? id.value + '/' : '',
+      targetId.value ? 'patch' : 'post',
+      targetId.value ? targetId.value + '/' : '',
       payload,
     )
+    if (request !== version) return
+    savedId.value = data.id
+    originalPlace.value = data.destination_id
+    try {
+      await savePhotos(data.id)
+    } catch (e) {
+      if (request === version) problem.value = '글은 저장했지만 사진을 반영하지 못했어요. 다시 저장해 주세요. ' + issue(e)
+      return
+    }
     if (request === version) await router.replace({ path: '/community/' + data.id, query: communityQuery(route.query) })
   } catch (e) {
     if (request === version) problem.value = issue(e)
@@ -123,7 +183,7 @@ async function submit() {
     >
       <div class="row g-3">
         <label class="col-sm-6"
-          >게시판<select v-model="draft.board_type" :disabled="isCourse" class="form-select mt-2">
+          >게시판<select v-model="draft.board_type" :disabled="isCourse || Boolean(fixedBoard)" class="form-select mt-2">
             <option v-for="(name, code) in boards" :key="code" :value="code">
               {{ name }}
             </option>
@@ -194,6 +254,37 @@ async function submit() {
           placeholder="여행에서 경험한 이야기를 들려주세요."
         ></textarea>
       </label>
+      <div>
+        <label for="post-photos">사진 (선택) · {{ photoCount }} / {{ MAX_POST_IMAGES }}</label>
+        <input
+          id="post-photos"
+          type="file"
+          class="form-control mt-2"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          :disabled="saving || photoCount >= MAX_POST_IMAGES"
+          aria-describedby="post-photos-help"
+          @change="choosePhotos"
+        />
+        <small id="post-photos-help" class="d-block text-secondary mt-1">
+          JPEG·PNG·WebP, 한 장에 5 MiB 이하. 첫 번째 사진이 대표 사진이에요.
+        </small>
+        <p v-if="photoProblem" class="text-danger small mt-1 mb-0" role="alert">{{ photoProblem }}</p>
+        <ul v-if="photoCount" class="photo-grid list-unstyled mt-3 mb-0">
+          <li v-for="(photo, index) in photos" :key="photo.id">
+            <img :src="photo.url" :alt="`첨부한 사진 ${index + 1}`" />
+            <span v-if="photo.url === cover" class="status-tag cover-tag">대표</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="saving"
+              :aria-label="`${index + 1}번째 사진 삭제`" @click="removePhoto(photo)">삭제</button>
+          </li>
+          <li v-for="(photo, index) in added" :key="photo.preview">
+            <img :src="photo.preview" :alt="`새로 고른 사진 ${photos.length + index + 1}`" />
+            <span v-if="photo.preview === cover" class="status-tag cover-tag">대표</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="saving"
+              :aria-label="`${photos.length + index + 1}번째 사진 삭제`" @click="dropAdded(index)">삭제</button>
+          </li>
+        </ul>
+      </div>
       <p v-if="draft.visibility === 'PUBLIC'" class="text-secondary m-0">
         공개하기 전에 연락처나 예약 번호 등 개인정보가 없는지 확인해 주세요.
       </p>
@@ -201,7 +292,7 @@ async function submit() {
       <div class="d-flex justify-content-end gap-2">
         <RouterLink
           class="btn btn-outline-secondary"
-          :to="{ path: id ? '/community/' + id : '/community', query: communityQuery(route.query) }"
+          :to="{ path: targetId ? '/community/' + targetId : '/community', query: communityQuery(route.query) }"
           >취소</RouterLink
         ><button
           class="btn btn-primary"
@@ -219,5 +310,26 @@ async function submit() {
 }
 .editor label {
   font-weight: 600;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+.photo-grid li {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+.photo-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.cover-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
 }
 </style>

@@ -3,8 +3,6 @@ from dataclasses import dataclass, field
 from collections import defaultdict, deque
 from datetime import timedelta
 from zoneinfo import ZoneInfo
-from decimal import Decimal
-from itertools import pairwise
 
 from django.db import transaction
 from django.db.models import F
@@ -16,8 +14,6 @@ from rest_framework.exceptions import APIException
 from community.models import CourseCopy
 from destinations.catalog import catalog_queryset
 from records.models import Expense, VisitRecord
-from transport.search import group_amount
-from transport.segments import effective_status, trip_segments
 from trips.itineraries import ItinerarySerializer
 from trips.models import Itinerary, Trip
 from trips.scheduling import day_date, validate_schedule
@@ -26,7 +22,7 @@ from trips.versioning import PlanConflict
 from .chat import request_reply
 from .candidate_selection import OTHER, balanced_queue, ranked_candidates
 from .models import AIProposal
-from .proposal_schema import Constraints, ManualPlace, ModelOutput
+from .proposal_schema import ManualPlace, ModelOutput
 
 
 PROPOSAL_TTL = timedelta(minutes=30)
@@ -181,7 +177,6 @@ class ScheduleCandidate:
     removed: set = field(default_factory=set)
     issues: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
-    known_cost: Decimal | None = None
 
 
 def evaluate_candidate(trip, constraints, changes):
@@ -293,36 +288,7 @@ def evaluate_candidate(trip, constraints, changes):
     validation = validate_schedule(candidate.items.values())
     candidate.issues.extend(conflict["code"] for conflict in validation["conflicts"])
     candidate.warnings.extend(warning["code"] for warning in validation["warnings"])
-    evaluate_budget(trip, constraints, candidate)
     return candidate
-
-
-def evaluate_budget(trip, constraints, candidate):
-    changed = {current.pk for current, _ in candidate.changes if current is not None}
-    active = sorted((item for item in candidate.items.values() if item.status != Itinerary.Status.CANCELLED),
-                    key=lambda item: (item.day_index, item.sort_order, item.pk))
-    unchanged_pairs = {(start.pk, end.pk) for start, end in pairwise(active)
-                       if start.pk > 0 and end.pk > 0 and not ({start.pk, end.pk} & changed)}
-    now = timezone.now()
-    amounts = [
-        group_amount(segment.amount, segment.cost_basis, trip.party_size)
-        for segment in trip_segments(trip).filter(currency_id=trip.base_currency_id, party_size_snapshot=trip.party_size)
-        if (segment.from_itinerary_id, segment.to_itinerary_id) in unchanged_pairs
-        and effective_status(segment, now) != "STALE"
-    ]
-    amounts.extend(item.flight.estimated_amount for item in active
-                   if item.kind == Itinerary.Kind.FLIGHT and hasattr(item, "flight")
-                   and item.flight.currency_id == trip.base_currency_id)
-    known = [amount for amount in amounts if amount is not None]
-    if known:
-        candidate.known_cost = sum(known, Decimal("0"))
-    limit = constraints.budget
-    if trip.budget_is_hard_limit:
-        limit = trip.budget if limit is None else min(limit, trip.budget)
-    if limit is not None:
-        candidate.issues.append("BUDGET_EXCEEDED" if candidate.known_cost is not None
-                                and candidate.known_cost > limit else "BUDGET_UNVERIFIED")
-    candidate.warnings.append("TOTAL_COST_UNVERIFIED")
 
 
 def translate_changes(model_candidate, place_refs, item_refs, manual_refs=None):
@@ -386,8 +352,6 @@ def generate_proposal(trip, request_type, reason, constraints, version, *, on_cr
             rows.append({
                 "key": str(len(rows) + 1), "changes": changes, "selectable": not candidate.issues,
                 "issues": list(dict.fromkeys(candidate.issues)), "warnings": list(dict.fromkeys(candidate.warnings)),
-                "known_cost": str(candidate.known_cost) if candidate.known_cost is not None else None,
-                "currency_code": trip.base_currency_id,
             })
         proposal = AIProposal.objects.create(
             trip=trip, request_type=request_type, request_reason=reason, base_plan_version=version,

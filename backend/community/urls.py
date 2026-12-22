@@ -19,6 +19,8 @@ urlpatterns = [
     path("trips/<int:tid>/course-preview/", courses.Preview.as_view()),
     path("posts/", views.PostList.as_view(), name="posts"),
     path("posts/<int:pk>/", views.PostDetail.as_view(), name="post"),
+    path("posts/<int:post_id>/images/", views.PostImageList.as_view(), name="post-images"),
+    path("posts/<int:post_id>/images/<int:pk>/", views.PostImageDetail.as_view(), name="post-image"),
     path("posts/<int:post_id>/comments/", views.CommentList.as_view(), name="comments"),
     path("posts/<int:post_id>/comments/<int:pk>/", views.CommentDetail.as_view(), name="comment"),
 ]

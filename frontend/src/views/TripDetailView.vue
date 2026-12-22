@@ -19,7 +19,7 @@ import OverseasCityMap from '../components/OverseasCityMap.vue'
 import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
 import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
-import { amount, allRows, serviceMessage } from '../api/viewHelpers'
+import { allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -558,7 +558,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       </div>
     </div>
     <template v-if="trip && !loading">
-      <p class="small text-secondary">{{ trip.start_date ? `${shortDate(trip.start_date)} ~ ${shortDate(trip.end_date)}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명<template v-if="trip.budget != null"> · {{ amount(trip.budget, trip.base_currency_code) }}</template></p>
+      <p class="small text-secondary">{{ trip.start_date ? `${shortDate(trip.start_date)} ~ ${shortDate(trip.end_date)}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명</p>
       <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>
@@ -569,17 +569,15 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <p>{{ today >= 1 && today <= trip.duration_days ? `여행 ${today}일차 · 예정된 일정 ${todayItems.length}개` : '현재 날짜가 여행 기간 밖이에요. 일차를 선택해 일정을 확인할 수 있어요.' }}</p>
         <div class="d-flex gap-2 flex-wrap mt-3">
           <RouterLink class="btn btn-guide-primary" :to="`/trips/${trip.id}/visits`">다녀온 장소 기록</RouterLink>
-          <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/expenses`">지출 기록</RouterLink>
           <button type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" :aria-expanded="duringGuide" @click="duringGuide = !duringGuide">{{ duringGuide ? 'AI 조정 닫기' : '일정이 밀렸어요 · AI와 조정' }}</button>
         </div>
-        <p class="small text-secondary mt-3 mb-0">방문 기록과 지출은 실제 경험으로 남겨요. 기존 계획은 자동으로 완료 처리하지 않아요.</p>
+        <p class="small text-secondary mt-3 mb-0">방문 기록은 실제 경험으로 남겨요. 기존 계획은 자동으로 완료 처리하지 않아요.</p>
       </section>
       <TripConsult v-if="!manual && phase === 'during' && duringGuide" :key="`${trip.id}-replan`" purpose="REPLAN" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @session-expired="requireLogin" />
       <section v-if="!manual && phase === 'after'" class="panel mb-4" aria-labelledby="review-title">
         <h2 id="review-title">다녀온 여행을 정리해요</h2><p class="text-secondary">남겨 둔 기록을 확인하고 빠진 내용만 보완해 보세요. 공유할 코스는 따로 고를 수 있어요.</p>
         <div class="trip-review-actions">
           <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/visits`">방문 기록 보완</RouterLink>
-          <RouterLink class="btn btn-guide-outline" :to="`/trips/${trip.id}/expenses`">지출 정리</RouterLink>
           <RouterLink class="btn btn-guide-outline" :to="{ name: 'trip-analysis', params: { id: trip.id } }">시간·동선 분석</RouterLink>
           <RouterLink class="btn btn-guide-primary" :to="{ name: 'course-share', params: { id: trip.id } }">공개할 코스 고르기</RouterLink>
         </div>
@@ -595,10 +593,6 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               {{ trip?.duration_days || '—' }}일
             </dd>
             <dd><AppIcon name="users" /> {{ trip?.party_size || '—' }}명</dd>
-            <dd>
-              <AppIcon name="wallet" /> 예산
-              {{ amount(trip?.budget, trip?.base_currency_code || 'KRW') }}
-            </dd>
             <dd>
               <AppIcon name="coins" /> {{ trip?.base_currency_code || '—' }}
             </dd>
@@ -624,7 +618,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
+            <button v-if="trip.trip_type === 'INTERNATIONAL'" type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule(null, null, true)"><AppIcon name="plane" :size="18" /> 수동 국제선 추가</button>
           </div>
         </div>
@@ -740,9 +734,6 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               <dt>항공편명</dt><dd>{{ flightDetail.flight_number }}</dd>
             </template>
             <dt>실제 이동시간</dt><dd>{{ flightDuration }}</dd>
-            <template v-if="flightDetail.estimated_amount != null">
-              <dt>예상 비용</dt><dd>{{ amount(flightDetail.estimated_amount, flightDetail.currency_code) }}</dd>
-            </template>
           </dl>
           <RouterLink v-if="selected.destination_id" class="d-inline-block mb-3"
             :to="{ name: 'destination-detail', params: { id: selected.destination_id } }">연결된 관광지 보기</RouterLink>

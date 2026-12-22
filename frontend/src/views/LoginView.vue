@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth.js'
 import { tripPlaceEntry, tripPhaseQuery } from '../api/trips.js'
 import { assistantQuery } from '../api/assistant.js'
 import { catalogReturn } from '../api/catalogRoute.js'
+import { writeBoard } from '../api/communityRoute.js'
 import { privateLoginReturn } from '../api/authNavigation.js'
 
 const auth = useAuthStore()
@@ -25,6 +26,9 @@ const loginDestination = computed(() => {
     if (next.startsWith('/users/') && ['followers', 'following'].includes(route.query.tab)) query.tab = route.query.tab
     if (next === '/challenges' && ['JOINED', 'MINE'].includes(route.query.status)) query.status = route.query.status
     return { path: next, query }
+  }
+  if (next === '/community/new' && writeBoard(route.query.board_type)) {
+    return { path: next, query: { board_type: route.query.board_type } }
   }
   if (typeof next === 'string' && /^\/community(?:\/new|\/\d+(?:\/edit)?)?$/.test(next)) {
     return { path: next }

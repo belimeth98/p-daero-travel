@@ -6,7 +6,7 @@ import { buildTransportQuery } from '../src/api/transport.js'
 const first = { name: '출발 건물', address: '서울 중구 테스트로 1', coordinate: { latitude: 37.5, longitude: 127 } }
 const second = { name: '도착 건물', address: '서울 중구 테스트로 2', coordinate: { latitude: 37.51, longitude: 127.01 } }
 const draft = () => ({ kind: 'road', roadModes: ['WALK', 'TRANSIT'], origin: selectAddress({}, first),
-  destination: selectAddress({}, second), party: 2, budget: '', departure: '', arrival: '', hardLimit: false })
+  destination: selectAddress({}, second), party: 2, departure: '', arrival: '' })
 
 test('선택한 주소의 좌표와 이름을 기존 교통 요청에 전달한다', () => {
   const value = buildTransportQuery(draft())
@@ -48,7 +48,7 @@ test('기존 시간표 역 코드 방식과 내부 좌표 요청도 유지한다
 test('지금 출발은 입력한 시각 대신 조회 순간의 한국 시각을 보낸다', () => {
   const place = (name, latitude) => ({ name, latitude, longitude: 127, externalId: '' })
   const draft = { kind: 'road', roadModes: ['WALK'], origin: place('가', 37), destination: place('나', 36),
-    departure: '', departNow: true, party: 1, budget: '', hardLimit: false }
+    departure: '', departNow: true, party: 1 }
   const now = new Date('2026-12-22T15:30:45Z')
   assert.equal(buildTransportQuery(draft, now).departure_at, '2026-12-23T00:30+09:00')
   assert.equal(buildTransportQuery({ ...draft, departNow: false }, now).departure_at, null)

@@ -21,8 +21,6 @@ const draft = reactive({
   departure: '',
   departNow: false,
   party: 1,
-  budget: '',
-  hardLimit: false,
 })
 const codeLabel = computed(() => draft.kind === 'timetable' ? timetableModes[draft.timetableMode].codeLabel : '')
 const sides = ['origin', 'destination']
@@ -132,20 +130,8 @@ async function submit() {
           <label class="d-grid gap-1 align-content-start">인원
             <input v-model.number="draft.party" class="form-control" type="number" min="1" required />
           </label>
-          <div class="d-grid gap-2">
-            <label class="d-grid gap-1">교통 예산 (선택, 원)
-              <input v-model.trim="draft.budget" class="form-control" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" />
-            </label>
-            <label class="d-flex align-items-center gap-2">
-              <input v-model="draft.hardLimit" class="form-check-input mt-0" type="checkbox" :disabled="!draft.budget" />
-              예산 상한 적용
-            </label>
-          </div>
         </div>
 
-        <p v-if="draft.kind === 'road' && draft.roadModes.includes('TAXI')" class="small text-secondary mb-0">
-          택시비는 1대 기준 예상 금액이에요. 실제 요금은 교통 상황, 할증, 통행료 등에 따라 달라질 수 있어요.
-        </p>
       </fieldset>
 
       <div class="d-flex flex-wrap justify-content-end gap-2">

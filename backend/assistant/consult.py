@@ -47,7 +47,7 @@ CONDITION_INPUT_GUIDANCE = (
 
 CONSULT_PROMPT = (
     "당신은 P대로의 여행 일정 상담 어시스턴트입니다. 한국어로 짧고 친근하게 답하세요. "
-    "trip 항목의 도시·날짜·인원·예산·기존 일정 시간대는 이미 등록된 정보이므로 다시 묻지 마세요. "
+    "trip 항목의 도시·날짜·인원·기존 일정 시간대는 이미 등록된 정보이므로 다시 묻지 마세요. "
     "일정 초안에 꼭 필요한 조건(함께하는 사람과 이동 부담, 꼭 가고 싶은 장소와 원하는 일차, 식사·시간 조건)만 "
     "한 번에 한두 가지씩 물어보세요. 가격·운행·영업시간을 확정해 말하지 말고, 일정이 저장되었다거나 변경되었다고 "
     "말하지 마세요. 초안은 사용자가 '일정 초안 만들기'를 눌러야 만들어지고, 저장은 '이 일정 반영하기'로 승인해야 "
@@ -217,7 +217,6 @@ def trip_context(trip, purpose="GENERATE"):
         "cities": [visit.city.name_ko for visit in trip.cities.select_related("city").order_by("visit_order")],
         "start_date": trip.start_date.isoformat() if trip.start_date else None,
         "duration_days": trip.duration_days, "party_size": trip.party_size,
-        "budget": str(trip.budget) if trip.budget is not None else None, "currency": trip.base_currency_id,
         "existing_schedule_slots": items,
         **({"today_day_index": replan_window(trip)[0]} if purpose == "REPLAN" else {}),
     }
@@ -610,8 +609,7 @@ class ArrangeView(ConsultView):
             trip=trip, request_type=AIProposal.RequestType.GENERATE, request_reason="직접 수정",
             base_plan_version=trip.plan_version, constraints=constraints.model_dump(mode="json"),
             candidates=[{"key": "1", "changes": changes, "selectable": True,
-                         "issues": [], "warnings": list(dict.fromkeys(candidate.warnings)),
-                         "known_cost": None, "currency_code": trip.base_currency_id}],
+                         "issues": [], "warnings": list(dict.fromkeys(candidate.warnings))}],
             expires_at=timezone.now() + PROPOSAL_TTL, status=AIProposal.Status.VALIDATED,
         )
         approved = approve_proposal(trip, proposal, "1", data["expected_plan_version"])

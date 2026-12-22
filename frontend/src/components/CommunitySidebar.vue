@@ -14,7 +14,6 @@ const list = computed(() => route.name === 'community')
 const following = computed(() => list.value && route.query.following === 'true')
 const mine = computed(() => list.value && route.query.mine === 'true')
 const board = computed(() => (list.value && !following.value && !mine.value ? route.query.board_type || '' : null))
-const sidebarBoards = Object.entries(boards).filter(([key]) => key !== 'KNOWHOW')
 </script>
 
 <template>
@@ -27,7 +26,7 @@ const sidebarBoards = Object.entries(boards).filter(([key]) => key !== 'KNOWHOW'
         :to="{ name: 'community', query: { following: 'true' } }" @click="emit('navigate')">
         <AppIcon name="users" />팔로잉 소식
       </RouterLink>
-      <RouterLink v-for="[key, label] in sidebarBoards" :key="key" class="sidebar-link" :class="{ selected: board === key }"
+      <RouterLink v-for="(label, key) in boards" :key="key" class="sidebar-link" :class="{ selected: board === key }"
         :to="{ name: 'community', query: { board_type: key } }" @click="emit('navigate')">
         <AppIcon :name="boardIcons[key] || 'note'" />{{ label }}
       </RouterLink>

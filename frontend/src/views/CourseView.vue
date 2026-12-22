@@ -26,6 +26,7 @@ const problem = ref('')
 const review = ref(false)
 let key
 let generation = 0
+const own = computed(() => !sharing.value && !!auth.account && course.value?.author_id === auth.account.id)
 const visible = computed(() => course.value?.items.filter(row =>
   !sharing.value || !review.value || selected.value.includes(row.itinerary_id)) || [])
 
@@ -54,7 +55,7 @@ watch(() => route.path, load, { immediate: true })
 watch([title, date, party], () => { key = null })
 
 async function submit() {
-  if (saving.value || course.value?.can_copy === false) return
+  if (saving.value || own.value || course.value?.can_copy === false) return
   if (sharing.value && !review.value) {
     review.value = true
     return
@@ -96,7 +97,7 @@ async function submit() {
       <header class="page-heading">
         <div>
           <h1>{{ sharing ? (review ? '공개 미리보기' : '여행 코스 공유') : course.title }}</h1>
-          <p v-if="sharing">방문과 활동만 공유해요. 메모, 예약, 항공편, 지출과 방문 상태는 제외돼요.</p>
+          <p v-if="sharing">방문과 활동만 공유해요. 메모, 예약, 항공편과 방문 상태는 제외돼요.</p>
           <p v-else><RouterLink :to="'/users/' + course.author_id">{{ course.author_nickname }}</RouterLink> 님의 여행 코스</p>
         </div>
         <span class="status-tag">{{ course.duration_days }}일 · {{ sharing ? selected.length : visible.length }}개 일정</span>
@@ -133,30 +134,33 @@ async function submit() {
         </article>
         <aside class="panel d-grid gap-3">
           <RouterLink v-if="!sharing" :to="'/community/' + course.post_id">게시글과 댓글 보기 →</RouterLink>
-          <h2 class="h4 mb-0">{{ sharing ? (review ? '공개 전 확인' : '코스 소개') : '내 여행으로 가져오기' }}</h2>
-          <template v-if="sharing && review">
-            <p>선택한 일정과 소개가 커뮤니티에 공개돼요. 개인정보가 없는지 확인해 주세요.</p>
-            <button type="button" class="btn btn-outline-secondary" :disabled="saving" @click="review = false">다시 수정</button>
-          </template>
-          <p v-else-if="course.can_copy === false" class="notice-panel">현재 이용할 수 없는 도시나 관광지가 있어 이 코스를 가져올 수 없어요.</p>
-          <template v-else-if="sharing || auth.account">
-            <label>{{ sharing ? '공개 제목' : '새 여행 이름' }}
-              <input v-model="title" class="form-control mt-1" required maxlength="150">
-            </label>
-            <label v-if="sharing">코스 설명
-              <textarea v-model="body" rows="5" class="form-control mt-1" maxlength="5000" required></textarea>
-            </label>
-            <template v-else>
-              <label>출발일 (선택)<input v-model="date" class="form-control mt-1" type="date"></label>
-              <label>인원<input v-model.number="party" class="form-control mt-1" type="number" min="1" required></label>
-              <p class="small mb-0">내 여행에 독립된 초안으로 저장해요. 출발지, 예산과 교통수단은 여행 수정에서 설정하세요.</p>
+          <p v-if="own" class="mb-0">내가 공유한 코스예요.</p>
+          <template v-else>
+            <h2 class="h4 mb-0">{{ sharing ? (review ? '공개 전 확인' : '코스 소개') : '내 여행으로 가져오기' }}</h2>
+            <template v-if="sharing && review">
+              <p>선택한 일정과 소개가 커뮤니티에 공개돼요. 개인정보가 없는지 확인해 주세요.</p>
+              <button type="button" class="btn btn-outline-secondary" :disabled="saving" @click="review = false">다시 수정</button>
             </template>
+            <p v-else-if="course.can_copy === false" class="notice-panel">현재 이용할 수 없는 도시나 관광지가 있어 이 코스를 가져올 수 없어요.</p>
+            <template v-else-if="sharing || auth.account">
+              <label>{{ sharing ? '공개 제목' : '새 여행 이름' }}
+                <input v-model="title" class="form-control mt-1" required maxlength="150">
+              </label>
+              <label v-if="sharing">코스 설명
+                <textarea v-model="body" rows="5" class="form-control mt-1" maxlength="5000" required></textarea>
+              </label>
+              <template v-else>
+                <label>출발일 (선택)<input v-model="date" class="form-control mt-1" type="date"></label>
+                <label>인원<input v-model.number="party" class="form-control mt-1" type="number" min="1" required></label>
+                <p class="small mb-0">내 여행에 독립된 초안으로 저장해요. 출발지와 교통수단은 여행 수정에서 설정하세요.</p>
+              </template>
+            </template>
+            <p v-if="problem" role="alert" class="notice-panel">{{ problem }}</p>
+            <RouterLink v-if="!sharing && course.can_copy !== false && !auth.account" class="btn btn-primary" :to="{ name:'login', query:{next: route.path} }">로그인하고 가져오기</RouterLink>
+            <button v-else-if="course.can_copy !== false" class="btn btn-primary" :disabled="saving || !title.trim() || (sharing && (!selected.length || !body.trim()))">
+              {{ saving ? '저장 중…' : sharing ? (review ? '커뮤니티에 공개' : '공개 미리보기') : '내 여행에 저장' }}
+            </button>
           </template>
-          <p v-if="problem" role="alert" class="notice-panel">{{ problem }}</p>
-          <RouterLink v-if="!sharing && course.can_copy !== false && !auth.account" class="btn btn-primary" :to="{ name:'login', query:{next: route.path} }">로그인하고 가져오기</RouterLink>
-          <button v-else-if="course.can_copy !== false" class="btn btn-primary" :disabled="saving || !title.trim() || (sharing && (!selected.length || !body.trim()))">
-            {{ saving ? '저장 중…' : sharing ? (review ? '커뮤니티에 공개' : '공개 미리보기') : '내 여행에 저장' }}
-          </button>
         </aside>
       </div>
     </form>

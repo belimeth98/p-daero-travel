@@ -1,17 +1,15 @@
 from datetime import UTC
-from decimal import Decimal, ROUND_HALF_UP, localcontext
 from zoneinfo import ZoneInfo
 
-from django.db import connection
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
 
 from destinations.catalog import catalog_queryset
-from destinations.models import Currency, Destination
+from destinations.models import Destination
 from trips.models import Itinerary
 from trips.serializers import enabled_cities
-from .models import Expense, VisitRecord
+from .models import VisitRecord
 
 
 class RecordSerializer(serializers.ModelSerializer):
@@ -71,51 +69,4 @@ class VisitSerializer(RecordSerializer):
                 attrs["visited_at"] = valid[0]
             if attrs["visited_at"] > timezone.now():
                 raise serializers.ValidationError({"visited_at": "미래 시각은 방문 기록으로 남길 수 없어요."})
-        return attrs
-
-
-class ExpenseSerializer(RecordSerializer):
-    expected_plan_version = serializers.IntegerField(required=False, write_only=True, min_value=1)
-    currency_code = serializers.PrimaryKeyRelatedField(source="currency", queryset=Currency.objects.filter(is_active=True))
-    base_currency_code = serializers.CharField(source="base_currency_id", read_only=True)
-    manual_rate = serializers.DecimalField(max_digits=28, decimal_places=12, required=False,
-                                           allow_null=True, write_only=True, min_value=Decimal("0.000000000001"))
-
-    class Meta:
-        model = Expense
-        fields = ("id", "expected_plan_version", "label", "category", "spent_on", "amount", "currency_code", "base_currency_code",
-                  "manual_rate", "exchange_rate", "rate_date", "rate_source", "converted_amount",
-                  "itinerary_id", "note", "created_at", "updated_at")
-        read_only_fields = ("exchange_rate", "rate_date", "rate_source", "converted_amount")
-
-    def validate(self, attrs):
-        attrs.pop("expected_plan_version", None)
-        if not attrs:
-            raise serializers.ValidationError("저장할 지출 항목을 확인해 주세요.")
-        base = self.context["trip"].base_currency
-        currency, amount = self.value(attrs, "currency"), self.value(attrs, "amount")
-        if amount != amount.quantize(Decimal(1).scaleb(-currency.minor_units)):
-            raise serializers.ValidationError({"amount": f"{currency.pk} 소수 자릿수는 최대 {currency.minor_units}자리입니다."})
-        previous_rate = self.instance.exchange_rate if self.instance and self.instance.currency_id == currency.pk else None
-        rate = attrs.pop("manual_rate", previous_rate)
-        if base.pk == currency.pk:
-            if rate not in (None, Decimal(1)):
-                raise serializers.ValidationError({"manual_rate": "같은 통화의 환율은 1입니다."})
-            rate, source = Decimal(1), "SAME_CURRENCY"
-        else:
-            source = "MANUAL" if rate else None
-        converted = None
-        if rate is not None:
-            with localcontext() as ctx:
-                ctx.prec = 50
-                converted = (amount * rate).quantize(Decimal(1).scaleb(-base.minor_units), rounding=ROUND_HALF_UP)
-            if converted >= Decimal("1e18"):
-                raise serializers.ValidationError({"amount": "환산 금액의 저장 범위를 초과했어요."})
-        # SQLite returns at most 15 significant digits through Django's DecimalField converter.
-        if connection.vendor == "sqlite":
-            for field, value in (("amount", amount), ("manual_rate", rate), ("amount", converted)):
-                if value is not None and len(value.normalize().as_tuple().digits) > 15:
-                    raise serializers.ValidationError({field: "금액 또는 환율의 유효 자릿수를 15자리 이하로 줄여 주세요."})
-        attrs.update(base_currency=base, exchange_rate=rate, converted_amount=converted,
-                     rate_date=self.value(attrs, "spent_on") if rate else None, rate_source=source)
         return attrs

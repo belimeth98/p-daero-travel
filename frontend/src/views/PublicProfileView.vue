@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, initializeCsrf } from '../api/client'
-import { dateLabel, issue } from '../api/community'
+import { categoryLabel, dateLabel, issue } from '../api/community'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 import MemberAvatar from '../components/MemberAvatar.vue'
@@ -105,7 +105,10 @@ async function follow(user) {
         <template v-else>
           <RouterLink class="entry" v-for="row in data.results" :key="row.id"
             :to="(tab === 'courses' ? '/courses/' : '/community/') + row.id">
-            <strong>{{ row.title }}</strong>
+            <span class="entry-title">
+              <span v-if="tab === 'posts'" class="status-tag">{{ categoryLabel(row) }}</span>
+              <strong>{{ row.title }}</strong>
+            </span>
             <small>{{ row.duration_days ? row.duration_days + '일 코스' : '좋아요 ' + row.like_count }}
               · {{ dateLabel(row.created_at || row.published_at) }}</small>
           </RouterLink>
@@ -136,4 +139,5 @@ async function follow(user) {
 @media(max-width:560px){.profile-tabs .btn { font-size:14px; padding:9px 6px } .identity .btn { width:100% }}
 .member-link { display:flex; align-items:center; gap:22px; min-width:0; color:inherit; text-decoration:none }
 .member-link span { overflow-wrap:anywhere; min-width:0; font-weight:700 }
+.entry-title { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-width:0 }
 </style>

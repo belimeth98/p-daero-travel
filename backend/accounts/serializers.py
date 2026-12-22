@@ -110,6 +110,16 @@ class TravelProfileDefaultsUnavailable(APIException):
     default_code = "service_unavailable"
 
 
+class PriorityField(serializers.ChoiceField):
+    # COST is no longer offered; rows saved with it read as BALANCED.
+    def __init__(self, **kwargs):
+        choices = [choice for choice in TravelProfile.Priority.choices if choice[0] != TravelProfile.Priority.COST]
+        super().__init__(choices=choices, required=False, **kwargs)
+
+    def to_representation(self, value):
+        return TravelProfile.Priority.BALANCED if value == TravelProfile.Priority.COST else value
+
+
 class TravelProfileSerializer(RejectDisallowedFieldsMixin, serializers.ModelSerializer):
     departure_country_code = serializers.PrimaryKeyRelatedField(
         source="departure_country",
@@ -122,6 +132,7 @@ class TravelProfileSerializer(RejectDisallowedFieldsMixin, serializers.ModelSeri
         queryset=Currency.objects.filter(is_active=True),
         required=False,
     )
+    priority = PriorityField()
     preferred_categories = serializers.ListField(
         child=serializers.ChoiceField(choices=CATEGORIES), required=False,
     )
@@ -137,7 +148,6 @@ class TravelProfileSerializer(RejectDisallowedFieldsMixin, serializers.ModelSeri
             "priority",
             "departure_country_code",
             "base_currency_code",
-            "default_budget",
             "fuel_efficiency_km_per_l",
             "fuel_type",
         )

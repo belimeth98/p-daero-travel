@@ -77,7 +77,7 @@ class TripCrudTests(TripApiTestCase):
                                        timezone="Asia/Seoul", is_enabled=False)
         for field, value in (
             ("city_ids", []), ("city_ids", [disabled.pk]), ("duration_days", 0), ("duration_days", 10000000),
-            ("party_size", 0), ("base_currency_code", "XYZ"), ("budget", "-1"), ("allowed_modes", ["BOAT"]),
+            ("party_size", 0), ("base_currency_code", "XYZ"), ("allowed_modes", ["BOAT"]),
         ):
             with self.subTest(field=field, value=value):
                 response = self.client.post(self.list_url, self.trip_payload(**{field: value}), format="json")

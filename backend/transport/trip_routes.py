@@ -20,8 +20,9 @@ from trips.itineraries import DayFilterSerializer
 from trips.models import Itinerary, Trip
 from trips.versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
 
+from .distance import itinerary_point
 from .models import RouteSegment
-from .search import group_amount, route_cost, search_routes
+from .search import route_cost, search_routes
 from .segments import active_itineraries, active_pairs, effective_status, trip_segments, update_recalculation_flag
 from .views import check_upstream, route_query
 
@@ -45,17 +46,14 @@ class SelectionSerializer(PairSerializer):
 
 
 class SegmentSerializer(serializers.ModelSerializer):
-    amount = serializers.DecimalField(max_digits=18, decimal_places=4, allow_null=True, read_only=True)
-    currency_code = serializers.CharField(source="currency_id", allow_null=True, read_only=True)
     status = serializers.SerializerMethodField()
 
     class Meta:
         model = RouteSegment
         fields = [
             "id", "from_itinerary_id", "to_itinerary_id", "provider", "mode", "transport_service_type",
-            "time_type", "schedule_snapshot", "cost_components", "fuel_estimate_inputs", "external_ref",
-            "distance_m", "duration_sec", "transfer_count", "amount", "currency_code", "cost_status",
-            "cost_basis", "party_size_snapshot", "includes_waiting", "fetched_at", "expires_at", "status",
+            "time_type", "schedule_snapshot", "external_ref",
+            "distance_m", "duration_sec", "transfer_count", "party_size_snapshot", "includes_waiting", "fetched_at", "expires_at", "status",
         ]
 
     def get_status(self, segment):
@@ -90,6 +88,8 @@ def default_location(item, *, arriving):
     point = None
     if coordinates is not None and coordinates.latitude is not None and coordinates.longitude is not None:
         point = CoordinateDTO(latitude=coordinates.latitude, longitude=coordinates.longitude)
+    elif found := itinerary_point(item):
+        point = CoordinateDTO(latitude=found[0], longitude=found[1])
     return LocationDTO(name=item.title, location_type="PLACE", country_code=city.country_id,
                        city_name=city.name_ko, timezone=city.timezone, coordinate=point).model_dump(mode="json")
 
@@ -99,12 +99,15 @@ def trip_query(trip, start, end, overrides):
     deadline = end.start_at if end.is_fixed or end.kind == Itinerary.Kind.FLIGHT else None
     data = {
         "party_size": trip.party_size, "base_currency_code": trip.base_currency_id,
-        "allowed_modes": trip.allowed_modes, "budget": trip.budget, "budget_is_hard_limit": trip.budget_is_hard_limit,
+        "allowed_modes": trip.allowed_modes,
         "efficiency_km_per_l": trip.fuel_efficiency_km_per_l, "fuel_type": trip.fuel_type,
         "departure_at": earliest, "arrival_deadline": deadline,
-        "origin": default_location(start, arriving=True), "destination": default_location(end, arriving=False),
     }
     data.update(overrides)
+    # Resolve only the ends the request did not choose itself; a lookup can call the place search.
+    for field, item, arriving in (("origin", start, True), ("destination", end, False)):
+        if field not in overrides:
+            data[field] = default_location(item, arriving=arriving)
     for field, city in (("origin", endpoint_city(start, arriving=True)), ("destination", end.city)):
         if not isinstance(data[field], dict) or data[field].get("country_code") not in (None, city.country_id):
             raise serializers.ValidationError({field: "일정 도시와 같은 국가의 위치를 보내 주세요."})
@@ -116,8 +119,6 @@ def trip_query(trip, start, end, overrides):
         raise serializers.ValidationError({"query": "인원과 기준 통화는 여행의 값을 사용해 주세요."})
     if trip.allowed_modes and (not query.allowed_modes or set(query.allowed_modes) - set(trip.allowed_modes)):
         raise serializers.ValidationError({"allowed_modes": "여행이 허용하는 교통수단만 선택해 주세요."})
-    if trip.budget_is_hard_limit and (not query.budget_is_hard_limit or query.budget > trip.budget):
-        raise serializers.ValidationError({"budget": "여행의 필수 예산을 초과할 수 없어요."})
     if earliest is not None and (query.departure_at is None or query.departure_at < earliest):
         raise serializers.ValidationError({"departure_at": "출발 일정이 끝나는 시각 이후를 선택해 주세요."})
     if deadline is not None and (query.arrival_deadline is None or query.arrival_deadline > deadline):
@@ -299,19 +300,12 @@ class TripRouteListView(TripRouteReadView):
         return response
 
 
-def subtotal(values, segment_count, *, money=False):
+def subtotal(values, segment_count):
     known = [value for value in values if value is not None]
-    amount = sum(known) if known else None
     return {
-        "subtotal": str(amount) if money and amount is not None else amount,
+        "subtotal": sum(known) if known else None,
         "known_count": len(known), "unknown_count": segment_count - len(known),
     }
-
-
-def segment_group_cost(segment, currency, party_size):
-    if segment.party_size_snapshot != party_size or segment.currency_id != currency:
-        return None
-    return group_amount(segment.amount, segment.cost_basis, party_size)
 
 
 class TripRouteSummaryView(TripRouteReadView):
@@ -332,9 +326,4 @@ class TripRouteSummaryView(TripRouteReadView):
             "stale_count": len(selected) - len(fresh),
             "distance_m": subtotal((segment.distance_m for segment in fresh), count),
             "duration_sec": subtotal((segment.duration_sec for segment in fresh), count),
-            "cost": {
-                **subtotal((segment_group_cost(segment, trip.base_currency_id, trip.party_size)
-                            for segment in fresh), count, money=True),
-                "currency_code": trip.base_currency_id, "cost_basis": CostBasis.GROUP,
-            },
         })

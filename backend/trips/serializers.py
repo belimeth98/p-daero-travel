@@ -4,6 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from accounts.models import TravelProfile
+from accounts.serializers import PriorityField
 from common.enums import Mode
 from destinations.models import City, Currency
 
@@ -49,12 +50,13 @@ class TripSerializer(serializers.ModelSerializer):
     end_date = serializers.DateField(read_only=True)
     trip_type = serializers.SerializerMethodField()
     allowed_modes = serializers.ListField(child=serializers.ChoiceField(choices=list(Mode)), required=False)
+    priority = PriorityField()
 
     class Meta:
         model = Trip
         fields = [
             "id", "title", "start_date", "end_date", "duration_days", "party_size", "departure_city_id",
-            "base_currency_code", "budget", "budget_is_hard_limit", "allowed_modes", "priority",
+            "base_currency_code", "allowed_modes", "priority",
             "fuel_efficiency_km_per_l", "fuel_type", "status", "city_ids", "cities", "trip_type",
             "plan_version", "routes_need_recalculation", "created_at", "updated_at",
         ]

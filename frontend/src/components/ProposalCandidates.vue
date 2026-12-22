@@ -1,6 +1,5 @@
 <script setup>
 import { proposalMessages, scheduleSlot } from '../api/tripProposals.js'
-import { amount } from '../api/viewHelpers.js'
 
 defineProps({
   candidates: { type: Array, required: true },
@@ -31,7 +30,6 @@ const actions = { ADD: '추가', MOVE: '이동', REMOVE: '삭제' }
           </small>
         </li>
       </ul>
-      <p class="mb-2 small">확인된 비용 부분합 · {{ candidate.known_cost == null ? '미확인' : amount(candidate.known_cost, candidate.currency_code) }}</p>
       <ul v-if="candidate.issues.length || candidate.warnings.length" class="small text-secondary ps-3 mb-0">
         <li v-for="code in [...new Set([...candidate.issues, ...candidate.warnings])]" :key="code">
           {{ proposalMessages[code] ?? '일부 일정 조건을 확인하지 못했어요.' }}

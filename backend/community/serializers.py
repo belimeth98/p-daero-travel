@@ -1,7 +1,15 @@
+from io import BytesIO
+
+from django.core.files.base import ContentFile
+from django.urls import reverse
+from PIL import Image, ImageOps
 from rest_framework import serializers
 
 from destinations.catalog import catalog_queryset
-from .models import Comment, Post
+from .models import Comment, Post, PostImage
+
+MAX_POST_IMAGES = 10
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
 class AuthoredSerializer(serializers.ModelSerializer):
@@ -23,6 +31,46 @@ class AuthoredSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 
+class PostImageSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PostImage
+        fields = ("id", "url")
+
+    def get_url(self, obj):
+        return reverse("community:post-image", args=[obj.post_id, obj.pk])
+
+
+def normalize_post_image(upload):
+    """Re-encode so that location and other metadata in the original never get published."""
+    if upload.size > MAX_IMAGE_BYTES:
+        raise serializers.ValidationError("사진은 한 장에 5 MiB 이하여야 해요.")
+    try:
+        with Image.open(upload, formats=("JPEG", "PNG", "WEBP")) as source:
+            if source.width * source.height > 16_000_000:
+                raise serializers.ValidationError("사진은 1,600만 픽셀 이하여야 해요.")
+            if getattr(source, "is_animated", False):
+                raise serializers.ValidationError("움직이지 않는 사진을 선택해 주세요.")
+            with ImageOps.exif_transpose(source) as oriented:
+                oriented.thumbnail((1600, 1600))
+                mode = "RGBA" if oriented.has_transparency_data else "RGB"
+                with oriented.convert(mode) as normalized, BytesIO() as output:
+                    normalized.info.clear()
+                    normalized.save(output, format="WEBP", quality=85)
+                    return ContentFile(output.getvalue())
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise serializers.ValidationError("유효한 JPEG, PNG 또는 WebP 사진을 올려 주세요.") from None
+
+
+class PostImageUploadSerializer(serializers.Serializer):
+    images = serializers.ListField(child=serializers.FileField(), allow_empty=False,
+                                   max_length=MAX_POST_IMAGES, write_only=True)
+
+    def validate_images(self, uploads):
+        return [normalize_post_image(upload) for upload in uploads]
+
+
 class PostSerializer(AuthoredSerializer):
     visibility = serializers.ChoiceField(choices=["PUBLIC", "PRIVATE"], required=False)
     destination_id = serializers.IntegerField(min_value=1, max_value=2**63-1, required=False, allow_null=True)
@@ -30,11 +78,12 @@ class PostSerializer(AuthoredSerializer):
     course_id = serializers.IntegerField(source="course.pk", read_only=True, allow_null=True)
     like_count = serializers.IntegerField(read_only=True, default=0)
     liked = serializers.BooleanField(read_only=True, default=False)
+    images = PostImageSerializer(many=True, read_only=True)
 
     class Meta:
         model = Post
         fields = ("id", "board_type", "title", "body", "visibility", "destination_id", "course_id",
-                  "author_id", "author_nickname", "is_author", "comment_count", "like_count", "liked",
+                  "author_id", "author_nickname", "is_author", "comment_count", "like_count", "liked", "images",
                   "created_at", "updated_at")
 
     def to_representation(self, instance):

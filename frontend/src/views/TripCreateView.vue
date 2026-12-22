@@ -22,7 +22,6 @@ const router = useRouter(),
   start = ref(''),
   end = ref(''),
   party = ref(1),
-  budget = ref(''),
   currency = ref('')
 const countries = ref([]),
   currencies = ref([]),
@@ -84,7 +83,6 @@ async function load() {
     start.value = trip.value?.start_date ?? ''
     end.value = trip.value?.end_date ?? ''
     party.value = trip.value?.party_size ?? 1
-    budget.value = trip.value?.budget ?? ''
     const profileCurrency = profileResult?.data.base_currency_code
     currency.value = trip.value?.base_currency_code
       ?? nextCurrencies.find(({ code }) => code === profileCurrency)?.code
@@ -127,7 +125,6 @@ async function submit() {
       party_size: Number(party.value),
       departure_city_id: departure.value?.id ?? null,
       base_currency_code: currency.value,
-      budget: budget.value || null,
       status: status.value,
     }
     const previous = trip.value
@@ -276,34 +273,6 @@ async function submit() {
             </div>
           </div>
           <div class="form-row">
-            <label for="trip-budget" class="field-title"
-              ><span class="icon-tile"><AppIcon name="wallet" /></span>예산
-              (선택)</label
-            >
-            <div>
-              <input
-                id="trip-budget"
-                v-model="budget"
-                type="text"
-                inputmode="decimal"
-                pattern="[0-9]+([.][0-9]{1,4})?"
-                maxlength="23"
-                class="form-control"
-                placeholder="예산을 입력해주세요"
-              />
-              <div v-if="currency === 'KRW'" class="budget-options">
-                <button
-                  v-for="value in ['500000', '1000000', '2000000']"
-                  :key="value"
-                  type="button"
-                  @click="budget = value"
-                >
-                  {{ Number(value) / 10000 }}만원
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="form-row">
             <label for="trip-currency" class="field-title"
               ><span class="icon-tile"><AppIcon name="coins" /></span>여행 통화
               *</label
@@ -338,8 +307,6 @@ async function submit() {
             <dd>{{ days > 0 ? `${days}일` : '-' }}</dd>
             <dt><AppIcon name="users" />여행 인원</dt>
             <dd>{{ party }}명</dd>
-            <dt><AppIcon name="wallet" />예산</dt>
-            <dd>{{ budget ? `${budget} ${currency}` : '미설정' }}</dd>
             <dt><AppIcon name="coins" />통화</dt>
             <dd>{{ currency || '—' }}</dd>
           </dl>

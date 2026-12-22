@@ -52,11 +52,21 @@ class SocialTests(APITestCase):
             self.assertEqual(self.client.delete(self.follow).status_code, 204)
         self.assertEqual(self.client.get("/api/v1/posts/?following=true").data["count"], 0)
 
+    def test_authors_cannot_like_their_own_post_and_old_self_likes_are_not_counted(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.put(self.url + "like/").status_code, 400)
+        self.assertFalse(PostLike.objects.exists())
+        PostLike.objects.create(user=self.owner, post=self.post)
+        self.assertEqual(self.client.get(self.url).data["like_count"], 0)
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.put(self.url + "like/").data["like_count"], 1)
+
     def test_like_and_comment_counts_do_not_multiply(self):
         self.client.force_login(self.reader)
         for author in [self.reader, self.owner]:
             Comment.objects.create(author=author, post=self.post, body="반가워요")
-        PostLike.objects.create(user=self.owner, post=self.post)
+        other = get_user_model().objects.create_user(username="third", nickname="손님")
+        PostLike.objects.create(user=other, post=self.post)
         for _ in range(2):
             self.assertEqual(self.client.put(self.url+"like/").data["like_count"], 2)
         item = self.client.get(self.url).data

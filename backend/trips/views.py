@@ -39,8 +39,8 @@ class TripListView(ListCreateAPIView):
 class TripDetailView(OwnedTripView):
     serializer_class = TripSerializer
     ROUTE_FIELDS = {
-        "departure_city", "start_date", "duration_days", "party_size", "base_currency", "budget",
-        "budget_is_hard_limit", "allowed_modes", "priority", "fuel_efficiency_km_per_l", "fuel_type",
+        "departure_city", "start_date", "duration_days", "party_size", "base_currency",
+        "allowed_modes", "priority", "fuel_efficiency_km_per_l", "fuel_type",
     }
 
     def get(self, request, tid):

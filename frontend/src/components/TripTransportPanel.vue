@@ -3,9 +3,9 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import TransportLocationFields from './TransportLocationFields.vue'
 import TransportResults from './TransportResults.vue'
-import { roadModes, travelModes, timetableModes, transportCost, transportDistance, transportDuration, transportMode } from '../api/transport.js'
+import { roadModes, travelModes, timetableModes, transportDistance, transportDuration, transportMode } from '../api/transport.js'
 import {
-  buildSegmentOverrides, needsRoutePlanRefresh, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
+  buildSegmentOverrides, needsRoutePlanRefresh, readSegmentDistance, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
 } from '../api/tripTransport.js'
 
 const props = defineProps({
@@ -22,9 +22,7 @@ const emit = defineEmits(['session-expired', 'reload-needed', 'saving', 'saved',
 const roadModeCodes = Object.keys({ ...roadModes, ...travelModes })
 const emptyLocation = (name) => ({ name, latitude: '', longitude: '', externalId: '' })
 const draft = reactive({
-  mode: (!props.from.destination_id || !props.to.destination_id)
-    && roadModeCodes.some(mode => !props.trip.allowed_modes?.length || props.trip.allowed_modes.includes(mode))
-    ? 'COORDINATE' : '',
+  mode: '',
   origin: emptyLocation(props.from.title),
   destination: emptyLocation(props.to.title),
   departure: '',
@@ -39,7 +37,11 @@ const saveNotice = ref('')
 const allowedModes = computed(() => props.trip.allowed_modes ?? [])
 const allows = (mode) => !allowedModes.value.length || allowedModes.value.includes(mode)
 const hasRoadModes = computed(() => roadModeCodes.some(allows))
-const allowedTimetables = computed(() => Object.entries(timetableModes).filter(([mode]) => allows(mode)))
+const distance = ref({ km: null, hiddenModes: [] })
+const allowedTimetables = computed(() => Object.entries(timetableModes)
+  .filter(([mode]) => allows(mode) && !distance.value.hiddenModes.includes(mode)))
+const hiddenLabels = computed(() => Object.entries(timetableModes)
+  .filter(([mode]) => allows(mode) && distance.value.hiddenModes.includes(mode)).map(([, item]) => item.label).join('·'))
 const timetable = computed(() => timetableModes[draft.mode])
 let disposed = false
 let searched
@@ -53,6 +55,24 @@ function clearComparison() {
   result.value = null
   selectedId.value = ''
 }
+
+// Looked up only once the panel is opened, to spare the place search quota.
+let distanceKey = ''
+watch([expanded, () => props.from.title, () => props.to.title], async () => {
+  const key = `${props.from.title}\n${props.to.title}`
+  if (!expanded.value || key === distanceKey) return
+  distanceKey = key
+  distance.value = { km: null, hiddenModes: [] }
+  try {
+    const found = await readSegmentDistance(props.trip.id, props.from.id, props.to.id)
+    if (disposed || key !== distanceKey) return
+    distance.value = found
+    if (found.hiddenModes.includes(draft.mode)) draft.mode = ''
+  } catch {
+    // Without a distance every option stays available.
+    distanceKey = ''
+  }
+})
 
 watch([draft, () => props.trip.plan_version], () => {
   clearComparison()
@@ -127,7 +147,6 @@ async function save() {
       <small v-else-if="segment" class="d-block text-secondary">
         {{ transportMode(segment) }} · 소요 {{ transportDuration(segment.duration_sec) }}
         <template v-if="segment.distance_m != null"> ({{ transportDistance(segment.distance_m) }})</template>
-        · 비용 {{ transportCost(segment, segment.mode) }}
       </small>
       <small v-else-if="loadingSegment" class="d-block text-secondary">저장된 교통편 확인 중…</small>
       <small v-else-if="!readError" class="d-block text-secondary">교통편 미선택</small>
@@ -153,8 +172,11 @@ async function save() {
             <option v-for="[mode, item] in allowedTimetables" :key="mode" :value="mode">{{ item.label }} 시간표</option>
           </select>
         </label>
+        <p v-if="hiddenLabels" class="small text-secondary mb-0" role="status">
+          두 장소가 직선거리 약 {{ distance.km }}km라 {{ hiddenLabels }} 시간표는 숨겼어요.
+        </p>
         <p v-if="!draft.mode && hasRoadModes" class="small text-secondary mb-0">
-          일정 위치가 같거나 장소 위치가 비어 있으면 주소로 위치를 검색해 선택해 주세요.
+          좌표가 없는 국내 장소는 카카오맵 검색으로 찾아 조회해요. 찾지 못하거나 다른 곳이면 주소로 위치를 선택해 주세요.
         </p>
         <template v-if="draft.mode">
           <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="timetable?.codeLabel" :timetable-mode="draft.mode" />
