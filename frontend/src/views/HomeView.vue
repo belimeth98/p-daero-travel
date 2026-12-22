@@ -2,8 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { boards, posts } from '../api/community'
 import { RouterLink, useRouter } from 'vue-router'
+import busanImage from '../assets/featured-destinations/busan.webp'
+import gangneungImage from '../assets/featured-destinations/gangneung.webp'
+import jejuImage from '../assets/featured-destinations/jeju.webp'
+import tokyoImage from '../assets/featured-destinations/tokyo.webp'
 import AppIcon from '../components/AppIcon.vue'
-import CityScene from '../components/scenes/CityScene.vue'
 import HomeCta from '../components/scenes/HomeCta.vue'
 import HomeHeroScene from '../components/scenes/HomeHeroScene.vue'
 import RoadStory from '../components/scenes/RoadStory.vue'
@@ -29,10 +32,10 @@ const quickMenu = [
   { to: '/trips/new', icon: 'calendar', title: '여행 만들기', text: '나만의 여행 계획 시작하기', tint: 'green' },
 ]
 const featured = [
-  { name: '제주', country: 'KR', text: '자연과 함께하는 여행', region: '국내', tag: '#자연' },
-  { name: '부산', country: 'KR', text: '바다와 도시가 만나는 곳', region: '국내', tag: '#바다' },
-  { name: '강릉', country: 'KR', text: '커피 향 따라 걷는 해변', region: '국내', tag: '#산책' },
-  { name: '도쿄', country: 'JP', text: '가깝고 특별한 해외여행', region: '해외 · 일본', tag: '#도시' },
+  { name: '제주', country: 'KR', text: '자연과 함께하는 여행', region: '국내', tag: '#자연', image: jejuImage },
+  { name: '부산', country: 'KR', text: '바다와 도시가 만나는 곳', region: '국내', tag: '#바다', image: busanImage },
+  { name: '강릉', country: 'KR', text: '커피 향 따라 걷는 해변', region: '국내', tag: '#산책', image: gangneungImage },
+  { name: '도쿄', country: 'JP', text: '가깝고 특별한 해외여행', region: '해외 · 일본', tag: '#도시', image: tokyoImage },
 ]
 function find() {
   router.push({
@@ -120,7 +123,7 @@ function find() {
       <div class="cities">
         <RouterLink v-for="item in featured" :key="item.name" class="city"
           :to="{ path: '/destinations', query: { country_code: item.country, search: item.name } }">
-          <CityScene :name="item.name" />
+          <img class="city-image" :src="item.image" alt="" width="900" height="600" loading="lazy" decoding="async" />
           <div class="city-text">
             <h3>{{ item.name }}</h3>
             <p>{{ item.text }}</p>
@@ -188,6 +191,7 @@ function find() {
 .road :deep(.pd-road-art) { width: 100%; height: auto; margin-top: 12px; }
 .cities { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .city { display: block; border-radius: 10px; overflow: hidden; }
+.city-image { display: block; width: 100%; height: auto; }
 .city-text { padding: 14px 16px 0; }
 .city-text h3 { margin: 0 0 6px; font-size: 19px; }
 .city-text p { margin: 0; font-size: 13px; color: var(--muted); }
