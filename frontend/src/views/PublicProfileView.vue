@@ -134,6 +134,6 @@ async function follow(user) {
 .entry:hover strong { text-decoration:underline }
 .entry small { color:var(--muted) }
 @media(max-width:560px){.profile-tabs .btn { font-size:14px; padding:9px 6px } .identity .btn { width:100% }}
-.member-link { display:flex; align-items:center; gap:12px; min-width:0; color:inherit; text-decoration:none }
-.member-link span { overflow-wrap:anywhere; min-width:0 }
+.member-link { display:flex; align-items:center; gap:22px; min-width:0; color:inherit; text-decoration:none }
+.member-link span { overflow-wrap:anywhere; min-width:0; font-weight:700 }
 </style>

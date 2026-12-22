@@ -162,7 +162,7 @@ onMounted(loadProfile)
 
 <template>
   <MyPageLayout>
-    <section class="profile-content" aria-labelledby="security-title">
+    <section class="profile-content profile-content-fixed" aria-labelledby="security-title">
       <header class="profile-heading">
         <h1 id="security-title">계정 및 보안</h1>
         <p>닉네임·이메일·비밀번호를 관리하고 회원 탈퇴를 할 수 있어요.</p>

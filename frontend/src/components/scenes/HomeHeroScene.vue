@@ -1,4 +1,5 @@
 <script setup>
+import SedanCar from './SedanCar.vue'
 import { useRouter } from 'vue-router'
 const router = useRouter()
 </script>
@@ -21,8 +22,19 @@ const router = useRouter()
 </circle>
 </g>
 <g class="pd-fly" style="transform:translate(1060px,0px)">
-<path d="M0 34 L58 30 L84 8 L94 9 L82 30 L112 29 Q126 32 112 37 L82 38 L94 56 L84 57 L58 40 L10 39 L0 24 L8 23 Z" fill="#738290">
-</path>
+<g transform="scale(0.667)">
+<path d="M-38 34H-12M-50 43H-16M-30 52H-6" fill="none" stroke="#44525F" stroke-width="1.2" stroke-linecap="round" />
+<g filter="url(#pd-sketch)">
+<path d="M64 29L48 9Q47 6 51 6H59L92 28Z" fill="#738290" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M15 33L5 6Q4 3 8 3H18Q22 3 25 7L44 29Z" fill="#A1B5D8" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M8 33Q10 27 24 27L104 25Q128 27 136 38Q129 48 106 49L40 49Q18 46 8 33Z" fill="#FFFFFF" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M16 37L2 45Q0 48 5 48L36 43Z" fill="#738290" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M110 30Q122 31 127 37H110Z" fill="#A1B5D8" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M62 41L34 71Q33 74 37 74H49Q52 74 54 72L94 41Z" fill="#A1B5D8" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="58" y="54" width="22" height="11" rx="5.5" fill="#E4F0D0" stroke="#2F3B47" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+<g fill="#E4F0D0" stroke="#2F3B47" stroke-width="1.8"><circle cx="50" cy="34" r="3.2" /><circle cx="63" cy="34" r="3.2" /><circle cx="76" cy="34" r="3.2" /><circle cx="89" cy="34" r="3.2" /></g>
+</g>
+</g>
 </g>
 <g filter="url(#pd-sketch)">
 <path filter="url(#pd-farfar)" stroke-opacity=".6" d="M-10 196L130 118L240 164L392 64L540 168L690 108L830 176L1010 82L1150 152L1290 102L1450 164V300H-10Z" fill="#D5DDEC" stroke="#2F3B47" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -221,24 +233,7 @@ const router = useRouter()
 <g transform="translate(0 246)">
 <g class="pd-drive" style="transform:translateX(930px)">
 <g class="pd-bob">
-<path d="M8 52 V34 Q8 26 18 25 L42 22 L58 6 Q62 2 70 2 H112 Q120 2 125 8 L140 24 L162 28 Q172 31 172 40 V52 Q172 57 166 57 H14 Q8 57 8 52Z" fill="#E4F0D0" stroke="#26313A" stroke-width="3" stroke-linejoin="round">
-</path>
-<path d="M62 10 H88 V24 H49Z M96 10 H112 L126 24 H96Z" fill="#A1B5D8" stroke="#26313A" stroke-width="2">
-</path>
-<rect x="66" y="-10" width="42" height="12" rx="3" fill="#738290" stroke="#26313A" stroke-width="2">
-</rect>
-</g>
-<g class="pd-wheel">
-<circle cx="46" cy="58" r="15" fill="#26313A">
-</circle>
-<path d="M46 48V68M36 58H56" stroke="#CBD2DA" stroke-width="3">
-</path>
-</g>
-<g class="pd-wheel">
-<circle cx="136" cy="58" r="15" fill="#26313A">
-</circle>
-<path d="M136 48V68M126 58H146" stroke="#CBD2DA" stroke-width="3">
-</path>
+<SedanCar spin transform="translate(-6 -16) scale(.86)" />
 </g>
 </g>
 </g>

@@ -41,7 +41,7 @@ onMounted(loadAccount)
 
 <template>
   <MyPageLayout>
-    <section class="profile-content" aria-labelledby="travel-settings-page-title">
+    <section class="profile-content profile-content-fixed" aria-labelledby="travel-settings-page-title">
       <header class="profile-heading">
         <h1 id="travel-settings-page-title">여행 설정</h1>
         <p>여행 일정을 만들 때 기본으로 쓸 값을 정해 둘 수 있어요.</p>
