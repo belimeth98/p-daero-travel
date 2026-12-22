@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import TransportLocationFields from './TransportLocationFields.vue'
 import TransportResults from './TransportResults.vue'
-import { roadModes, timetableModes, transportCost, transportDistance, transportDuration, transportMode } from '../api/transport.js'
+import { roadModes, travelModes, timetableModes, transportCost, transportDistance, transportDuration, transportMode } from '../api/transport.js'
 import {
   buildSegmentOverrides, needsRoutePlanRefresh, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
 } from '../api/tripTransport.js'
@@ -19,9 +19,12 @@ const props = defineProps({
 })
 const emit = defineEmits(['session-expired', 'reload-needed', 'saving', 'saved', 'retry'])
 
+const roadModeCodes = Object.keys({ ...roadModes, ...travelModes })
 const emptyLocation = (name) => ({ name, latitude: '', longitude: '', externalId: '' })
 const draft = reactive({
-  mode: '',
+  mode: (!props.from.destination_id || !props.to.destination_id)
+    && roadModeCodes.some(mode => !props.trip.allowed_modes?.length || props.trip.allowed_modes.includes(mode))
+    ? 'COORDINATE' : '',
   origin: emptyLocation(props.from.title),
   destination: emptyLocation(props.to.title),
   departure: '',
@@ -35,7 +38,7 @@ const saving = ref(false)
 const saveNotice = ref('')
 const allowedModes = computed(() => props.trip.allowed_modes ?? [])
 const allows = (mode) => !allowedModes.value.length || allowedModes.value.includes(mode)
-const hasRoadModes = computed(() => Object.keys(roadModes).some(allows))
+const hasRoadModes = computed(() => roadModeCodes.some(allows))
 const allowedTimetables = computed(() => Object.entries(timetableModes).filter(([mode]) => allows(mode)))
 const timetable = computed(() => timetableModes[draft.mode])
 let disposed = false

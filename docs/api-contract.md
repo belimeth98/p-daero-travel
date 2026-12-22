@@ -41,7 +41,7 @@
 
 ### 국내 교통 공급원 서비스
 
-- `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
+- `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `KAKAO_TRANSIT`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
 - `search_locations(LocalSearchQuery)`는 Kakao Local 키워드 또는 주소 검색을 교통 경로 입력의 `LocationDTO` 목록으로 반환한다. 공급원 ID와 좌표는 요청 중 사용하며, 영구 보관이나 캐시에 사용하지 않는다.
 - 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
 - `POST /api/v1/transport/search/`는 세션·CSRF 및 `RouteQueryDTO`로 공급원 후보를 조회한다. 응답에 `recommended`, `alternatives`, `options`, `unranked`, `warnings`, `provider_errors`가 있다. 비용은 동일 통화의 일행 전체 비용으로 비교하고, 대기 포함 기준이 같고 계산이 허용된 경우에만 시간 50%, 비용 35%, 환승 15%를 적용한다. 요건 위반 후보는 제외하고 미확인 후보에는 사유와 선택 가능 여부를 표시한다.
@@ -233,3 +233,12 @@
 - 공통 라우터에서 /trips·/mypage와 모든 하위 화면, /profile 별칭, /favorites, /travel-analysis 진입 전에 세션을 확인한다. 비회원은 /login으로 보내고 로그인 후 원래 화면으로 복귀한다. 서버의 인증과 소유권 검사는 별도로 유지한다.
 - 복귀 경로는 명시한 내부 화면만 허용한다. 여행 phase·destination, 프로필의 활동 tab·page, 찜 목록의 page 등 화면별 허용 조건만 전달한다. 외부 URL·배열·미지원 경로·임의 쿼리는 복귀 대상에 포함하지 않는다. 세션 조회 실패도 보호 화면 진입을 허용하지 않고 로그인 화면에서 상태 확인 실패를 안내한다.
 - 비회원에게는 상단 여행 탐색, 공통 사이드 메뉴, 마이페이지의 찜/저장한 여행지 링크를 표시하지 않는다. URL 직접 접근은 라우터에서, API 직접 접근은 서버에서 각각 검사한다.
+
+### 국내 대중교통 공급원 전환과 장소 링크 (2026-12-22, A)
+
+- 기존 교통 DTO에 공급원 `KAKAO_TRANSIT`를 추가했다. 카카오 REST 키가 있으면 기본 사용하고 `DOMESTIC_TRANSIT_PROVIDER=ODSAY`로 기존 공급원을 선택할 수 있다. 카카오 키 없이 ODsay 키만 설정한 환경은 ODsay를 유지한다. DB 모델·마이그레이션·요청 필드 추가는 없다.
+- `GET https://dapi.kakao.com/v2/routing/publictraffic`를 백엔드에서 REST 키로 호출한다. 입력 좌표는 WGS84의 x=경도/y=위도다. `totalTime`은 초, `totalDistance`는 m, `fare.value`는 원 단위의 1인 참고 운임이다. 0·누락·도보만 있는 경로를 구분한다. 미래 출발일의 실제 운행 보장은 하지 않으며 출발 시각 지정 시 `TRANSIT_TIME_NOT_DATE_SPECIFIC` 경고를 반환한다.
+- `KAKAO_TRANSIT` 정책은 소요시간·거리·수단·환승·비용·확인상태·조회시각의 DISPLAY만 허용한다. 원문·경로 좌표·정류장 상세는 공개 DTO에 포함하지 않으며 DB·캐시·AI 전송·추천 계산·교통편 저장 허용 범위를 확대하지 않는다. 다른 공급원의 부분 성공, 인증·한도·타임아웃·유효 빈 응답 계약을 유지한다.
+- 일정 경로 조회에서 확인된 관광지 좌표가 없고 사용자 위치 지정도 없으면 HTTP 400과 주소 선택 안내를 반환한다. 도시 대표 좌표는 사용하지 않는다. 프런트는 해당 일정의 주소 선택을 기본으로 열며 택시만 허용한 여행도 주소 기반 조회가 가능하다.
+- 카카오맵 검색 링크는 원래 일정/AI 초안의 이름과 저장된 방문 도시로 클라이언트에서 생성한다. 국내 방문·활동 및 국내 미확인 초안 장소에 표시하고 Google 검색 결과나 지도 좌표를 입력으로 옮기지 않는다.
+- 공식 근거: [카카오맵 REST API](https://developers.kakao.com/docs/ko/kakaomap/rest-api), [Kakao FAQ의 타사 API 입력 제한](https://devtalk.kakao.com/t/faq-api/153591), [ODsay 플랫폼 설정 가이드](https://lab.odsay.com/guide/guide).

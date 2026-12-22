@@ -10,7 +10,7 @@ from integrations.policies import DataUse, ProviderPolicy
 from .domestic import DomesticTransport, TAGO_ROUTES
 
 
-ROAD_PROVIDERS = {Mode.CAR: "KAKAO_MOBILITY", Mode.WALK: "TMAP", Mode.TRANSIT: "ODSAY", Mode.TAXI: "KAKAO_TAXI"}
+ROAD_PROVIDERS = {Mode.CAR: "KAKAO_MOBILITY", Mode.WALK: "TMAP", Mode.TRANSIT: "KAKAO_TRANSIT", Mode.TAXI: "KAKAO_TAXI"}
 TIMETABLE_PROVIDERS = {
     LocationType.STATION: (Mode.RAIL, ("TAGO_TRAIN",)),
     LocationType.TERMINAL: (Mode.BUS, ("TAGO_EXPRESS_BUS", "TAGO_INTERCITY_BUS")),
@@ -19,14 +19,15 @@ TIMETABLE_PROVIDERS = {
 RANK_WEIGHTS = (Decimal("0.50"), Decimal("0.35"), Decimal("0.15"))
 
 
-def eligible_providers(query):
+def eligible_providers(query, *, transit_provider="KAKAO_TRANSIT"):
     origin, destination = query.origin, query.destination
     if any(place.country_code not in {None, "KR"} for place in (origin, destination)):
         return []
     allowed = set(query.allowed_modes) or set(Mode)
     providers = []
     if origin.coordinate is not None and destination.coordinate is not None:
-        providers.extend(provider for mode, provider in ROAD_PROVIDERS.items() if mode in allowed)
+        providers.extend(transit_provider if mode == Mode.TRANSIT else provider
+                         for mode, provider in ROAD_PROVIDERS.items() if mode in allowed)
     if origin.provider == destination.provider and origin.provider in TAGO_ROUTES:
         service = TAGO_ROUTES[origin.provider]
         if origin.external_id and destination.external_id and origin.location_type == destination.location_type == service.location_type and service.mode in allowed:
@@ -211,7 +212,8 @@ def alternative_key(option):
 
 def search_routes(query, *, transport=None, provider_key=None):
     transport = transport if transport is not None else DomesticTransport()
-    providers = eligible_providers(query)
+    transit_provider = getattr(transport, "transit_provider", "KAKAO_TRANSIT")
+    providers = eligible_providers(query, transit_provider=transit_provider)
     if provider_key is not None:
         providers = [key for key in providers if key == provider_key]
     warnings = [] if providers else ["UNSUPPORTED_MODE"]

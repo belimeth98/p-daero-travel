@@ -86,9 +86,9 @@ def default_location(item, *, arriving):
     place = None
     if item.destination_id:
         place = catalog_queryset().filter(pk=item.destination_id, city=city).first()
-    coordinates = place or city
+    coordinates = place
     point = None
-    if coordinates.latitude is not None and coordinates.longitude is not None:
+    if coordinates is not None and coordinates.latitude is not None and coordinates.longitude is not None:
         point = CoordinateDTO(latitude=coordinates.latitude, longitude=coordinates.longitude)
     return LocationDTO(name=item.title, location_type="PLACE", country_code=city.country_id,
                        city_name=city.name_ko, timezone=city.timezone, coordinate=point).model_dump(mode="json")
@@ -110,6 +110,8 @@ def trip_query(trip, start, end, overrides):
             raise serializers.ValidationError({field: "일정 도시와 같은 국가의 위치를 보내 주세요."})
         data[field] = {**data[field], "country_code": city.country_id, "timezone": city.timezone}
     query = route_query(data)
+    if not overrides and any(location.coordinate is None for location in (query.origin, query.destination)):
+        raise serializers.ValidationError({"query": "일정에 확인된 장소 좌표가 없어요. 주소로 위치를 검색해 선택해 주세요."})
     if query.party_size != trip.party_size or query.base_currency_code != trip.base_currency_id:
         raise serializers.ValidationError({"query": "인원과 기준 통화는 여행의 값을 사용해 주세요."})
     if trip.allowed_modes and (not query.allowed_modes or set(query.allowed_modes) - set(trip.allowed_modes)):

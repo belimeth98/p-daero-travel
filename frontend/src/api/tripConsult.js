@@ -195,7 +195,7 @@ export function draftRows(items, candidate, names = {}) {
       added.push({
         key: `add-${index}`, source: { index }, ...values, original: values, change: 'ADD', movable: true, removed: false,
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
-        unverified: Boolean(change.manual_place), destinationId: change.destination_id ?? null,
+        unverified: Boolean(change.manual_place), cityId: change.manual_place?.city_id ?? null, destinationId: change.destination_id ?? null,
       })
       continue
     }

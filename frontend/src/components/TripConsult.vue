@@ -5,12 +5,18 @@ import ApiNotice from './ApiNotice.vue'
 import AssistantConversation from './AssistantConversation.vue'
 import { api } from '../api/client.js'
 import { defaultEndTime } from '../api/trips.js'
+import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { chatError } from '../api/assistant.js'
 import {
   arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
   listTripSessions, mealLabels, paceChipLabels, placeInput, saveConditions, scheduleView, startTripSession, withoutChip,
 } from '../api/tripConsult.js'
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
+
+function draftPlaceLink(row) {
+  const city = props.trip.cities.find(entry => entry.city_id === row.cityId)
+  return city?.country_code === 'KR' ? kakaoPlaceSearchLink(row.title, city.name_ko) : ''
+}
 
 const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean, purpose: { type: String, default: 'GENERATE' } })
 const replan = computed(() => props.purpose === 'REPLAN')
@@ -313,6 +319,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   <em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
+                  <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">카카오맵에서 장소 확인 ↗</a>
                 </span>
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">
                   <button type="button" :disabled="locked || position === 0" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>

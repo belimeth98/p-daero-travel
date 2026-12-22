@@ -15,6 +15,7 @@ import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import TripItineraryForm from '../components/TripItineraryForm.vue'
 import TripTransportPanel from '../components/TripTransportPanel.vue'
 import OverseasCityMap from '../components/OverseasCityMap.vue'
+import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
@@ -193,6 +194,13 @@ function setDay(day) {
     selected.value = filteredItems.value.find((item) => item.day_index === day) || null
   }
 }
+
+const selectedPlaceSearchLink = computed(() => {
+  const item = selected.value
+  const city = cities.value.find(entry => entry.city_id === item?.city_id)
+  return item && !item.google_place_id && ['VISIT', 'ACTIVITY'].includes(item.kind) && city?.country_code === 'KR'
+    ? kakaoPlaceSearchLink(item.title, city.name_ko) : ''
+})
 
 function cityName(cityId) {
   return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
@@ -715,6 +723,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <hr />
         <h3><AppIcon name="pin" /> 일정 정보</h3>
         <p class="mt-3">{{ itineraryTitle(selected) }}</p>
+        <a v-if="selectedPlaceSearchLink" :href="selectedPlaceSearchLink" target="_blank" rel="noopener noreferrer" class="d-inline-block mb-3">카카오맵에서 장소 확인 ↗</a>
         <ExternalPlaceDetails v-if="selected?.google_place_id" :key="`${trip.id}-${selected.id}`" :trip-id="trip.id" :item-id="selected.id"
           :preview="externalPreviews[selected.id]" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
           @busy="writingPlan = $event" @session-expired="requireLogin"
