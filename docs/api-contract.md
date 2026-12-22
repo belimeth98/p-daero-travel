@@ -362,3 +362,13 @@
 ## 2026-12-22 · 여행 생성의 통화 선택값
 
 - `POST /api/v1/trips/`의 `base_currency_code`는 선택값이다. 생략하면 회원 기본 통화, 없으면 첫 방문 도시 국가의 기본 통화를 저장한다. 응답에는 계속 포함한다.
+
+## 2026-12-22 · 교통편 검색을 카카오맵 화면과 직접 입력으로 교체
+
+팀 합의에 따른 변경. 이 절이 위의 교통 검색·시간표·후보 선택·거리 제한 설명보다 우선한다.
+
+- 삭제(404): `transport/search/`, `transport/locations/search/`, `transport/stops/search/`, `trips/{tid}/route-search/`, `trips/{tid}/segment-distance/`. TAGO·오피넷 어댑터도 삭제했다.
+- `GET trips/{tid}/segment-places/?from_itinerary_id=&to_itinerary_id=`: `origin`, `destination`에 `{name, latitude, longitude}` 또는 null. 관광지 좌표나 이름이 같은 카카오 장소만 쓰며 저장·캐시하지 않는다.
+- `PUT trips/{tid}/route-segments/selection/`: `from_itinerary_id`, `to_itinerary_id`, `expected_plan_version`, `mode`, `duration_min`(1~10080), `transfer_count`(선택), `note`(선택, 200자). `option_id`, `query`는 받지 않는다. `provider=MANUAL`, `status=VALID`로 저장하고 이전 값은 지운다.
+- 구간 응답에 `note`를 추가했다. `route_segment.note` 열을 더하는 `transport.0002` 마이그레이션이 필요하다.
+- 일정 검증은 직접 입력한 소요 시간을 사용한다. 예전에 저장한 TAGO 구간은 다시 선택하도록 안내한다.

@@ -14,7 +14,7 @@ from records.models import VisitRecord
 from transport.models import RouteSegment
 from trips.models import Itinerary, Trip
 
-from .test_route_search import route_option, successful, transport_stub
+from .transport_fixtures import route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
 
 
@@ -45,7 +45,7 @@ class TripWorkflowTests(TripApiTestCase):
         self.transport = transport_stub({})
         self.transport.search.side_effect = lambda _, query: successful([
             route_option(query, 'synthetic-train', mode='RAIL', seconds=1800, fare=1200)])
-        self.enterContext(patch('transport.search.DomesticTransport', return_value=self.transport))
+        self.enterContext(patch('trips.travel_validation.DomesticTransport', return_value=self.transport))
 
     def write(self, method, url, body, expected):
         response = getattr(self.client, method)(url, body, format='json',
@@ -83,14 +83,9 @@ class TripWorkflowTests(TripApiTestCase):
             'selected_key': next(row['key'] for row in proposal['candidates'] if row['selectable'])}, 200)
 
     def save_route(self, start, end):
-        body = {'from_itinerary_id': start.pk, 'to_itinerary_id': end.pk,
-                'expected_plan_version': Trip.objects.get(pk=self.tid).plan_version,
-                'query': {'origin': {'name': '합성 출발역', 'location_type': 'STATION', 'provider': 'TAGO', 'external_id': 'A'},
-                          'destination': {'name': '합성 도착역', 'location_type': 'STATION', 'provider': 'TAGO', 'external_id': 'B'},
-                          'allowed_modes': ['RAIL'], 'departure_at': start.end_at.isoformat()}}
-        found = self.write('post', reverse('trip-route-search', args=[self.tid]), body, 200)
-        return self.write('put', reverse('trip-route-selection', args=[self.tid]),
-            {**body, 'option_id': found.data['options'][0]['option_id']}, 200)
+        return self.write('put', reverse('trip-route-selection', args=[self.tid]), {
+            'from_itinerary_id': start.pk, 'to_itinerary_id': end.pk, 'mode': 'RAIL', 'duration_min': 30,
+            'expected_plan_version': Trip.objects.get(pk=self.tid).plan_version}, 200)
 
     def test_consult_approve_transport_visit_and_during_trip_replan_preserve_saved_data(self):
         self.consult()

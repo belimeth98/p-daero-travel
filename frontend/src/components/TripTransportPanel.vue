@@ -1,11 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
-import TransportLocationFields from './TransportLocationFields.vue'
-import TransportResults from './TransportResults.vue'
-import { roadModes, travelModes, timetableModes, transportDistance, transportDuration, transportMode } from '../api/transport.js'
+import KakaoMapFrame from './KakaoMapFrame.vue'
+import { directionsUrl } from '../api/kakaoMap.js'
+import { modeLabels, transportDistance, transportDuration, transportMode } from '../api/transport.js'
 import {
-  buildSegmentOverrides, needsRoutePlanRefresh, readSegmentDistance, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
+  buildManualRoute, needsRoutePlanRefresh, readSegmentPlaces, saveTripRoute, tripRouteError,
 } from '../api/tripTransport.js'
 
 const props = defineProps({
@@ -19,117 +19,81 @@ const props = defineProps({
 })
 const emit = defineEmits(['session-expired', 'reload-needed', 'saving', 'saved', 'retry'])
 
-const roadModeCodes = Object.keys({ ...roadModes, ...travelModes })
-const emptyLocation = (name) => ({ name, latitude: '', longitude: '', externalId: '' })
-const draft = reactive({
-  mode: '',
-  origin: emptyLocation(props.from.title),
-  destination: emptyLocation(props.to.title),
-  departure: '',
-})
 const expanded = ref(false)
-const pending = ref(false)
-const error = ref('')
-const result = ref(null)
-const selectedId = ref('')
+const editing = ref(false)
 const saving = ref(false)
+const error = ref('')
 const saveNotice = ref('')
-const allowedModes = computed(() => props.trip.allowed_modes ?? [])
-const allows = (mode) => !allowedModes.value.length || allowedModes.value.includes(mode)
-const hasRoadModes = computed(() => roadModeCodes.some(allows))
-const distance = ref({ km: null, hiddenModes: [] })
-const allowedTimetables = computed(() => Object.entries(timetableModes)
-  .filter(([mode]) => allows(mode) && !distance.value.hiddenModes.includes(mode)))
-const hiddenLabels = computed(() => Object.entries(timetableModes)
-  .filter(([mode]) => allows(mode) && distance.value.hiddenModes.includes(mode)).map(([, item]) => item.label).join('·'))
-const timetable = computed(() => timetableModes[draft.mode])
+const places = ref(null)
+const draft = reactive({ mode: '', duration: '', transfers: '', note: '' })
+const modes = computed(() => Object.entries(modeLabels)
+  .filter(([mode]) => !props.trip.allowed_modes?.length || props.trip.allowed_modes.includes(mode)))
+const unfound = computed(() => places.value && (!places.value.origin || !places.value.destination))
+const mapUrl = computed(() => directionsUrl(places.value?.origin, places.value?.destination))
 let disposed = false
-let searched
 onBeforeUnmount(() => {
   disposed = true
   if (saving.value) emit('saving', false)
 })
 
-function clearComparison() {
-  searched = null
-  result.value = null
-  selectedId.value = ''
-}
-
 // Looked up only once the panel is opened, to spare the place search quota.
-let distanceKey = ''
+let placesKey = ''
 watch([expanded, () => props.from.title, () => props.to.title], async () => {
   const key = `${props.from.title}\n${props.to.title}`
-  if (!expanded.value || key === distanceKey) return
-  distanceKey = key
-  distance.value = { km: null, hiddenModes: [] }
+  if (!expanded.value || key === placesKey) return
+  placesKey = key
+  places.value = null
   try {
-    const found = await readSegmentDistance(props.trip.id, props.from.id, props.to.id)
-    if (disposed || key !== distanceKey) return
-    distance.value = found
-    if (found.hiddenModes.includes(draft.mode)) draft.mode = ''
+    const found = await readSegmentPlaces(props.trip.id, props.from.id, props.to.id)
+    if (!disposed && key === placesKey) places.value = found
   } catch {
-    // Without a distance every option stays available.
-    distanceKey = ''
+    if (disposed || key !== placesKey) return
+    places.value = { origin: null, destination: null }
+    placesKey = ''
   }
 })
 
-watch([draft, () => props.trip.plan_version], () => {
-  clearComparison()
-  error.value = ''
-})
-
-async function compare() {
-  if (pending.value || saving.value || props.disabled) return
-  pending.value = true
+function openForm() {
+  editing.value = !editing.value
   error.value = ''
   saveNotice.value = ''
-  clearComparison()
-  const version = props.trip.plan_version
-  try {
-    const query = buildSegmentOverrides(draft, props.from, allowedModes.value)
-    const data = { from_itinerary_id: props.from.id, to_itinerary_id: props.to.id, ...(query && { query }) }
-    const response = await searchTripRoutes(props.trip.id, version, data)
-    if (disposed || props.trip.plan_version !== version) return
-    verifyRouteVersion(response, version)
-    searched = { version, data }
-    result.value = response
-  } catch (e) {
-    if (disposed || props.trip.plan_version !== version) return
-    if (e.response?.status === 401) emit('session-expired')
-    if (needsRoutePlanRefresh(e)) emit('reload-needed')
-    error.value = tripRouteError(e)
-  } finally {
-    pending.value = false
-  }
+  if (!editing.value) return
+  const saved = props.segment
+  Object.assign(draft, {
+    mode: modes.value.some(([mode]) => mode === saved?.mode) ? saved.mode : '',
+    duration: saved?.duration_sec != null ? Math.ceil(saved.duration_sec / 60) : '',
+    transfers: saved?.transfer_count ?? '',
+    note: saved?.note ?? '',
+  })
 }
 
 async function save() {
-  if (pending.value || saving.value || props.disabled || searched?.version !== props.trip.plan_version) return
-  const option = result.value?.options.find((item) => item.option_id === selectedId.value)
-  if (option?.selection_allowed !== true) return
-  const { version, data } = searched
-  const tripId = props.trip.id
-  saving.value = true
+  if (saving.value || props.disabled) return
   error.value = ''
   saveNotice.value = ''
-  emit('saving', true)
+  const version = props.trip.plan_version
+  const tripId = props.trip.id
   try {
-    const segment = await saveTripRoute(tripId, version, data, option.option_id)
+    const route = buildManualRoute(draft)
+    saving.value = true
+    emit('saving', true)
+    const segment = await saveTripRoute(tripId, version, {
+      from_itinerary_id: props.from.id, to_itinerary_id: props.to.id, ...route,
+    })
     if (disposed || props.trip.plan_version !== version) return
-    clearComparison()
+    editing.value = false
     saveNotice.value = '이동 구간을 여행 일정에 저장했어요.'
     emit('saved', { tripId, version, segment })
   } catch (e) {
     if (disposed || props.trip.plan_version !== version) return
     if (e.response?.status === 401) emit('session-expired')
-    const needsRefresh = needsRoutePlanRefresh(e, true)
-    if (needsRefresh || e.response?.status === 409) clearComparison()
-    if (needsRefresh) emit('reload-needed')
+    if (needsRoutePlanRefresh(e, true)) emit('reload-needed')
     error.value = tripRouteError(e, true)
   } finally {
-    saving.value = false
-    if (!disposed) emit('saving', false)
+    if (saving.value) {
+      saving.value = false
+      if (!disposed) emit('saving', false)
+    }
   }
 }
 </script>
@@ -147,6 +111,8 @@ async function save() {
       <small v-else-if="segment" class="d-block text-secondary">
         {{ transportMode(segment) }} · 소요 {{ transportDuration(segment.duration_sec) }}
         <template v-if="segment.distance_m != null"> ({{ transportDistance(segment.distance_m) }})</template>
+        <template v-if="segment.transfer_count != null"> · 환승 {{ segment.transfer_count }}회</template>
+        <span v-if="segment.note" class="d-block">{{ segment.note }}</span>
       </small>
       <small v-else-if="loadingSegment" class="d-block text-secondary">저장된 교통편 확인 중…</small>
       <small v-else-if="!readError" class="d-block text-secondary">교통편 미선택</small>
@@ -159,53 +125,42 @@ async function save() {
     <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="disabled" @click="emit('retry')">다시 불러오기</button>
   </div>
 
-  <div v-show="expanded" id="trip-segment-compare" class="mt-3">
-    <p v-if="segment && segment.status === 'UNVERIFIED'" class="small text-secondary">
-      교통편은 저장됐어요. 공급원에서 저장할 수 있는 정보만 표시돼요.
-    </p>
-    <form :aria-busy="pending" @submit.prevent="compare">
-      <fieldset class="d-grid gap-3" :disabled="pending || saving || disabled">
-        <label class="d-grid gap-1">조회할 위치
-          <select v-model="draft.mode" class="form-select">
-            <option value="">일정에 등록된 위치</option>
-            <option v-if="hasRoadModes" value="COORDINATE">주소로 위치 선택</option>
-            <option v-for="[mode, item] in allowedTimetables" :key="mode" :value="mode">{{ item.label }} 시간표</option>
-          </select>
-        </label>
-        <p v-if="hiddenLabels" class="small text-secondary mb-0" role="status">
-          두 장소가 직선거리 약 {{ distance.km }}km라 {{ hiddenLabels }} 시간표는 숨겼어요.
-        </p>
-        <p v-if="!draft.mode && hasRoadModes" class="small text-secondary mb-0">
-          좌표가 없는 국내 장소는 카카오맵 검색으로 찾아 조회해요. 찾지 못하거나 다른 곳이면 주소로 위치를 선택해 주세요.
-        </p>
-        <template v-if="draft.mode">
-          <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="timetable?.codeLabel" :timetable-mode="draft.mode" />
-          <TransportLocationFields v-model="draft.destination" label="도착지" :code-label="timetable?.codeLabel" :timetable-mode="draft.mode" />
-          <label v-if="timetable && !from.end_at" class="d-grid gap-1">출발 시각 (한국 시간)
-            <input v-model="draft.departure" class="form-control" type="datetime-local" required />
+  <div v-if="expanded" id="trip-segment-compare" class="mt-3">
+    <p v-if="!places" class="small text-secondary" role="status">장소를 확인하는 중…</p>
+    <template v-else>
+      <p v-if="unfound" class="small text-secondary" role="status">
+        위치를 확인하지 못한 장소가 있어요. 지도에서 직접 검색해 주세요.
+      </p>
+      <KakaoMapFrame :key="mapUrl" :src="mapUrl" :title="`${from.title}에서 ${to.title}까지 카카오맵 길찾기`" />
+    </template>
+
+    <button type="button" class="btn btn-primary btn-sm mt-3" :aria-expanded="editing" :disabled="saving || disabled"
+      @click="openForm">{{ editing ? '입력 닫기' : '교통편 직접 저장' }}</button>
+
+    <form v-if="editing" class="mt-3" :aria-busy="saving" @submit.prevent="save">
+      <fieldset class="d-grid gap-3" :disabled="saving || disabled">
+        <p class="small text-secondary mb-0">확인한 내용을 직접 입력해 주세요.</p>
+        <div class="manual-fields">
+          <label class="d-grid gap-1">교통수단
+            <select v-model="draft.mode" class="form-select" required>
+              <option disabled value="">선택해 주세요</option>
+              <option v-for="[mode, label] in modes" :key="mode" :value="mode">{{ label }}</option>
+            </select>
           </label>
-        </template>
-        <button type="submit" class="btn btn-primary btn-sm justify-self-start">
-          <AppIcon name="search" :size="18" /> {{ pending ? '조회 중…' : '교통편 비교' }}
-        </button>
+          <label class="d-grid gap-1">소요 시간(분)
+            <input v-model="draft.duration" class="form-control" type="number" min="1" max="10080" required />
+          </label>
+          <label class="d-grid gap-1">환승 횟수(선택)
+            <input v-model="draft.transfers" class="form-control" type="number" min="0" max="99" />
+          </label>
+        </div>
+        <label class="d-grid gap-1">메모(선택)
+          <input v-model="draft.note" class="form-control" maxlength="200" placeholder="202번, 오죽헌 정류장 승차" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm justify-self-start">{{ saving ? '저장 중…' : '저장' }}</button>
       </fieldset>
     </form>
     <p v-if="error" class="alert alert-danger mt-3 mb-0" role="alert">{{ error }}</p>
-    <form v-if="result" :aria-busy="saving" @submit.prevent="save">
-      <fieldset :disabled="saving || disabled" aria-label="일정에 저장할 교통편">
-        <TransportResults :result="result" embedded>
-          <template #action="{ option }">
-            <label v-if="option.selection_allowed === true" class="d-flex align-items-center gap-2 mt-2 small">
-              <input v-model="selectedId" type="radio" name="trip-route-option" :value="option.option_id" class="form-check-input mt-0" />
-              {{ transportMode(option) }} 선택
-            </label>
-            <p v-else class="small text-secondary mt-2 mb-0">이 후보는 저장할 수 없어요.</p>
-          </template>
-        </TransportResults>
-        <button v-if="result.options.some((option) => option.selection_allowed === true)" type="submit" class="btn btn-primary btn-sm"
-          :disabled="!selectedId || saving || disabled">{{ saving ? '저장 중…' : '선택한 교통편 저장' }}</button>
-      </fieldset>
-    </form>
   </div>
 </template>
 
@@ -235,4 +190,9 @@ async function save() {
 
 .segment-chevron { font-size: 1.4em; }
 .justify-self-start { justify-self: start; }
+.manual-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+}
 </style>

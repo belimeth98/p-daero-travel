@@ -1,5 +1,4 @@
 """Request-only schedule checks. External values never enter AI proposals or snapshots."""
-from datetime import datetime
 from itertools import pairwise
 
 from django.utils import timezone
@@ -8,10 +7,8 @@ from common.dto import CoordinateDTO, LocationDTO, RouteQueryDTO
 from common.enums import SegmentStatus
 from destinations.catalog import catalog_queryset
 from integrations.adapters.domestic.road import ROAD_POLICIES
-from integrations.adapters.domestic.tago import TAGO_POLICY
 from integrations.policies import DataUse
-from transport.domestic import DomesticTransport
-from transport.search import eligible_providers
+from transport.domestic import DomesticTransport, eligible_providers
 from transport.segments import effective_status, trip_segments
 
 from .models import Itinerary
@@ -22,13 +19,14 @@ MAX_LOOKUPS = 4
 
 
 def selected_duration(segment, start, end, original, now, allowed_modes):
-    """A saved timetable remains usable only for the same places and a fresh selection."""
+    """A saved travel time remains usable only for the same places and a fresh selection."""
     if segment is None or effective_status(segment, now) != SegmentStatus.VALID:
         return None
     if allowed_modes and segment.mode not in allowed_modes:
         return None
-    policy = TAGO_POLICY if segment.provider == 'TAGO' else ROAD_POLICIES.get(segment.provider)
-    if policy is None or not policy.allows('duration_sec', DataUse.CALCULATE):
+    policy = ROAD_POLICIES.get(segment.provider)
+    typed = segment.provider == 'MANUAL'
+    if not typed and (policy is None or not policy.allows('duration_sec', DataUse.CALCULATE)):
         return None
     # Retiming departure invalidates the selected service. The new schedule needs a fresh
     # choice; the old departure must not make an otherwise valid replan impossible to approve.
@@ -40,23 +38,9 @@ def selected_duration(segment, start, end, original, now, allowed_modes):
         if before is None or any(getattr(before, key) != getattr(item, key)
                                  for key in ('city_id', 'destination_id', 'kind', 'trip_city_id')):
             return None
-    schedule = segment.schedule_snapshot or {}
-    if schedule:
-        if not policy.allows('schedule.arrival_at', DataUse.CALCULATE):
-            return None
-        try:
-            departure = datetime.fromisoformat(schedule['departure_at'])
-            arrival = datetime.fromisoformat(schedule['arrival_at'])
-            if timezone.is_naive(departure) or timezone.is_naive(arrival) or arrival < departure:
-                return None
-        except (KeyError, ValueError, TypeError):
-            return None
-        # Include waiting for the selected service. A missed departure cannot be silently shifted.
-        return {'duration': (arrival - start.end_at).total_seconds(),
-                'missed_departure': departure < start.end_at, 'provider': segment.provider, 'timetable_only': True}
     if segment.time_type != 'ESTIMATED' or segment.duration_sec is None or segment.includes_waiting is not True:
         return None
-    return {'duration': segment.duration_sec, 'missed_departure': False, 'provider': segment.provider, 'timetable_only': False}
+    return {'duration': segment.duration_sec, 'missed_departure': False, 'provider': segment.provider}
 
 
 def validate_trip_schedule(trip, items=None, *, focus_ids=None, transport=None, now=None):
@@ -98,11 +82,9 @@ def validate_trip_schedule(trip, items=None, *, focus_ids=None, transport=None, 
         segment = segments.get((start.pk, end.pk))
         duration = selected_duration(segment, start, end, original, now, trip.allowed_modes)
         if duration is not None:
-            row.update(status='INFEASIBLE' if duration['missed_departure'] or duration['duration'] > available
-                       else 'FEASIBLE', reason='MISSED_DEPARTURE' if duration['missed_departure'] else 'SELECTED_ROUTE',
-                       required_sec=max(0, duration['duration']), provider=duration['provider'])
-            if row['status'] == 'FEASIBLE' and duration['timetable_only']:
-                row.update(status='UNVERIFIED', reason='ACCESS_TIME_UNVERIFIED')
+            row.update(status='INFEASIBLE' if duration['duration'] > available else 'FEASIBLE',
+                       reason='SELECTED_ROUTE', required_sec=max(0, duration['duration']),
+                       provider=duration['provider'])
             continue
         # Expired or displaced selections must be selected again; their duration is not evidence.
         if segment is not None:
@@ -148,15 +130,7 @@ def validate_trip_schedule(trip, items=None, *, focus_ids=None, transport=None, 
                         or (trip.allowed_modes and option.mode not in trip.allowed_modes)):
                     incomplete = True
                     continue
-                if option.schedule is not None:
-                    if not policy.allows('schedule.arrival_at', DataUse.CALCULATE):
-                        incomplete = True
-                        continue
-                    if option.schedule.departure_at < start.end_at:
-                        incomplete = True
-                        continue
-                    durations.append((option.schedule.arrival_at - start.end_at).total_seconds())
-                elif option.mode in {'CAR', 'TAXI', 'WALK'} or option.includes_waiting is True:
+                if option.mode in {'CAR', 'TAXI', 'WALK'} or option.includes_waiting is True:
                     durations.append(option.duration_sec)
                 else:
                     incomplete = True

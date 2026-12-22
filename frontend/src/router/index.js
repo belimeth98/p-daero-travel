@@ -75,7 +75,8 @@ const router = createRouter({
       path: '/transport',
       name: 'transport',
       component: TransportSearchView,
-      meta: { area: 'explore', sidebar: 'explore' },
+      // The button would cover part of the embedded Kakao Map, which may not be hidden.
+      meta: { area: 'explore', sidebar: 'explore', hideBackToTop: true },
     },
     {
       // The stand-alone AI chat page is gone. Old links keep working: a trip id opens that trip's consultation,
