@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">
+<filter id="s" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
+<filter id="w" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+<rect width="400" height="240" fill="#f3f5f7"/>
+<g filter="url(#w)"><ellipse cx="150" cy="80" rx="130" ry="62" fill="#a1b5d8" opacity=".45"/><ellipse cx="290" cy="112" rx="96" ry="56" fill="#a1b5d8" opacity=".28"/><ellipse cx="200" cy="212" rx="210" ry="40" fill="#e4f0d0"/></g>
+<g filter="url(#s)" fill="none" stroke="#738290" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M94 42q4 -14 20 -10q8 -14 26 -5q18 -2 16 15z"/><path d="M20 196h360M120 150a80 26 0 0 0 160 0a80 26 0 0 0 -160 0M128 158q10 34 72 34t72 -34M168 116q-12 -16 0 -30t0 -30M200 120q-12 -16 0 -30t0 -30M232 116q-12 -16 0 -30t0 -30M80 196v-92M68 104v26q12 14 24 0v-26M320 196v-52M320 144q-16 -8 -10 -30q6 -16 10 -16z"/></g>
+</svg>

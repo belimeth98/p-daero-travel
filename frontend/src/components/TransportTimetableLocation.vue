@@ -62,23 +62,28 @@ function hasMultipleCodes(stop) {
 
 <template>
   <div class="d-grid gap-3">
-    <TransportAddressSearch v-model="place" :label="label" />
-    <p v-if="pending" class="small text-secondary mb-0" role="status">주변 {{ stopLabel }}의 TAGO 코드를 찾고 있어요…</p>
+    <TransportAddressSearch v-model="place" :label="label" stop :hide-summary="!!place.externalId" />
+    <p v-if="pending" class="small text-secondary mb-0" role="status">주변 {{ stopLabel }}을 찾고 있어요…</p>
+    <div v-if="place.externalId" class="linked-stop" role="status">
+      <span class="small text-secondary d-block">{{ label }} {{ stopLabel }}</span>
+      <strong class="h5 d-block mb-0">{{ place.name }}</strong>
+      <span v-if="place.stationAddress" class="small d-block">{{ place.stationAddress }}</span>
+    </div>
     <p v-if="notice" class="small text-secondary mb-0" role="status">{{ notice }}</p>
-    <div v-if="stops.length" class="d-grid gap-2" :aria-label="`${label} ${stopLabel} 후보`">
+    <div v-if="stops.length > 1" class="d-grid gap-2" :aria-label="`${label} ${stopLabel} 후보`">
       <button v-for="stop in stops" :key="`${stop.service_provider}:${stop.external_id}`" type="button"
         class="btn btn-outline-secondary text-start" :class="{ 'selected-stop': place.externalId === stop.external_id && place.tagoProvider === stop.service_provider }"
         :aria-pressed="place.externalId === stop.external_id && place.tagoProvider === stop.service_provider" @click="choose(stop)">
         <strong>{{ stop.name }}</strong> <span class="small">{{ serviceLabels[stop.service_provider] }}<template v-if="hasMultipleCodes(stop)"> · 코드 {{ stop.external_id }}</template> · 직선거리 약 {{ distance(stop.distance_m) }}</span>
       </button>
     </div>
-    <div v-if="place.externalId" class="linked-stop" role="status">
-      <strong>{{ label }} {{ stopLabel }}: {{ place.name }}</strong>
-      <p v-if="place.stationAddress" class="small mb-0">{{ place.stationAddress }}</p>
-    </div>
-    <label class="d-grid gap-1">{{ label }} TAGO {{ codeLabel }} (자동 입력)
-      <input :value="place.externalId || ''" readonly class="form-control" placeholder="주소를 선택하면 자동으로 연결해요" />
-    </label>
+    <details v-if="place.externalId" class="small">
+      <summary>상세정보</summary>
+      <dl class="mb-0 mt-2">
+        <dt>TAGO {{ codeLabel }} (자동 입력)</dt>
+        <dd class="mb-0">{{ place.externalId }}</dd>
+      </dl>
+    </details>
     <p v-if="error" class="small text-danger mb-0" role="alert">{{ error }}</p>
     <button v-if="error && lookupKey" type="button" class="btn btn-outline-secondary" :disabled="pending" @click="lookup">{{ stopLabel }} 다시 찾기</button>
     <p v-if="place.externalId" class="small text-secondary mb-0">시간표는 선택한 {{ stopLabel }} 사이의 운행편이에요. 주소에서 {{ stopLabel }}까지 이동은 포함하지 않아요.</p>
@@ -87,5 +92,5 @@ function hasMultipleCodes(stop) {
 
 <style scoped>
 .selected-stop { background: var(--accent); border-color: var(--primary); }
-.linked-stop { overflow-wrap: anywhere; }
+.linked-stop { overflow-wrap: anywhere; padding: .75rem; background: var(--accent); border-radius: .5rem; }
 </style>

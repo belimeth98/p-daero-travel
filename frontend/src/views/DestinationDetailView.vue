@@ -15,9 +15,18 @@ async function load() {
   loading.value = true; error.value = ''; place.value = null; actionError.value = ''
   try {
     const { data } = await api.get(`destinations/${route.params.id}/`)
-    if (id === requestId) place.value = data
+    if (id === requestId) { place.value = data; loadPhoto(id) }
   } catch (failure) { if (id === requestId) error.value = requestMessage(failure) }
   finally { if (id === requestId) loading.value = false }
+}
+// 목록에서 일러스트를 쓰는 장소는 상세를 열 때만 사진을 조회한다. 없거나 실패하면 일러스트를 둔다.
+async function loadPhoto(id) {
+  const current = place.value
+  if (current.image_url) return
+  try {
+    const { data } = await api.get(`destinations/${current.id}/photo/`)
+    if (id === requestId && data.image_url) Object.assign(place.value, data)
+  } catch { /* 일러스트 유지 */ }
 }
 async function toggle() {
   const current = place.value

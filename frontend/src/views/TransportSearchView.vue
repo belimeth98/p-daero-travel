@@ -19,11 +19,19 @@ const draft = reactive({
   origin: emptyLocation(),
   destination: emptyLocation(),
   departure: '',
+  departNow: false,
   party: 1,
   budget: '',
   hardLimit: false,
 })
 const codeLabel = computed(() => draft.kind === 'timetable' ? timetableModes[draft.timetableMode].codeLabel : '')
+const sides = ['origin', 'destination']
+// 입력칸을 새로 만들지 않고 자리만 옮겨, 검색 결과와 선택한 역이 바꾼 쪽을 따라가게 한다.
+const fieldKeys = ref(['first', 'second'])
+function swapPlaces() {
+  [draft.origin, draft.destination] = [draft.destination, draft.origin]
+  fieldKeys.value = [...fieldKeys.value].reverse()
+}
 const pending = ref(false)
 const error = ref('')
 const loginRequired = ref(false)
@@ -98,18 +106,30 @@ async function submit() {
         </label>
 
         <p class="small text-secondary mb-0">
-          {{ codeLabel ? '주소를 검색해 선택하면 주변 역·터미널·공항과 TAGO 코드가 자동으로 연결돼요.' : '출발지와 도착지 주소 또는 장소명을 검색한 뒤, 정확한 주소를 선택해 주세요.' }}
+          {{ codeLabel ? '역 이름이나 주소를 검색해 선택하면 가까운 역·터미널·공항이 자동으로 연결돼요.' : '출발지와 도착지 주소 또는 장소명을 검색한 뒤, 정확한 주소를 선택해 주세요.' }}
         </p>
-        <div class="transport-fields">
-          <TransportLocationFields v-model="draft.origin" label="출발지" :code-label="codeLabel" :timetable-mode="draft.timetableMode" />
-          <TransportLocationFields v-model="draft.destination" label="도착지" :code-label="codeLabel" :timetable-mode="draft.timetableMode" />
+        <div class="d-grid gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm justify-self-end" @click="swapPlaces">
+            ⇄ 출발지·도착지 바꾸기
+          </button>
+          <div class="transport-fields">
+            <TransportLocationFields v-for="(side, index) in sides" :key="fieldKeys[index]" v-model="draft[side]"
+              :label="side === 'origin' ? '출발지' : '도착지'" :code-label="codeLabel" :timetable-mode="draft.timetableMode" />
+          </div>
         </div>
 
         <div class="transport-fields">
-          <label class="d-grid gap-1">출발 시각 (한국 시간)
-            <input v-model="draft.departure" class="form-control" type="datetime-local" :required="!!codeLabel" />
-          </label>
-          <label class="d-grid gap-1">인원
+          <div class="d-grid gap-2 align-content-start">
+            <label class="d-grid gap-1">출발 시각 (한국 시간)
+              <input v-model="draft.departure" class="form-control" type="datetime-local"
+                :required="!!codeLabel && !draft.departNow" :disabled="draft.departNow" />
+            </label>
+            <label class="d-flex align-items-center gap-2">
+              <input v-model="draft.departNow" class="form-check-input mt-0" type="checkbox" />
+              지금 출발
+            </label>
+          </div>
+          <label class="d-grid gap-1 align-content-start">인원
             <input v-model.number="draft.party" class="form-control" type="number" min="1" required />
           </label>
           <div class="d-grid gap-2">
@@ -145,6 +165,8 @@ async function submit() {
 </template>
 
 <style scoped>
+.justify-self-end { justify-self: end; }
+
 .transport-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

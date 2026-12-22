@@ -7,7 +7,7 @@ import ApiNotice from '../components/ApiNotice.vue'
 import TripCityPicker from '../components/TripCityPicker.vue'
 import { getTravelProfile } from '../api/accounts.js'
 import { api } from '../api/client'
-import { tripDestinationQuery, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
+import { tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { allRows } from '../api/viewHelpers'
 import { useAuthStore } from '../stores/auth.js'
 const route = useRoute()
@@ -16,6 +16,8 @@ const router = useRouter(),
   title = ref(''),
   city = ref(null),
   visits = ref([]),
+  cityPicker = ref(null),
+  departurePicker = ref(null),
   departure = ref(null),
   start = ref(''),
   end = ref(''),
@@ -36,7 +38,7 @@ const editing = computed(() => route.name === 'trip-edit')
 const needsDates = computed(() => !editing.value || status.value !== 'DRAFT' || !!start.value || !!end.value)
 const back = computed(() => editing.value
   ? { name: 'trip-detail', params: { id: route.params.id } }
-  : { name: 'trips', query: tripDestinationQuery(route.query.destination) })
+  : { name: 'trips', query: tripPlaceEntry(route.query) })
 const days = computed(() =>
   start.value && end.value
     ? Math.round((Date.parse(end.value) - Date.parse(start.value)) / 86400000) +
@@ -108,7 +110,9 @@ async function load() {
 }
 watch(() => route.fullPath, load, { immediate: true })
 async function submit() {
-  if (saving.value || conflict.value || loginRequired.value || (!editing.value && !city.value && !visits.value.length)) return
+  if (saving.value || conflict.value || loginRequired.value) return
+  if ([cityPicker.value, departurePicker.value].some(picker => picker?.validate() === false)) return
+  if (!editing.value && !city.value && !visits.value.length) return
   error.value = ''
   if (needsDates.value && days.value < 1) {
     error.value = '도착일은 출발일보다 빠를 수 없어요.'
@@ -139,7 +143,8 @@ async function submit() {
       const cityIds = [...visits.value, city.value].filter(Boolean).map(({ id }) => id)
       result = await writeTrip('post', 'trips/', { data: { ...data, city_ids: cityIds } })
     }
-    await router.push({ name: 'trip-detail', params: { id: result.data.id }, query: tripDestinationQuery(route.query.destination) })
+    const entry = tripPlaceEntry(route.query)
+    await router.push({ name: entry.place_entry === 'manual' ? 'trip-manual' : 'trip-detail', params: { id: result.data.id }, query: entry })
   } catch (e) {
     error.value = tripError(e)
     conflict.value = e.response?.status === 409
@@ -183,7 +188,7 @@ async function submit() {
           <div v-if="!editing" class="form-row">
             <span class="field-title"><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역 *</span>
             <div>
-              <TripCityPicker v-model="city" :countries="countries" label="여행 도시" :disabled="saving" />
+              <TripCityPicker ref="cityPicker" v-model="city" :countries="countries" label="여행 도시" :disabled="saving" />
               <button type="button" class="btn btn-outline-secondary mt-2" :disabled="!city || saving" @click="addVisit">
                 <AppIcon name="plus" :size="18" /> 방문 도시 추가
               </button>
@@ -206,7 +211,7 @@ async function submit() {
           </div>
           <div class="form-row">
             <span class="field-title"><span class="icon-tile"><AppIcon name="plane" /></span>출발 도시 (선택)</span>
-            <TripCityPicker v-model="departure" :countries="countries" label="출발 도시" :disabled="saving" />
+            <TripCityPicker ref="departurePicker" v-model="departure" :countries="countries" label="출발 도시" :disabled="saving" />
           </div>
           <div class="form-row">
             <label for="start-date" class="field-title"

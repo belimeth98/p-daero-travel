@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth.js'
-import { tripDestinationQuery, tripPhaseQuery } from '../api/trips.js'
+import { tripPlaceEntry, tripPhaseQuery } from '../api/trips.js'
 import { assistantQuery } from '../api/assistant.js'
 import { catalogReturn } from '../api/catalogRoute.js'
 import { privateLoginReturn } from '../api/authNavigation.js'
@@ -34,7 +34,7 @@ const loginDestination = computed(() => {
   if (next === 'transport') return { name: 'transport' }
   if (next === 'assistant') return { name: 'assistant', query: assistantQuery(route.query) }
   if (typeof next === 'string' && /^\/trips(?:\/new|\/\d+(?:\/(?:edit|manage))?)?$/.test(next)) {
-    return { path: next, query: { ...tripDestinationQuery(route.query.destination), ...tripPhaseQuery(route.query.phase) } }
+    return { path: next, query: { ...tripPlaceEntry(route.query), ...tripPhaseQuery(route.query.phase) } }
   }
   if (next !== 'profile') return { name: 'home' }
   return { name: 'profile' }

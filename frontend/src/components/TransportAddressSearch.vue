@@ -4,7 +4,12 @@ import { RouterLink, useRoute } from 'vue-router'
 import { searchTransportLocations } from '../api/transport.js'
 import { editAddress, isAddressSelected, selectAddress } from '../api/transportAddress.js'
 
-defineProps({ label: { type: String, required: true } })
+defineProps({
+  label: { type: String, required: true },
+  // 시간표에서는 주소 대신 역·터미널 이름을 앞세우고, 연결된 뒤의 주소 요약은 숨긴다.
+  stop: Boolean,
+  hideSummary: Boolean,
+})
 const place = defineModel({ type: Object, required: true })
 const route = useRoute()
 const results = ref([])
@@ -72,12 +77,12 @@ onBeforeUnmount(invalidate)
 <template>
   <div class="d-grid gap-2 address-search" :aria-busy="pending">
     <label class="d-grid gap-1">
-      {{ label }} 주소
+      {{ label }} {{ stop ? '역·터미널 이름 또는 주소' : '주소' }}
       <input v-model="query" class="form-control" maxlength="200" required autocomplete="off"
-        placeholder="도로명·지번 주소 또는 장소명" @keydown.enter.prevent="search" />
+        :placeholder="stop ? '역·터미널·공항 이름 또는 주소' : '도로명·지번 주소 또는 장소명'" @keydown.enter.prevent="search" />
     </label>
     <button type="button" class="btn btn-outline-secondary" :disabled="pending || query.trim().length < 2" @click="search">
-      {{ pending ? '검색 중…' : `${label} 주소 검색` }}
+      {{ pending ? '검색 중…' : `${label} ${stop ? '' : '주소 '}검색` }}
     </button>
     <p v-if="message" class="small text-secondary mb-0" role="status">{{ message }}</p>
     <ul v-if="results.length" class="list-unstyled d-grid gap-2 mb-0" :aria-label="`${label} 주소 검색 결과`">
@@ -90,7 +95,7 @@ onBeforeUnmount(invalidate)
       </li>
     </ul>
     <p v-if="hasMore" class="small text-secondary mb-0">결과가 더 있어요. 지역명과 건물번호를 추가하면 더 정확하게 찾을 수 있어요.</p>
-    <div v-if="selected" class="selected-address" role="status">
+    <div v-if="selected && !hideSummary" class="selected-address" role="status">
       <strong class="d-block">{{ place.addressName || place.name }}</strong>
       <span v-if="place.address !== (place.addressName || place.name)" class="d-block small">{{ place.address }}</span>
       <span class="small">이 주소로 교통편을 조회해요.</span>

@@ -1,12 +1,16 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import { illustrationKey } from '../api/illustration.js'
 
 const props = defineProps({ place: { type: Object, required: true }, variant: { type: String, default: 'card' } })
 const failed = ref(false)
 const approved = computed(() => props.place.image_url && ['Type1', 'Type3'].includes(props.place.image_license_code))
 const showImage = computed(() => approved.value && !failed.value)
 const unchanged = computed(() => props.place.image_license_code === 'Type3')
+// 사진이 없는 장소에는 성격별·나라별 일러스트를 넣는다. 실제 장소 사진이 아니라고 표시한다.
+const drawings = import.meta.glob('../assets/illustrations/*.svg', { eager: true, query: '?url', import: 'default' })
+const illustration = computed(() => drawings[`../assets/illustrations/${illustrationKey(props.place)}.svg`])
 watch(() => props.place.image_url, () => { failed.value = false })
 </script>
 
@@ -16,6 +20,10 @@ watch(() => props.place.image_url, () => { failed.value = false })
       <img v-if="showImage" :src="place.image_url" :alt="`${place.image_title || place.name} 대표 사진`"
         :loading="variant === 'card' ? 'lazy' : 'eager'" decoding="async" referrerpolicy="no-referrer"
         :style="{ objectFit: unchanged || variant === 'detail' ? 'contain' : 'cover' }" @error="failed = true">
+      <template v-else-if="illustration">
+        <img :src="illustration" :alt="`${place.name} 사진 대신 넣은 일러스트`" class="destination-photo__drawing">
+        <span class="destination-photo__badge">일러스트</span>
+      </template>
       <div v-else class="destination-photo__placeholder">
         <AppIcon :name="place.category_code === 'CULTURE' ? 'home' : 'pin'" :size="36" />
         <span>{{ failed ? '사진을 불러오지 못했어요' : '사진 준비 중' }}</span>
@@ -30,7 +38,9 @@ watch(() => props.place.image_url, () => { failed.value = false })
 
 <style scoped>
 .destination-photo { margin: 1rem 0 0; }
-.destination-photo__frame { height: 190px; background: #edf2f6; border-radius: 12px; overflow: hidden; }
+.destination-photo__drawing { object-fit: cover; }
+.destination-photo__badge { position: absolute; right: .5rem; bottom: .5rem; padding: .15rem .45rem; border-radius: .4rem; background: rgba(255,255,255,.88); color: var(--muted); font-size: .7rem; }
+.destination-photo__frame { position: relative; height: 190px; background: #edf2f6; border-radius: 12px; overflow: hidden; }
 .destination-photo--unchanged .destination-photo__frame { border-radius: 0; overflow: visible; }
 .destination-photo__frame img { display: block; width: 100%; height: 100%; }
 .destination-photo__placeholder { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; color: #738290; font-size: .8rem; }

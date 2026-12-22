@@ -6,7 +6,7 @@ import AppSidebar from '../components/AppSidebar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
 import { allRows, serviceMessage } from '../api/viewHelpers'
-import { tripDestinationQuery, tripLoginTarget, tripStatuses } from '../api/trips.js'
+import { tripPlaceEntry, tripLoginTarget, tripStatuses } from '../api/trips.js'
 import { useAuthStore } from '../stores/auth.js'
 const route = useRoute()
 const auth = useAuthStore()
@@ -22,7 +22,7 @@ const tabs = [
   ...Object.entries(tripStatuses),
 ]
 const query = computed(() => search.value.trim().toLocaleLowerCase('ko-KR'))
-const destinationQuery = computed(() => tripDestinationQuery(route.query.destination))
+const destinationQuery = computed(() => tripPlaceEntry(route.query))
 const filtered = computed(() =>
   trips.value.filter(
     (t) =>
@@ -79,6 +79,9 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
         <SceneBanner variant="trips" />
       </header>
       <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.</p>
+      <p v-if="destinationQuery.place_entry === 'manual'" class="notice-panel" role="status">
+        <span><strong v-if="destinationQuery.place_title">{{ destinationQuery.place_title }}</strong>{{ destinationQuery.place_title ? ' 장소를' : '장소를' }} 직접 입력할 여행을 선택해 주세요. 저장 전에는 일정이 바뀌지 않아요.</span>
+      </p>
       <p v-if="route.query.notice === 'assistant'" class="notice-panel" role="status">
         AI 일정 상담은 여행별로 진행해요. 상담할 여행을 선택하고 여행 전 화면에서 AI와 일정을 정해 보세요. 이전 대화 기록은 그대로 보관돼 있어요.
       </p>
@@ -137,9 +140,9 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
             <li v-for="(visit, index) in trip.cities" :key="index">{{ visit.name_ko }}</li>
           </ol>
           <RouterLink
-            :to="{ name: 'trip-detail', params: { id: trip.id }, query: destinationQuery }"
+            :to="{ name: destinationQuery.place_entry === 'manual' ? 'trip-manual' : 'trip-detail', params: { id: trip.id }, query: destinationQuery }"
             class="btn btn-outline-secondary"
-            >{{ destinationQuery.destination ? '이 여행에 추가' : '여행 상세 보기' }} <AppIcon name="chevron" :size="18"
+            >{{ destinationQuery.place_entry === 'manual' ? '이 여행에 직접 입력' : destinationQuery.destination ? '이 여행에 추가' : '여행 상세 보기' }} <AppIcon name="chevron" :size="18"
           /></RouterLink>
         </article>
       </div>

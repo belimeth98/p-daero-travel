@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">
+<filter id="s" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
+<filter id="w" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+<rect width="400" height="240" fill="#f3f5f7"/>
+<g filter="url(#w)"><ellipse cx="150" cy="80" rx="130" ry="62" fill="#a1b5d8" opacity=".45"/><ellipse cx="290" cy="112" rx="96" ry="56" fill="#a1b5d8" opacity=".28"/><ellipse cx="200" cy="212" rx="210" ry="40" fill="#e4f0d0"/></g>
+<g filter="url(#s)" fill="none" stroke="#738290" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M100 56q4 -14 20 -10q8 -14 26 -5q18 -2 16 15z"/><path d="M264 92q4 -14 20 -10q8 -14 26 -5q18 -2 16 15z"/><path d="M20 196h360M188 196l8 -118M212 196l-8 -118M178 78h44l-8 -18h-28zM196 60V42h8v18M200 42V22M192 196v-22h16v22M20 166q60 -44 130 0M22 166h130M48 166v-16M84 166v-22M120 166v-16"/><path d="M246 152v6"/><path d="M246 166v6"/><path d="M246 180v6"/><path d="M257 152v6"/><path d="M257 166v6"/><path d="M257 180v6"/><path d="M268 152v6"/><path d="M268 166v6"/><path d="M268 180v6"/><path d="M279 152v6"/><path d="M279 166v6"/><path d="M279 180v6"/><path d="M290 152v6"/><path d="M290 166v6"/><path d="M290 180v6"/><path d="M301 152v6"/><path d="M301 166v6"/><path d="M301 180v6"/><path d="M240 196v-52h72v52"/></g>
+</svg>
