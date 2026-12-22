@@ -49,7 +49,7 @@ export function transportResultMessages(result) {
   const excluded = Array.isArray(result.excluded) ? result.excluded : []
   const covered = new Set()
   const messages = []
-  const providers = { ODSAY: '대중교통', KAKAO_TAXI: '택시', KAKAO_MOBILITY: '자동차',
+  const providers = { KAKAO_TRANSIT: '대중교통(카카오맵)', ODSAY: '대중교통', KAKAO_TAXI: '택시', KAKAO_MOBILITY: '자동차',
     TMAP: '도보', TAGO_TRAIN: '열차', TAGO_EXPRESS_BUS: '고속버스', TAGO_INTERCITY_BUS: '시외버스', TAGO_DOMESTIC_FLIGHT: '국내항공' }
   const errorDescriptions = {
     AUTH_ERROR: '서비스 인증에 문제가 있어 경로를 불러오지 못했어요.',

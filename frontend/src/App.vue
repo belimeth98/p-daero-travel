@@ -1,9 +1,11 @@
 <script setup>
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './components/AppIcon.vue'
 import AppSidebar from './components/AppSidebar.vue'
 import BrandLogo from './components/BrandLogo.vue'
+import IntroLoader from './components/IntroLoader.vue'
+import SceneFilters from './components/scenes/SceneFilters.vue'
 import { useAuthStore } from './stores/auth.js'
 const auth = useAuthStore()
 const router = useRouter()
@@ -56,8 +58,43 @@ watch(
     closeSidebar()
   },
 )
+
+// 상단 메뉴 영역이 바뀔 때만 화면이 옆에서 밀려온다. 같은 영역 안에서는 다시 그리지 않는다.
+const areaOrder = ['home', 'explore', 'travel', 'community', 'profile']
+const area = computed(() => route.meta.area || route.name || 'home')
+const paneClass = ref('')
+const areaIndex = (value) => Math.max(areaOrder.indexOf(value.meta.area), 0)
+const stopPaneWatch = router.afterEach((to, from, failure) => {
+  // 첫 진입과 같은 영역 안의 이동은 움직이지 않는다.
+  if (failure || !from.matched.length || (to.meta.area || to.name) === (from.meta.area || from.name)) return
+  paneClass.value = areaIndex(to) >= areaIndex(from) ? 'pane-right' : 'pane-left'
+})
+onBeforeUnmount(stopPaneWatch)
+
+const headerMenu = ref(null)
+const underline = ref({ opacity: 0 })
+async function placeUnderline() {
+  await nextTick()
+  const active = headerMenu.value?.querySelector('.header-link.active, .explore-menu summary.active')
+  if (!active) {
+    underline.value = { ...underline.value, opacity: 0 }
+    return
+  }
+  const box = active.getBoundingClientRect()
+  const menu = headerMenu.value.getBoundingClientRect()
+  underline.value = { opacity: 1, width: `${box.width - 24}px`, transform: `translateX(${box.left - menu.left + 12}px)` }
+}
+watch(() => route.fullPath, placeUnderline)
+onMounted(() => {
+  placeUnderline()
+  document.fonts?.ready.then(placeUnderline)
+  window.addEventListener('resize', placeUnderline)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', placeUnderline))
 </script>
 <template>
+  <SceneFilters />
+  <IntroLoader />
   <a class="visually-hidden-focusable skip-link" href="#main-content"
     >본문으로 바로가기</a
   >
@@ -89,7 +126,7 @@ watch(
       >
         <AppIcon name="menu" />
       </button>
-      <div id="primary-navigation" class="header-menu" :class="{ open: menuOpen }">
+      <div id="primary-navigation" ref="headerMenu" class="header-menu" :class="{ open: menuOpen }">
         <details ref="exploreMenu" class="explore-menu">
           <summary :class="{ active: route.meta.area === 'explore' }">
             여행 탐색 <AppIcon name="down" :size="17" />
@@ -97,7 +134,7 @@ watch(
           <div class="dropdown-panel">
             <RouterLink to="/destinations">관광지 탐색</RouterLink
             ><RouterLink to="/recommendations">맞춤 추천</RouterLink
-            ><RouterLink to="/favorites">찜한 여행지</RouterLink>
+            ><RouterLink v-if="auth.account" to="/favorites">찜한 여행지</RouterLink>
           </div>
         </details>
         <RouterLink class="header-link" :class="{ active: route.meta.area === 'travel' }" to="/trips">내 여행</RouterLink
@@ -105,6 +142,7 @@ watch(
         ><RouterLink class="header-link" :class="{ active: route.meta.area === 'profile' }" :to="{ name: 'profile' }"
           >마이페이지</RouterLink
         >
+        <span class="header-underline" :style="underline" aria-hidden="true"></span>
       </div>
       <div class="header-actions">
         <RouterLink
@@ -145,11 +183,13 @@ watch(
       {{ logoutError }}
     </p>
     <RouterView v-slot="{ Component }">
-      <div v-if="route.meta.sidebar && !route.meta.sidebarDrawer" class="workspace shell route-layout">
-        <AppSidebar :section="route.meta.sidebar" />
-        <div class="workspace-main route-content"><component :is="Component" /></div>
+      <div :key="area" :class="paneClass">
+        <div v-if="route.meta.sidebar && !route.meta.sidebarDrawer" class="workspace shell route-layout">
+          <AppSidebar :section="route.meta.sidebar" />
+          <div class="workspace-main route-content"><component :is="Component" /></div>
+        </div>
+        <component :is="Component" v-else />
       </div>
-      <component :is="Component" v-else />
     </RouterView>
   </main>
   <footer class="shell site-footer">

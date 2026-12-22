@@ -1,6 +1,8 @@
 from datetime import UTC
 
 from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
@@ -10,7 +12,7 @@ from integrations.policies import DataUse
 from transport.segments import invalidate_segments
 
 from .models import Itinerary, TripCity
-from .scheduling import TIMING_FIELDS, day_date, default_end_time, resolve_times, validate_schedule
+from .scheduling import TIMING_FIELDS, day_date, default_end_time, resolve_times
 from .serializers import enabled_cities
 from .versioning import MAX_VERSION, OwnedTripView, change_plan, expected_version
 
@@ -209,6 +211,7 @@ class ValidationSerializer(DayFilterSerializer):
                                           allow_empty=False, required=False)
 
 
+@method_decorator(never_cache, name="dispatch")
 class ItineraryValidationView(OwnedTripView):
     serializer_class = ValidationSerializer
 
@@ -229,4 +232,10 @@ class ItineraryValidationView(OwnedTripView):
             items = list(items.filter(pk__in=selected))
             if {item.pk for item in items} != selected:
                 raise serializers.ValidationError({"itinerary_ids": "조건에 맞는 이 여행의 일정만 선택해 주세요."})
-        return Response(validate_schedule(items))
+        from .travel_validation import validate_trip_schedule
+        selected = {item.pk for item in items}
+        report = validate_trip_schedule(trip, focus_ids=selected)
+        if trip.__class__.objects.filter(pk=trip.pk).values_list("plan_version", flat=True).first() != trip.plan_version:
+            from .versioning import PlanConflict
+            raise PlanConflict()
+        return Response(report)

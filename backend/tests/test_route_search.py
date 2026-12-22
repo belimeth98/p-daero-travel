@@ -43,6 +43,7 @@ def failed(code, provider="TAGO"):
 
 def transport_stub(responses, policies=None):
     transport = Mock()
+    transport.transit_provider = "ODSAY"
     transport.search.side_effect = lambda key, query: responses[key]
     transport.routes.resolve.side_effect = lambda key: (None, (policies or {}).get(key, TAGO_POLICY))
     return transport

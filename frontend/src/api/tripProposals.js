@@ -27,6 +27,8 @@ export const proposalMessages = {
   TIME_OVERLAP: '다른 일정과 시간이 겹쳐요.',
   TIME_UNVERIFIED: '시간이 정해지지 않은 일정이 있어요.',
   OPENING_HOURS_UNVERIFIED: '관광지 운영 시간을 확인하지 못했어요.',
+  TRAVEL_TIME_INFEASIBLE: '다음 일정까지 이동할 시간이 부족해요.',
+  TRAVEL_TIME_LOOKUP_FAILED: '교통편 조회에 실패했어요. 다시 확인해 주세요.',
   TRAVEL_TIME_UNVERIFIED: '일부 구간의 이동 시간을 확인하지 못했어요.',
   BUDGET_EXCEEDED: '확인된 비용만으로도 필수 예산을 초과해요.',
   BUDGET_UNVERIFIED: '필수 예산을 충족하는지 확인할 수 없어요.',
@@ -80,6 +82,7 @@ export function proposalError(error) {
   const code = data?.error?.code
   if (status === 404) return '여행 또는 제안을 찾을 수 없거나 접근 권한이 없어요.'
   if (status === 403 && code === 'CSRF_FAILED') return '요청 인증이 만료됐어요. 잠시 후 다시 시도해 주세요.'
+  if (code === 'SCHEDULE_VALIDATION_FAILED') return '일정 간 이동시간이 부족해요. 시간을 수정한 뒤 다시 확정해 주세요.'
   if (code === 'PROPOSAL_CONFLICT') return '제안 상태나 여행 조건이 바뀌었어요. 최신 상태를 확인해 주세요.'
   if (status === 504) return 'AI 일정 제안 요청 시간이 초과됐어요. 잠시 후 다시 시도해 주세요.'
   if ([429, 502, 503].includes(status)) return 'AI 일정 제안을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'

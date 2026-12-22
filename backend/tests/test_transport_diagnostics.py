@@ -38,7 +38,7 @@ class TransportDiagnosticsTests(SimpleTestCase):
         client = Mock()
         client.request.side_effect = payload
         service = DomesticTransport(env={"KAKAO_REST_API_KEY": "synthetic", "TMAP_APP_KEY": "synthetic",
-                                         "ODSAY_API_KEY": "synthetic"}, client=client)
+                                         "ODSAY_API_KEY": "synthetic", "DOMESTIC_TRANSIT_PROVIDER": "ODSAY"}, client=client)
         query = route_query(allowed_modes=["TAXI", "WALK", "TRANSIT"], party_size=2,
                             budget="50000", budget_is_hard_limit=True)
         result = search_routes(query, transport=service).response()

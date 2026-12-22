@@ -1,4 +1,5 @@
 <script setup>
+import SceneBanner from '../components/scenes/SceneBanner.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -96,6 +97,7 @@ onMounted(loadProfile)
       <header class="profile-heading">
         <h1 id="profile-title">프로필 관리</h1>
         <p>프로필 사진을 관리할 수 있어요.</p>
+        <SceneBanner variant="profile" />
       </header>
 
       <div v-if="loading" class="state-panel" role="status">내 정보를 불러오고 있어요…</div>

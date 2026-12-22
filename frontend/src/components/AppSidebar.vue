@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import CommunitySidebar from './CommunitySidebar.vue'
+import { useAuthStore } from '../stores/auth.js'
 const props = defineProps({ section: { type: String, default: 'travel' } })
 const emit = defineEmits(['navigate'])
 const route = useRoute()
+const auth = useAuthStore()
 const mainLinks = [
   ['destinations', '관광지 탐색', 'pin'],
   ['recommendations', '맞춤 추천', 'compass'],
@@ -49,7 +51,7 @@ const menus = {
   ],
 }
 const labels = { home: '빠른 메뉴', auth: '계정 메뉴', travel: '내 여행 메뉴', trip: '여행 메뉴', explore: '여행 탐색 메뉴' }
-const items = computed(() => menus[props.section] || menus.travel)
+const items = computed(() => (menus[props.section] || menus.travel).filter(([name]) => name !== 'favorites' || auth.account))
 
 function target(name) {
   if (props.section === 'trip' && name !== 'trips') return { name, params: { id: route.params.id } }

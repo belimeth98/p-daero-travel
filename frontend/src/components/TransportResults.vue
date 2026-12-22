@@ -8,7 +8,7 @@ const props = defineProps({
 })
 
 const providerLabels = {
-  KAKAO_MOBILITY: '카카오모빌리티', TMAP: '티맵', ODSAY: 'ODsay', TAGO: '국가대중교통정보(TAGO)',
+  KAKAO_TRANSIT: '카카오맵', KAKAO_TAXI: '카카오모빌리티', KAKAO_MOBILITY: '카카오모빌리티', TMAP: '티맵', ODSAY: 'ODsay', TAGO: '국가대중교통정보(TAGO)',
   OPINET: '오피넷', MANUAL: '직접 입력', PDAERO: 'P대로',
 }
 const timeLabels = { ESTIMATED: '예상', SCHEDULED: '시간표', REALTIME: '실시간' }

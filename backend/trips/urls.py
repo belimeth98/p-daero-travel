@@ -6,7 +6,10 @@ from .views import TripCityCollectionView, TripCityDetailView, TripDetailView, T
 
 from .external_places import ExternalPlaceItineraryView, ItineraryExternalPlaceView
 
+from .map_places import ItineraryMapPlaceView
+
 urlpatterns = [
+    path("trips/<int:tid>/itineraries/<int:pk>/map-place/", ItineraryMapPlaceView.as_view(), name="itinerary-map-place"),
     path("trips/<int:tid>/external-place-itineraries/", ExternalPlaceItineraryView.as_view(), name="external-place-itinerary"),
     path("trips/<int:tid>/itineraries/<int:pk>/external-place/", ItineraryExternalPlaceView.as_view(), name="itinerary-external-place"),
     path("trips/", TripListView.as_view(), name="trip-list"),

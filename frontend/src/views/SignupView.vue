@@ -1,8 +1,8 @@
 <script setup>
 import { nextTick, reactive, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { signup } from '../api/accounts.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const fields = [
   { name: 'username', label: '아이디', type: 'text', autocomplete: 'username', maxlength: 150 },
@@ -13,8 +13,9 @@ const fields = [
 ]
 
 const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
 const signupForm = ref(null)
-const successDialog = ref(null)
 const form = reactive({ username: '', nickname: '', password: '', passwordConfirm: '', email: '' })
 const fieldErrors = ref({})
 const errorMessage = ref('')
@@ -37,10 +38,6 @@ watch(() => [form.password, form.passwordConfirm], () => {
   if (fieldErrors.value.passwordConfirm) validatePasswordConfirmation()
 })
 
-function goHome() {
-  if (createdAccount.value) router.replace({ name: 'home' })
-}
-
 async function submitSignup() {
   if (pending.value || createdAccount.value) return
 
@@ -56,7 +53,7 @@ async function submitSignup() {
   pending.value = true
 
   try {
-    const { data } = await signup({
+    const data = await auth.signUp({
       username: form.username.trim(),
       nickname: form.nickname.trim(),
       password: form.password,
@@ -65,8 +62,7 @@ async function submitSignup() {
     form.password = ''
     form.passwordConfirm = ''
     createdAccount.value = data
-    await nextTick()
-    successDialog.value.showModal()
+    if (route.name === 'signup') await router.replace({ name: 'home' })
   } catch (error) {
     const issue = error.response?.data?.error
     fieldErrors.value = issue?.fields ?? {}
@@ -138,40 +134,5 @@ async function submitSignup() {
       </p>
     </section>
 
-    <dialog
-      ref="successDialog"
-      class="signup-success-dialog"
-      aria-labelledby="signup-success-title"
-      aria-describedby="signup-success-description"
-      @close="goHome"
-    >
-      <h2 id="signup-success-title" class="h4">가입이 완료됐어요</h2>
-      <p id="signup-success-description">
-        <strong>{{ createdAccount?.username }}</strong> 아이디를 만들었어요.
-        홈에서 로그인하고 여행을 시작해 보세요.
-      </p>
-      <form method="dialog" class="d-grid">
-        <button class="btn btn-guide-primary auth-button" type="submit" autofocus>
-          확인하고 홈으로 가기
-        </button>
-      </form>
-    </dialog>
   </div>
 </template>
-
-<style scoped>
-.signup-success-dialog {
-  width: min(28rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
-  padding: clamp(1rem, 4vw, 1.5rem);
-  color: var(--pdaero-ink);
-  background: var(--pdaero-background);
-  border: 1px solid var(--pdaero-border);
-  border-radius: .875rem;
-  overflow-wrap: anywhere;
-}
-
-.signup-success-dialog::backdrop {
-  background: color-mix(in srgb, var(--pdaero-ink), transparent 50%);
-}
-</style>

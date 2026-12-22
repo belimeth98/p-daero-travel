@@ -14,7 +14,7 @@ const actions = { ADD: '추가', MOVE: '이동', REMOVE: '삭제' }
   <p v-if="!candidates.length" class="text-secondary mb-0">조건에 맞는 후보를 찾지 못했어요.</p>
   <div v-else class="d-grid gap-3">
     <article v-for="(candidate, index) in candidates" :key="candidate.key" class="border rounded-3 p-3">
-      <h3 class="h6">후보 {{ index + 1 }} · {{ candidate.selectable ? '검증 통과' : '승인 불가' }}</h3>
+      <h3 class="h6">후보 {{ index + 1 }} · {{ candidate.selectable ? '선택 가능' : '승인 불가' }}</h3>
       <ul v-if="candidate.changes.length" class="mb-2 ps-3">
         <li v-for="(change, order) in candidate.changes" :key="order" class="mb-2">
           <strong>{{ actions[change.action] }}</strong> ·

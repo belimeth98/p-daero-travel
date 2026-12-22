@@ -9,6 +9,7 @@ from .common import AdapterFailure, DomesticAdapter, krw_cost, nonnegative, opti
 
 ROUTE_FIELDS = frozenset({"distance_m", "duration_sec", "mode", "verification_status", "fetched_at", "time_type"})
 ROAD_POLICIES = {
+    "KAKAO_TRANSIT": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs", "transfer_count"}),
     "KAKAO_MOBILITY": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs", "fuel_estimate", "total_cost"},
                                      calculation_fields=frozenset({"distance_m", "costs"})),
     "KAKAO_TAXI": ProviderPolicy(display_fields=ROUTE_FIELDS | {"costs"},

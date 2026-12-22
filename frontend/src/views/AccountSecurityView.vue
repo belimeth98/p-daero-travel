@@ -294,7 +294,7 @@ onMounted(loadProfile)
           <button class="btn btn-guide-outline" type="button" :disabled="saving || (!hasChanges && !editingEmail)" @click="resetDraft">
             취소
           </button>
-          <button class="btn btn-guide-primary" type="submit" :disabled="saving || savingAvatar || !hasChanges">
+          <button class="btn btn-guide-primary" type="submit" :disabled="saving || !hasChanges">
             {{ saving ? '저장 중…' : '변경 사항 저장' }}
           </button>
         </div>

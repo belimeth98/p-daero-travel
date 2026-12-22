@@ -111,4 +111,4 @@ class AddressSearchApiTests(APITestCase):
         query = search.call_args.args[0]
         self.assertEqual(query.origin.address, "서울 중구 테스트로 1")
         self.assertEqual(query.destination.coordinate.latitude, 37.51)
-        self.assertEqual(eligible_providers(query), ["KAKAO_MOBILITY", "TMAP", "ODSAY"])
+        self.assertEqual(eligible_providers(query), ["KAKAO_MOBILITY", "TMAP", "KAKAO_TRANSIT"])

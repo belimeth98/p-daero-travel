@@ -1,4 +1,4 @@
-import { buildLocationPair, roadModes, timetableModes } from './transport.js'
+import { buildLocationPair, roadModes, travelModes, timetableModes } from './transport.js'
 import { tripError, writeTrip } from './trips.js'
 import { allRows } from './viewHelpers.js'
 
@@ -12,7 +12,7 @@ export function buildSegmentOverrides(draft, from, allowedModes) {
   if (!draft.mode) return undefined
 
   const timetable = timetableModes[draft.mode]
-  const modes = timetable ? [draft.mode] : Object.keys(roadModes)
+  const modes = timetable ? [draft.mode] : Object.keys({ ...roadModes, ...travelModes })
   const allowed = modes.filter((mode) => !allowedModes.length || allowedModes.includes(mode))
   if (!allowed.length) throw new Error('여행에서 허용한 교통수단을 선택해 주세요.')
 
@@ -64,6 +64,7 @@ export function needsRoutePlanRefresh(error, saving = false) {
 export function tripRouteError(error, saving = false) {
   const { status, data } = error.response ?? {}
   const code = data?.error?.code
+  if (code === 'TRANSPORT_AUTH_ERROR') return '교통 서비스 인증에 문제가 있어요. 다른 교통수단으로 조회해 주세요.'
   if (code === 'OPTION_CHANGED') return '교통편이 변경됐거나 선택 시간이 지났어요. 다시 비교해 주세요.'
   if (status === 404) return '여행 또는 이동 구간을 확인할 수 없어요. 최신 정보를 불러와 주세요.'
   if (status === 403 && code === 'CSRF_FAILED') return '요청 인증이 만료됐어요. 잠시 후 다시 시도해 주세요.'

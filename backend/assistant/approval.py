@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from transport.segments import invalidate_segments
 from trips.models import Itinerary
+from trips.travel_validation import validate_trip_schedule
 from trips.versioning import PlanConflict, change_plan
 
 from .models import AIProposal
@@ -67,6 +68,10 @@ class EditsRejected(serializers.ValidationError):
     pass
 
 
+class ScheduleRejected(serializers.ValidationError):
+    api_error = ('SCHEDULE_VALIDATION_FAILED', '일정 간 이동시간이 부족해요. 시간을 수정한 뒤 다시 확정해 주세요.')
+
+
 def with_edits(changes, edits):
     """Apply the user's reordering and time edits to a stored candidate before it is validated and applied.
 
@@ -98,6 +103,20 @@ def approve_proposal(trip, proposal, key, version, edits=()):
         if proposal.selected_key == key:
             return proposal
         raise ProposalConflict()
+
+    # External lookups happen before acquiring the plan write lock. The version and local
+    # protections are checked again inside change_plan before any schedule is applied.
+    validation = None
+    if (trip.plan_version == version and proposal.base_plan_version == version
+            and proposal_status(proposal) == AIProposal.Status.VALIDATED and eligible_trip(trip)):
+        chosen = next((row for row in proposal.candidates if row['key'] == key and row['selectable']), None)
+        if chosen is not None:
+            changes = with_edits(chosen['changes'], edits) if edits else chosen['changes']
+            candidate = evaluate_candidate(trip, Constraints.model_validate(proposal.constraints), changes)
+            if not candidate.issues:
+                validation = validate_trip_schedule(trip, candidate.items.values())
+                if validation['conflicts']:
+                    raise ScheduleRejected({'validation': validation})
 
     try:
         with change_plan(trip, version, recalculate=True):

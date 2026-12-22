@@ -3,8 +3,10 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import ApiNotice from './ApiNotice.vue'
 import AssistantConversation from './AssistantConversation.vue'
+import ScheduleValidationReport from './ScheduleValidationReport.vue'
 import { api } from '../api/client.js'
 import { defaultEndTime } from '../api/trips.js'
+import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { chatError } from '../api/assistant.js'
 import {
   arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
@@ -12,13 +14,18 @@ import {
 } from '../api/tripConsult.js'
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
 
+function draftPlaceLink(row) {
+  const city = props.trip.cities.find(entry => entry.city_id === row.cityId)
+  return city?.country_code === 'KR' ? kakaoPlaceSearchLink(row.title, city.name_ko) : ''
+}
+
 const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean, purpose: { type: String, default: 'GENERATE' } })
 const replan = computed(() => props.purpose === 'REPLAN')
 const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing', 'transport'])
 const route = useRoute()
 
 const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null)
-const chosen = ref(''), placeNames = ref({})
+const chosen = ref(''), placeNames = ref({}), scheduleValidation = ref(null)
 const loading = ref(true), operation = ref(''), error = ref(''), notice = ref(''), dateNotice = ref(false)
 const placeNotes = ref([]), arranging = ref(false), working = ref([]), editingKey = ref(''), editNotice = ref('')
 const conversationBusy = ref(false), now = ref(Date.now()), noteDraft = ref('')
@@ -54,6 +61,7 @@ function resetWorking() {
   editingKey.value = ''; editNotice.value = ''
 }
 function applyEdit(result) {
+  scheduleValidation.value = null
   working.value = result.rows
   editNotice.value = result.blocked ?? ''
 }
@@ -70,6 +78,7 @@ async function saveArrangement() {
     conditions.value = data.conditions
     arranging.value = false
     await loadProposal(data.proposal.id)
+    await checkSavedSchedule()
     emit('changed')
   }, (issue) => editError(issue) ?? proposalError(issue))
 }
@@ -80,6 +89,7 @@ onBeforeUnmount(() => { disposed = true; readRequest.abort(); clearInterval(cloc
 
 function fail(issue, describe = consultError) {
   if (disposed) return
+  scheduleValidation.value = issue.response?.data?.error?.fields?.validation ?? null
   if (issue.response?.status === 401) emit('session-expired')
   else error.value = describe(issue)
 }
@@ -88,9 +98,18 @@ async function run(name, action, describe) {
   if (operation.value || props.disabled || disposed) return
   operation.value = name
   emit('busy', true)
-  error.value = ''; notice.value = ''; placeNotes.value = []
+  error.value = ''; notice.value = ''; placeNotes.value = []; scheduleValidation.value = null
   try { await action() } catch (issue) { fail(issue, describe) }
   finally { if (!disposed) { operation.value = ''; emit('busy', false) } }
+}
+
+async function checkSavedSchedule() {
+  try {
+    const { data } = await api.post(`trips/${props.trip.id}/itinerary-validation/`, {})
+    if (!disposed) scheduleValidation.value = data
+  } catch {
+    if (!disposed) notice.value = '일정은 반영했어요. 이동시간 검증 결과는 일정 검증에서 다시 확인해 주세요.'
+  }
 }
 
 async function loadProposal(id) {
@@ -194,10 +213,12 @@ async function apply() {
     const result = await approveTripProposal(props.trip.id, proposal.value.id, props.trip.plan_version, chosen.value, edits.value)
     if (disposed) return
     proposal.value = result
+    await checkSavedSchedule()
     emit('changed')
   }, (issue) => editError(issue) ?? proposalError(issue))
 }
 
+watch(chosen, () => { scheduleValidation.value = null })
 watch(() => props.trip.id, load, { immediate: true })
 </script>
 
@@ -277,6 +298,7 @@ watch(() => props.trip.id, load, { immediate: true })
             </template>
           </AssistantConversation>
         </template>
+        <ScheduleValidationReport v-if="scheduleValidation" :report="scheduleValidation" :items="items" class="mt-3" />
         <p v-if="error && session" class="alert alert-danger mt-3 mb-0" role="alert">{{ error }}
           <button v-if="!operation" type="button" class="btn btn-link btn-sm p-0 ms-2" @click="error = ''">닫기</button></p>
       </section>
@@ -289,7 +311,7 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <p v-if="arranging" class="small text-secondary consult-lead">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
         <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
-        <p v-else class="small text-secondary consult-lead">승인하면 여행 일정에 저장돼요. 그 전에는 지금 일정이 바뀌지 않아요.</p>
+        <p v-else class="small text-secondary consult-lead">승인 전에 시간 겹침과 이동시간을 다시 확인해요. 이동시간 미확인 구간은 직접 확인해 주세요.</p>
 
         <p v-if="stale" class="notice-panel consult-notice">여행 일정이 바뀌었거나 승인 기한이 지났어요. 조건을 확인하고 초안을 다시 만들어 주세요.</p>
         <p v-else-if="status === 'EXPIRED'" class="notice-panel consult-notice">승인 기한이 지났어요. 초안을 다시 만들어 주세요.</p>
@@ -313,6 +335,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   <em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
+                  <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">카카오맵에서 장소 확인 ↗</a>
                 </span>
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">
                   <button type="button" :disabled="locked || position === 0" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>

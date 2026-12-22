@@ -1,4 +1,5 @@
 <script setup>
+import SceneBanner from '../components/scenes/SceneBanner.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boards, dateLabel, issue, posts } from '../api/community'
@@ -72,6 +73,7 @@ watch(() => route.fullPath, load, { immediate: true })
           "
           ><AppIcon name="edit" />글쓰기</RouterLink
         >
+        <SceneBanner variant="community" />
       </header>
       <form
         class="toolbar"

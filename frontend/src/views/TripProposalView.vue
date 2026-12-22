@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiNotice from '../components/ApiNotice.vue'
 import ProposalCandidates from '../components/ProposalCandidates.vue'
+import ScheduleValidationReport from '../components/ScheduleValidationReport.vue'
 import TripReplanHistory from '../components/TripReplanHistory.vue'
 import { api } from '../api/client.js'
 import {
@@ -29,6 +30,7 @@ const error = ref('')
 const detailError = ref('')
 const actionError = ref('')
 const actionNotice = ref('')
+const scheduleValidation = ref(null)
 const chosenKey = ref('')
 const showingHistory = ref(true)
 const blocked = reactive(new Set())
@@ -48,6 +50,7 @@ let detailRequest
 let expiryTimer
 
 function clearTrip() {
+  scheduleValidation.value = null
   trip.value = null
   itineraryMap.value = {}
   placeNames.value = {}
@@ -155,6 +158,7 @@ async function decide(action) {
   operation.value = action
   actionError.value = ''
   actionNotice.value = ''
+  scheduleValidation.value = null
   try {
     const result = approved
       ? await approveTripProposal(tripId, proposal.id, version, key)
@@ -168,6 +172,7 @@ async function decide(action) {
   } catch (e) {
     if (current.signal.aborted) return
     const status = e.response?.status
+    scheduleValidation.value = e.response?.data?.error?.fields?.validation ?? null
     if (status === 401) await requireLogin()
     else if (!status && e.request) {
       actionError.value = '요청 결과를 확인할 수 없어 최신 제안 상태를 다시 불러와요.'
@@ -219,6 +224,7 @@ onBeforeUnmount(() => {
     </header>
     <ApiNotice v-if="!trip || error" :loading="loading" :error="error" @retry="load()" />
     <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
+    <ScheduleValidationReport v-if="scheduleValidation" :report="scheduleValidation" :items="Object.values(itineraryMap)" />
     <p v-if="actionNotice" class="notice-panel" role="status">{{ actionNotice }}</p>
 
     <div v-if="trip && !error" class="tabs-row mb-3" role="group" aria-label="일정 변경 이력 메뉴">

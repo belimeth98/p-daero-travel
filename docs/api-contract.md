@@ -6,7 +6,7 @@
 
 - `GET /api/v1/auth/csrf/`는 200과 `csrftoken` 쿠키를 반환한다. Axios가 이후 같은 origin 요청에 쿠키를 읽어 `X-CSRFToken` 헤더를 설정한다.
 - 보호 API의 미인증·비활성 계정은 401을 반환한다. 인증된 요청의 CSRF 누락과 권한 거부는 403에서 `CSRF_FAILED`, `PERMISSION_DENIED`로 구분한다. 회원가입과 로그인 POST는 비회원에게도 Django CSRF 검사를 적용한다.
-- `POST /api/v1/auth/signup/` (FR-ACC-001)은 `username`, `password`, `nickname`과 선택 항목 `email`을 받는다. 성공 시 201과 `id`, `username`, `nickname`을 반환한다. 가입 후 세션은 비회원 상태로 유지된다. 중복 아이디와 잘못된 입력은 400, CSRF 누락은 403, 활성 세션에서 가입을 요청하면 409를 반환한다.
+- `POST /api/v1/auth/signup/` (FR-ACC-001)은 `username`, `password`, `nickname`과 선택 항목 `email`을 받는다. 성공 시 201과 `id`, `username`, `nickname`을 반환한다. 가입 성공 시 Django 로그인 세션을 생성하고 세션 키와 CSRF 토큰을 회전한다. 응답은 no-store이며 세션 쿠키는 HttpOnly다. 프런트는 응답의 회원 정보로 로그인 상태를 갱신하고 완료 모달 없이 홈으로 이동한다. 중복 아이디와 잘못된 입력은 400, CSRF 누락은 403, 활성 세션에서 가입을 요청하면 409를 반환한다.
 - `POST /api/v1/auth/login/` (FR-ACC-002)은 `username`, `password`를 받는다. 성공 시 200과 `id`, `username`, `nickname`을 반환하고 Django 세션 쿠키와 갱신된 CSRF 쿠키를 발급한다. 프론트엔드는 로그인 전 CSRF 쿠키를 받고, 로그인 후 쓰기 요청에는 최신 쿠키의 토큰을 사용한다. 필수 입력 누락은 400, 잘못된 인증 정보·비활성 계정은 동일한 401, CSRF 실패는 403, 이미 로그인한 요청은 409를 반환한다.
 - `POST /api/v1/auth/logout/` (FR-ACC-003)은 활성 세션과 최신 `X-CSRFToken` 헤더를 사용한다. 본문 없이 호출하며, 성공 시 현재 서버 세션과 세션 쿠키를 폐기하고 본문 없는 204를 반환한다. 미인증·만료·종료된 세션은 401, 인증된 요청의 CSRF 실패는 403을 반환한다.
 - `GET /api/v1/accounts/me/` (FR-ACC-004)은 현재 세션 사용자의 `id`, `username`, `nickname`, `email`, `avatar_url`을 반환한다. 사진이 없으면 `avatar_url`은 `null`이다. `PATCH`는 `nickname`과 `email` 중 전달된 필드만 수정하고 같은 형식의 200 응답을 반환한다. 이메일을 지우려면 빈 문자열을 보낸다. 허용되지 않은 필드나 잘못된 값은 400, 미인증·비활성 계정은 401, PATCH의 CSRF 실패는 403을 반환한다.
@@ -41,7 +41,7 @@
 
 ### 국내 교통 공급원 서비스
 
-- `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
+- `transport.domestic.DomesticTransport.search(provider, RouteQueryDTO)`는 공급원별 `ApiResultDTO[list[TransportOptionDTO]]`를 반환한다. 공급원 코드는 `KAKAO_MOBILITY`, `KAKAO_TRANSIT`, `TMAP`, `ODSAY`, `TAGO_TRAIN`, `TAGO_EXPRESS_BUS`, `TAGO_INTERCITY_BUS`, `TAGO_DOMESTIC_FLIGHT`다. TAGO 정류장·공항의 `LocationDTO`는 `lookup(provider, StopQuery)`로 얻는다.
 - `search_locations(LocalSearchQuery)`는 Kakao Local 키워드 또는 주소 검색을 교통 경로 입력의 `LocationDTO` 목록으로 반환한다. 공급원 ID와 좌표는 요청 중 사용하며, 영구 보관이나 캐시에 사용하지 않는다.
 - 자동차 조회는 `manual_fuel_price`를 우선하고, 값이 없으면 오피넷의 유종별 전국 평균 단가를 조회한다. 확인된 통행료와 연료비의 통화가 같을 때 차량 1대 기준 `total_cost`를 반환한다. 전체 비용이 미확인이어도 확인된 항목은 유지한다.
 - `POST /api/v1/transport/search/`는 세션·CSRF 및 `RouteQueryDTO`로 공급원 후보를 조회한다. 응답에 `recommended`, `alternatives`, `options`, `unranked`, `warnings`, `provider_errors`가 있다. 비용은 동일 통화의 일행 전체 비용으로 비교하고, 대기 포함 기준이 같고 계산이 허용된 경우에만 시간 50%, 비용 35%, 환승 15%를 적용한다. 요건 위반 후보는 제외하고 미확인 후보에는 사유와 선택 가능 여부를 표시한다.
@@ -227,6 +227,40 @@
 
 [등록 흐름·공급원별 제한과 대안·검증](external-place-itinerary-registration.md)
 
+
+### 저장된 일정 이름으로 지도 위치 조회 (2026-12-22, A)
+
+- `GET trips/{tid}/itineraries/{pk}/map-place/`: 로그인한 소유자의 여행·일정만 조회한다. 임의 검색어·좌표를 요청으로 받지 않고 저장된 일정의 제목과 방문 도시를 사용한다. 활성 국내 도시의 취소되지 않은 방문·활동 일정만 검색한다. 외부 조회 전에는 해당 도시의 제공 가능한 DB 장소를 이름으로 확인한다(공백·구두점, 해변/해수욕장 표기 정규화). 지역·통화·일정이나 plan_version을 변경하지 않는다.
+- DB 조회 응답은 `{source:"DB",results:[기존 public_place],auto_select:0|null}`이다. DB 연결이 없는 일정의 이름 검색은 Google Places New Text Search를 최대 5개 후보로 조회한다. `{source:"GOOGLE_PLACES",results:[{name,address,map_url,attributions,latitude,longitude,attribution,source_url,name_matches,city_matches}],auto_select:0|null,fetched_at}`를 반환한다. auto_select는 이름과 도시가 확인되는 단일 후보의 인덱스이며, 불확실하면 null이다. 화면은 null이어도 첫 번째 후보를 먼저 표시하고 장소·주소 확인 알림을 제공한다. 여러 후보는 펼침 목록에서 변경할 수 있다. 국가가 일치하지 않거나 좌표가 없는 결과는 후보에서 제외한다. 입력 일정이 조회 대상이 아니면 `{source:"NONE",results:[],auto_select:null}`을 반환한다.
+- `MAP_PLACE_POLICY`는 Google 지도에 표시할 좌표·이름·주소·지도 링크·출처의 DISPLAY만 허용한다. PERSIST/CACHE/CALCULATE/AI_EXPORT는 허용하지 않는다. 이름 검색 결과를 DB·캐시·브라우저 저장소·AI 제안·GMS에 복제하지 않고 지도에서 제공 출처를 표시한다. Google ID도 이 조회로 저장하지 않으며 기존 명시적 등록 계약은 유지한다.
+- Google 기본 어댑터의 지원 국가 8개와 일반 검색/등록 정책은 유지한다. 지도 전용 하위 어댑터에서만 KR 이름 검색을 허용한다. 기존 `GOOGLE_MAPS_SERVER_KEY`를 재사용한다. 조회 응답은 private/no-store이고 익명 401, 다른 소유자/다른 여행의 일정 404, 외부 조회 도중 일정/계획 변경 409, 공급원 한도 429·응답/형식/연결 502·키/권한 503·시간초과 504를 반환한다. 공통 오류 응답을 사용한다.
+- 최신 Kakao 공식 FAQ(2026-12-16)는 응답의 타사 API 입력 사용을 제한하므로 이번 Google 지도 표시에는 Kakao 좌표를 전달하지 않는다. Google Places 자체 결과를 Google 지도에 표시한다. 기존 Kakao 이름 검색/등록 정책은 바꾸지 않았다. [Kakao 공식 FAQ](https://devtalk.kakao.com/t/faq-api/153591), [Google Places 표시 정책](https://developers.google.com/maps/documentation/places/web-service/policies).
+
+
+### 가입 후 로그인 및 보호 화면 진입 (2026-12-22, A)
+
+- 공통 라우터에서 /trips·/mypage와 모든 하위 화면, /profile 별칭, /favorites, /travel-analysis 진입 전에 세션을 확인한다. 비회원은 /login으로 보내고 로그인 후 원래 화면으로 복귀한다. 서버의 인증과 소유권 검사는 별도로 유지한다.
+- 복귀 경로는 명시한 내부 화면만 허용한다. 여행 phase·destination, 프로필의 활동 tab·page, 찜 목록의 page 등 화면별 허용 조건만 전달한다. 외부 URL·배열·미지원 경로·임의 쿼리는 복귀 대상에 포함하지 않는다. 세션 조회 실패도 보호 화면 진입을 허용하지 않고 로그인 화면에서 상태 확인 실패를 안내한다.
+- 비회원에게는 상단 여행 탐색, 공통 사이드 메뉴, 마이페이지의 찜/저장한 여행지 링크를 표시하지 않는다. URL 직접 접근은 라우터에서, API 직접 접근은 서버에서 각각 검사한다.
+
+### 국내 대중교통 공급원 전환과 장소 링크 (2026-12-22, A)
+
+- 기존 교통 DTO에 공급원 `KAKAO_TRANSIT`를 추가했다. 카카오 REST 키가 있으면 기본 사용하고 `DOMESTIC_TRANSIT_PROVIDER=ODSAY`로 기존 공급원을 선택할 수 있다. 카카오 키 없이 ODsay 키만 설정한 환경은 ODsay를 유지한다. DB 모델·마이그레이션·요청 필드 추가는 없다.
+- `GET https://dapi.kakao.com/v2/routing/publictraffic`를 백엔드에서 REST 키로 호출한다. 입력 좌표는 WGS84의 x=경도/y=위도다. `totalTime`은 초, `totalDistance`는 m, `fare.value`는 원 단위의 1인 참고 운임이다. 0·누락·도보만 있는 경로를 구분한다. 미래 출발일의 실제 운행 보장은 하지 않으며 출발 시각 지정 시 `TRANSIT_TIME_NOT_DATE_SPECIFIC` 경고를 반환한다.
+- `KAKAO_TRANSIT` 정책은 소요시간·거리·수단·환승·비용·확인상태·조회시각의 DISPLAY만 허용한다. 원문·경로 좌표·정류장 상세는 공개 DTO에 포함하지 않으며 DB·캐시·AI 전송·추천 계산·교통편 저장 허용 범위를 확대하지 않는다. 다른 공급원의 부분 성공, 인증·한도·타임아웃·유효 빈 응답 계약을 유지한다.
+- 일정 경로 조회에서 확인된 관광지 좌표가 없고 사용자 위치 지정도 없으면 HTTP 400과 주소 선택 안내를 반환한다. 도시 대표 좌표는 사용하지 않는다. 프런트는 해당 일정의 주소 선택을 기본으로 열며 택시만 허용한 여행도 주소 기반 조회가 가능하다.
+- 카카오맵 검색 링크는 원래 일정/AI 초안의 이름과 저장된 방문 도시로 클라이언트에서 생성한다. 국내 방문·활동 및 국내 미확인 초안 장소에 표시하고 Google 검색 결과나 지도 좌표를 입력으로 옮기지 않는다.
+- 공식 근거: [카카오맵 REST API](https://developers.kakao.com/docs/ko/kakaomap/rest-api), [Kakao FAQ의 타사 API 입력 제한](https://devtalk.kakao.com/t/faq-api/153591), [ODsay 플랫폼 설정 가이드](https://lab.odsay.com/guide/guide).
+
+### 일정 확정 시 이동시간 검증 (2026-12-22, A)
+
+- AI 제안 승인과 `POST ai/sessions/{pk}/arrange/`는 사용자 편집을 적용한 최종 일정으로 시간 겹침·이동시간을 검사한다. 이동시간 부족은 HTTP 400 `SCHEDULE_VALIDATION_FAILED`와 `error.fields.validation`을 반환하고 일정·계획 버전·승인 상태를 변경하지 않는다. 기존 겹침·고정/방문 완료/항공 보호·계획 버전 충돌·만료·승인 재요청의 응답 계약은 유지한다.
+- 외부 조회는 계획 쓰기 잠금 이전에 수행하며, 실제 반영 시 `change_plan`에서 버전과 보호 조건을 다시 검사한다. 요청당 외부 조회는 최대 4회이고 나머지는 미확인이다. 외부 수치와 파생 검증 보고서를 AIProposal·승인 스냅샷·DB·캐시에 추가 저장하지 않는다. 승인 성공 응답은 기존 형태와 재요청 동일성을 유지하고 화면은 읽기 전용 일정 검증 API로 최신 상태를 조회한다.
+- `POST trips/{tid}/itinerary-validation/`의 기존 `conflicts`, `warnings`에 `travel`, `plan_version`을 추가한다. 세션·소유권·CSRF를 검사하고 응답은 no-store다. 검사 도중 계획이 바뀌면 409다. 일차/일정 ID 필터는 실제 전체 인접 구간을 만든 뒤 선택한 일정과 맞닿는 구간에 적용하므로 중간 일정을 건너뛴 가상 구간을 만들지 않는다.
+- `travel` 항목은 `from_itinerary_id`, `to_itinerary_id`, 원래 일정의 `from_title`/`to_title`, `status`, `reason`을 포함한다. 시각이 있으면 `available_sec`, 계산이 허용된 경우 `required_sec`, 선택 시간표에는 `provider`, 공급원 오류에는 원문 대신 `error_codes`를 반환한다. 초 단위이며 원문·경로 좌표는 포함하지 않는다. 승인 전 새 일정의 ID는 임시 음수일 수 있다.
+- 상태: `FEASIBLE`=조회 기준 이동 가능, `INFEASIBLE`=이동시간 부족/출발편 놓침/시간 순서 역전, `LOOKUP_FAILED`=허용된 공급원 조회 실패, `UNVERIFIED`=시각·위치·재선택·접근시간·계산 권한 미확인, `NOT_REQUIRED`=이미 지난 구간. 빈 경로·만료·일부 수단 미확인은 불가능으로 단정하지 않는다. 부족하면 `TRAVEL_TIME_INFEASIBLE` 충돌, 조회 실패는 `TRAVEL_TIME_LOOKUP_FAILED`, 미확인은 `TRAVEL_TIME_UNVERIFIED` 경고다. 기존 시간 겹침과 같은 구간의 충돌은 중복 추가하지 않는다. 실패·미확인은 경고로 반영을 허용한다.
+- 현재 공급원 정책은 확대하지 않는다. 신선한 선택 구간도 출발/도착 장소·수단·정책이 맞아야 사용한다. TAGO 시간표에는 대기를 포함해 비교하고 출발편 놓침·늦은 도착은 차단하지만 역·터미널 접근시간은 별도 미확인으로 남긴다. 기존 도로/해외 공급원의 duration CALCULATE 기본 차단 때문에 대부분의 새 도로 구간은 현재 `UNVERIFIED`이며 실시간 자동 검증 완료를 보장하지 않는다.
+- 과거 보호는 요청의 `not_before` 유무와 관계없이 현재 시각을 적용한다. 시각 미정인 오늘/지난 일정도 AI 변경 대상에서 제외하고, 미래 날짜의 시각 미정 일정은 기존 편집을 허용한다. 생성 시각·보호 기준은 서버가 판단한다.
 
 ## 2026-12-22 · 관광지 탐색 기본 정렬
 

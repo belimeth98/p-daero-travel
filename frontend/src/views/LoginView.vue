@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth.js'
 import { tripPlaceEntry, tripPhaseQuery } from '../api/trips.js'
 import { assistantQuery } from '../api/assistant.js'
 import { catalogReturn } from '../api/catalogRoute.js'
+import { privateLoginReturn } from '../api/authNavigation.js'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -14,6 +15,8 @@ const loginDestination = computed(() => {
   const next = route.query.next
   const catalog = catalogReturn(route.query)
   if (catalog) return catalog
+  const privateTarget = privateLoginReturn(route.query)
+  if (privateTarget) return privateTarget
   if (typeof next === 'string' && /^\/(?:travel-analysis|trips\/\d+\/(?:analysis|ai-proposals))$/.test(next)) {
     return { path: next }
   }
@@ -104,6 +107,9 @@ async function submitLogin() {
         P대로
       </RouterLink>
       <h1 id="login-title">로그인</h1>
+      <p v-if="route.query.session_check === 'failed'" class="alert alert-warning" role="alert">
+        로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.
+      </p>
 
       <template v-if="auth.account">
         <p role="status"><strong>{{ auth.account.nickname }}</strong>님으로 로그인되어 있어요.</p>

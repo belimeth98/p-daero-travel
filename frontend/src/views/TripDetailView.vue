@@ -14,7 +14,10 @@ import ApiNotice from '../components/ApiNotice.vue'
 import TripCitiesPanel from '../components/TripCitiesPanel.vue'
 import TripItineraryForm from '../components/TripItineraryForm.vue'
 import TripTransportPanel from '../components/TripTransportPanel.vue'
+import ScheduleValidationReport from '../components/ScheduleValidationReport.vue'
 import OverseasCityMap from '../components/OverseasCityMap.vue'
+import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
+import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
@@ -165,11 +168,6 @@ const routesNeedRecalculation = computed(() => {
     .map((segment) => `${segment.from_itinerary_id}:${segment.to_itinerary_id}`))
   return activeItems.value.some((item, index) => index > 0 && !fresh.has(`${activeItems.value[index - 1].id}:${item.id}`))
 })
-const warningLabels = {
-  TIME_UNVERIFIED: '시각 미정',
-  OPENING_HOURS_UNVERIFIED: '영업시간 미확인',
-  TRAVEL_TIME_UNVERIFIED: '이동시간 미확인',
-}
 const flightDuration = computed(() => {
   const seconds = flightDetail.value?.duration_seconds
   if (seconds == null) return '미확인'
@@ -194,6 +192,13 @@ function setDay(day) {
     selected.value = filteredItems.value.find((item) => item.day_index === day) || null
   }
 }
+
+const selectedPlaceSearchLink = computed(() => {
+  const item = selected.value
+  const city = cities.value.find(entry => entry.city_id === item?.city_id)
+  return item && !item.google_place_id && ['VISIT', 'ACTIVITY'].includes(item.kind) && city?.country_code === 'KR'
+    ? kakaoPlaceSearchLink(item.title, city.name_ko) : ''
+})
 
 function cityName(cityId) {
   return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
@@ -656,20 +661,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </div>
         <p v-if="routesNeedRecalculation" class="small text-secondary">미선택 또는 재조회가 필요한 이동 구간이 있어요.</p>
         <p v-if="validationError" class="alert alert-danger" role="alert">{{ validationError }}</p>
-        <div v-if="scheduleReport" class="mb-3 p-3 border rounded" role="status">
-          <h3 class="h6">전체 일정 검증</h3>
-          <p v-if="!scheduleReport.conflicts.length" class="small mb-2">확인 가능한 시간 겹침이 없어요.</p>
-          <ul v-else class="small text-danger mb-2">
-            <li v-for="conflict in scheduleReport.conflicts" :key="conflict.itinerary_ids.join('-')">
-              시간 겹침 · {{ conflict.itinerary_ids.map(itineraryName).join(' / ') }}
-            </li>
-          </ul>
-          <ul v-if="scheduleReport.warnings.length" class="small mb-0">
-            <li v-for="warning in scheduleReport.warnings" :key="`${warning.code}-${warning.itinerary_id ?? ''}`">
-              {{ warningLabels[warning.code] ?? warning.code }}<template v-if="warning.itinerary_id"> · {{ itineraryName(warning.itinerary_id) }}</template>
-            </li>
-          </ul>
-        </div>
+        <ScheduleValidationReport v-if="scheduleReport" :report="scheduleReport" :items="items" />
         <p v-if="!visibleDays.length" class="text-secondary py-4 text-center">표시할 일정이 없어요.</p>
         <div v-for="day in visibleDays" :key="day" class="day-group">
           <div class="day-title">{{ day }}일차</div>
@@ -718,14 +710,12 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <section v-else-if="selected" class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
           <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
-          <div v-else class="map-placeholder">
-          <AppIcon name="pin" :size="44" /><span
-            >지도 미리보기를 준비하고 있어요.</span
-          >
-        </div>
+          <ItineraryPlaceMap v-else :destination-id="selected.destination_id"
+            :trip-id="trip.id" :itinerary-id="selected.id" :plan-version="trip.plan_version" />
         <hr />
         <h3><AppIcon name="pin" /> 일정 정보</h3>
         <p class="mt-3">{{ itineraryTitle(selected) }}</p>
+        <a v-if="selectedPlaceSearchLink" :href="selectedPlaceSearchLink" target="_blank" rel="noopener noreferrer" class="d-inline-block mb-3">카카오맵에서 장소 확인 ↗</a>
         <ExternalPlaceDetails v-if="selected?.google_place_id" :key="`${trip.id}-${selected.id}`" :trip-id="trip.id" :item-id="selected.id"
           :preview="externalPreviews[selected.id]" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
           @busy="writingPlan = $event" @session-expired="requireLogin"
