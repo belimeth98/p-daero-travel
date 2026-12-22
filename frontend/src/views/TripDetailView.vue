@@ -698,7 +698,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
           @session-expired="requireLogin" @reload-needed="scheduleConflict = true" @retry="loadSegments"
           @saving="writingPlan = $event" @saved="applySegmentSelection" />
         <p v-else class="text-secondary small mb-0">
-          {{ selected.status === 'CANCELLED' ? '취소된 일정에는 이동 구간을 연결할 수 없어요.' : '이전 일정이 있는 항목을 선택해 교통편을 비교해 보세요.' }}
+          {{ selected.status === 'CANCELLED' ? '취소된 일정에는 이동 구간을 연결할 수 없어요.' : '이전 일정이 있는 항목을 선택해 교통편을 저장해 보세요.' }}
         </p>
       </section>
       <section v-else-if="selected" class="panel">
@@ -763,7 +763,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <button v-if="scheduleConflict" type="button" class="btn btn-outline-secondary" @click="load">최신 정보 불러오기</button>
       </section>
     </div>
-    <dialog v-if="trip && !manual && transportOpen" ref="transportDialog" class="panel appointment-dialog" aria-labelledby="transport-dialog-title" @cancel.prevent="!writingPlan && closeTransport()" @click.self="!writingPlan && closeTransport()">
+    <dialog v-if="trip && !manual && transportOpen" ref="transportDialog" class="panel appointment-dialog transport-dialog" aria-labelledby="transport-dialog-title" @cancel.prevent="!writingPlan && closeTransport()" @click.self="!writingPlan && closeTransport()">
       <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
         <div>
           <h2 id="transport-dialog-title" class="h4 mb-1">교통편 정하기</h2>
@@ -822,6 +822,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
 
 <style scoped>
 .appointment-dialog { width: min(42rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto; border: 1px solid var(--line); }
+.transport-dialog { width: min(60rem, calc(100vw - 2rem)); }
 .appointment-dialog::backdrop { background: rgb(20 32 44 / 40%); }
 :global(body:has(.appointment-dialog[open])) { overflow: hidden; }
 .trip-phase-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0 1.5rem; }

@@ -5,7 +5,6 @@ from django.test import SimpleTestCase
 from integrations.adapters.domestic.road import KakaoTaxiAdapter, ROAD_POLICIES
 from integrations.policies import DataUse
 from transport.domestic import DomesticTransport
-from transport.search import search_routes
 
 from .test_domestic_road import route_query
 
@@ -50,16 +49,6 @@ class TaxiTransportTests(SimpleTestCase):
         client.request.return_value = payload(taxi=-1)
         self.assertEqual(adapter.fetch(query).error.code, "INVALID_RESPONSE")
 
-    def test_taxi_route_projection_and_policy(self):
-        client = Mock()
-        client.request.return_value = payload()
-        service = DomesticTransport(env={"KAKAO_REST_API_KEY": "synthetic"}, client=client)
-        query = route_query(allowed_modes=["TAXI"], party_size=3)
-        result = search_routes(query, transport=service).response()
-        self.assertEqual(len(result["options"]), 1)
-        self.assertEqual(result["options"][0]["mode"], "TAXI")
-        self.assertNotIn("costs", result["options"][0])
-        self.assertNotIn("fuel_estimate", result["options"][0])
-        self.assertNotIn("total_cost", result["options"][0])
+    def test_taxi_values_are_never_stored(self):
         for use in (DataUse.PERSIST, DataUse.CACHE, DataUse.AI_EXPORT):
             self.assertFalse(ROAD_POLICIES["KAKAO_TAXI"].allows("costs", use, ttl_seconds=60))

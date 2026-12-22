@@ -6,10 +6,8 @@ from integrations.adapters.domestic.kakao_transit import KakaoTransitAdapter
 from integrations.adapters.domestic.road import ROAD_POLICIES
 from integrations.policies import DataUse
 from transport.domestic import DomesticTransport
-from transport.search import search_routes
 
 from .test_domestic_road import route_query
-from .test_trip_routes import TripRouteApiTestCase
 
 
 def route(*, fare=1450, types=('WALKING', 'BUS', 'SUBWAY'), **updates):
@@ -66,35 +64,8 @@ class KakaoTransitTests(SimpleTestCase):
         self.assertEqual(KakaoTransitAdapter('', client=self.http).fetch(route_query()).error.code, 'AUTH_ERROR')
         self.http.request.assert_not_called()
 
-    def test_default_service_uses_kakao_and_projects_only_display_fields(self):
+    def test_default_service_uses_kakao_and_keeps_its_values_display_only(self):
         service = DomesticTransport(env={'KAKAO_REST_API_KEY': 'synthetic'}, client=self.http)
-        result = search_routes(route_query(allowed_modes=['TRANSIT']), transport=service).response()
         self.assertEqual(service.transit_provider, 'KAKAO_TRANSIT')
-        self.assertEqual(result['provider_errors'], [])
-        self.assertEqual(result['options'][0]['provider'], 'KAKAO_TRANSIT')
-        self.assertEqual(result['options'][0]['duration_sec'], 1500)
-        self.assertNotIn('geometry', result['options'][0])
-        self.assertIsNone(result['recommended'])
         for use in (DataUse.PERSIST, DataUse.CACHE, DataUse.CALCULATE, DataUse.AI_EXPORT):
             self.assertFalse(ROAD_POLICIES['KAKAO_TRANSIT'].allows('duration_sec', use, ttl_seconds=60))
-
-    def test_odsay_can_still_be_explicitly_selected(self):
-        self.http.request.return_value = {'error': {'code': '500', 'message': '[ApiKeyAuthFailed] synthetic'}}
-        service = DomesticTransport(env={'KAKAO_REST_API_KEY': 'synthetic', 'ODSAY_API_KEY': 'synthetic',
-                                         'DOMESTIC_TRANSIT_PROVIDER': 'ODSAY'}, client=self.http)
-        result = search_routes(route_query(allowed_modes=['TRANSIT']), transport=service).response()
-        self.assertEqual(result['provider_errors'][0]['provider'], 'ODSAY')
-        self.assertEqual(result['provider_errors'][0]['code'], 'AUTH_ERROR')
-
-
-class MissingItineraryLocationTests(TripRouteApiTestCase):
-    def test_named_manual_places_are_not_routed_using_the_city_center(self):
-        self.seoul.latitude = 37.5; self.seoul.longitude = 127
-        self.seoul.save()
-        nothing = type('Result', (), {'ok': True, 'data': []})()
-        with patch('integrations.adapters.domestic.kakao_local.KakaoLocalAdapter.fetch', return_value=nothing):
-            response = self.client.post(self.search_url, {
-                'from_itinerary_id': self.start.pk, 'to_itinerary_id': self.end.pk, 'expected_plan_version': 1,
-            }, format='json')
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('주소', str(response.data['error']['fields']))

@@ -16,7 +16,7 @@ from transport.models import RouteSegment
 from trips.versioning import PlanConflict, change_plan
 from trips.models import Itinerary, Trip
 
-from .test_route_search import NOW, route_option, successful, transport_stub
+from .transport_fixtures import NOW, route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
 
 
@@ -286,45 +286,24 @@ class ProposalApprovalTests(ProposalApiTestCase):
         first = self.itinerary(sort_order=1, start_at=NOW - timedelta(hours=1), end_at=NOW)
         middle = self.itinerary(sort_order=2)
         third = self.itinerary(sort_order=3, is_fixed=True)
-        search_url = reverse("trip-route-search", args=[self.tid])
         selection_url = reverse("trip-route-selection", args=[self.tid])
         list_url = reverse("trip-route-list", args=[self.tid])
         summary_url = reverse("trip-route-summary", args=[self.tid])
 
-        def search(start, end, version, **times):
-            body = {
-                "from_itinerary_id": start.pk, "to_itinerary_id": end.pk, "expected_plan_version": version,
-                "query": {
-                    "origin": {"name": "출발역", "location_type": "STATION", "provider": "TAGO",
-                               "external_id": str(start.pk)},
-                    "destination": {"name": "도착역", "location_type": "STATION", "provider": "TAGO",
-                                    "external_id": str(end.pk)},
-                    "allowed_modes": ["RAIL"], **times,
-                },
-            }
-            response = self.client.post(search_url, body, format="json")
-            self.assertEqual(response.status_code, 200, response.data)
-            self.assertEqual(response.data["plan_version"], version)
-            return {**body, "option_id": response.data["options"][0]["option_id"]}
+        def body(start, end, version, minutes=20):
+            return {"from_itinerary_id": start.pk, "to_itinerary_id": end.pk, "expected_plan_version": version,
+                    "mode": "RAIL", "duration_min": minutes}
 
-        def save(selection, version):
-            response = self.client.put(selection_url, selection, format="json")
+        def save(values, version):
+            response = self.client.put(selection_url, values, format="json")
             self.assertEqual(response.status_code, 200, response.data)
             self.assertEqual(response.data["plan_version"], version)
             return response.data
 
-        def fetch(_, query):
-            fare = 0
-            if query.origin.external_id == str(first.pk):
-                fare = 100 if query.departure_at == NOW else 250
-            return successful([route_option(query, "train", mode="RAIL", fare=fare)])
-
-        adapter = transport_stub({})
-        adapter.search.side_effect = fetch
-        with patch("transport.search.DomesticTransport", return_value=adapter):
-            affected = save(search(first, middle, 1), 2)
-            unaffected = save(search(middle, third, 2, departure_at=NOW.isoformat()), 3)
-            old_selection = search(first, middle, 3)
+        with patch("trips.travel_validation.DomesticTransport", return_value=transport_stub({})):
+            affected = save(body(first, middle, 1), 2)
+            unaffected = save(body(middle, third, 2), 3)
+            old_selection = body(first, middle, 3)
             before = self.client.get(summary_url).data
             self.assertEqual(before["stale_count"], 0)
 
@@ -343,12 +322,9 @@ class ProposalApprovalTests(ProposalApiTestCase):
             self.assertEqual((summary["stale_count"], summary["missing_count"]), (1, 0))
 
             self.assertEqual(self.client.put(selection_url, old_selection, format="json").status_code, 409)
-            reused = self.client.put(selection_url, {**old_selection, "expected_plan_version": 4}, format="json")
-            self.assertEqual(reused.status_code, 409)
-            refreshed = save(search(first, middle, 4), 5)
+            refreshed = save(body(first, middle, 4, minutes=25), 5)
 
         self.assertEqual((refreshed["id"], refreshed["status"]), (affected["id"], "VALID"))
-        self.assertEqual(adapter.search.call_args.args[1].departure_at, NOW + timedelta(hours=1))
         after = self.client.get(summary_url).data
         self.assertEqual((after["plan_version"], after["stale_count"], after["missing_count"]), (5, 0, 0))
         self.assertFalse(self.client.get(self.trip_url(self.trip)).data["routes_need_recalculation"])

@@ -1,4 +1,3 @@
-import { buildLocationPair, roadModes, travelModes, timetableModes } from './transport.js'
 import { api } from './client.js'
 import { tripError, writeTrip } from './trips.js'
 import { allRows } from './viewHelpers.js'
@@ -9,39 +8,26 @@ export function activeItineraries(items) {
   ))
 }
 
-export function buildSegmentOverrides(draft, from, allowedModes) {
-  if (!draft.mode) return undefined
-
-  const timetable = timetableModes[draft.mode]
-  const modes = timetable ? [draft.mode] : Object.keys({ ...roadModes, ...travelModes })
-  const allowed = modes.filter((mode) => !allowedModes.length || allowedModes.includes(mode))
-  if (!allowed.length) throw new Error('여행에서 허용한 교통수단을 선택해 주세요.')
-
-  const query = { ...buildLocationPair(draft, timetable), allowed_modes: allowed }
-  if (timetable && !from.end_at) {
-    if (!draft.departure) throw new Error('시간표를 조회할 출발 날짜와 시각을 입력해 주세요.')
-    query.departure_at = `${draft.departure}+09:00`
-  }
-  return query
-}
-
-export async function readSegmentDistance(tripId, fromId, toId) {
-  const { data } = await api.get(`trips/${tripId}/segment-distance/`, {
+export async function readSegmentPlaces(tripId, fromId, toId) {
+  const { data } = await api.get(`trips/${tripId}/segment-places/`, {
     params: { from_itinerary_id: fromId, to_itinerary_id: toId },
   })
-  return { km: data?.distance_km ?? null, hiddenModes: Array.isArray(data?.hidden_modes) ? data.hidden_modes : [] }
+  return { origin: data?.origin ?? null, destination: data?.destination ?? null }
 }
 
-export async function searchTripRoutes(tripId, version, data) {
-  const response = await writeTrip('post', `trips/${tripId}/route-search/`, { version, data })
-  if (!Array.isArray(response.data?.options)) throw new Error('교통편 응답을 확인하지 못했어요.')
-  return response.data
+export function buildManualRoute(draft) {
+  const duration = Number(draft.duration)
+  if (!draft.mode) throw new Error('교통수단을 선택해 주세요.')
+  if (!Number.isInteger(duration) || duration < 1) throw new Error('소요 시간을 분 단위 숫자로 입력해 주세요.')
+  const transfers = draft.transfers === '' ? null : Number(draft.transfers)
+  if (transfers !== null && (!Number.isInteger(transfers) || transfers < 0)) {
+    throw new Error('환승 횟수를 확인해 주세요.')
+  }
+  return { mode: draft.mode, duration_min: duration, transfer_count: transfers, note: draft.note.trim() }
 }
 
-export async function saveTripRoute(tripId, version, data, optionId) {
-  const response = await writeTrip('put', `trips/${tripId}/route-segments/selection/`, {
-    version, data: { ...data, option_id: optionId },
-  })
+export async function saveTripRoute(tripId, version, data) {
+  const response = await writeTrip('put', `trips/${tripId}/route-segments/selection/`, { version, data })
   return response.data
 }
 
@@ -61,7 +47,7 @@ export function readTripSegments(tripId, version) {
 
 export function routePlanConflict(error) {
   return error.code === 'PLAN_VERSION_CHANGED'
-    || (error.response?.status === 409 && error.response.data?.error?.code !== 'OPTION_CHANGED')
+    || error.response?.status === 409
 }
 
 export function needsRoutePlanRefresh(error, saving = false) {
@@ -71,17 +57,8 @@ export function needsRoutePlanRefresh(error, saving = false) {
 
 export function tripRouteError(error, saving = false) {
   const { status, data } = error.response ?? {}
-  const code = data?.error?.code
-  if (code === 'TRANSPORT_AUTH_ERROR') return '교통 서비스 인증에 문제가 있어요. 다른 교통수단으로 조회해 주세요.'
-  if (code === 'OPTION_CHANGED') return '교통편이 변경됐거나 선택 시간이 지났어요. 다시 비교해 주세요.'
   if (status === 404) return '여행 또는 이동 구간을 확인할 수 없어요. 최신 정보를 불러와 주세요.'
-  if (status === 403 && code === 'CSRF_FAILED') return '요청 인증이 만료됐어요. 잠시 후 다시 시도해 주세요.'
+  if (status === 403 && data?.error?.code === 'CSRF_FAILED') return '요청 인증이 만료됐어요. 잠시 후 다시 시도해 주세요.'
   if (saving && !error.response && error.request) return '저장 결과를 확인할 수 없어요. 최신 정보를 불러와 주세요.'
-  if (status === 504) return saving
-    ? '저장 전 교통편 재조회가 지연됐어요. 잠시 후 다시 저장해 주세요.'
-    : '교통편 조회 응답이 지연됐어요. 잠시 후 다시 시도해 주세요.'
-  if ([429, 502, 503].includes(status)) return saving
-    ? '저장할 교통편 정보를 확인하지 못했어요. 잠시 후 다시 저장해 주세요.'
-    : '일부 교통 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요.'
   return error.response || error.request ? tripError(error) : error.message
 }

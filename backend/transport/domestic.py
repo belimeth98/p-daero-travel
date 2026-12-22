@@ -2,28 +2,30 @@ import os
 from datetime import UTC, datetime
 
 from common.dto import ApiResultDTO, ErrorDTO
-from common.enums import ErrorCode
+from common.enums import ErrorCode, Mode
 from integrations.adapters.domestic.common import ERROR_MESSAGES
-from integrations.adapters.domestic.kakao_local import KAKAO_LOCAL_POLICY, KakaoLocalAdapter
 from integrations.adapters.domestic.kakao_transit import KakaoTransitAdapter
 from integrations.adapters.domestic.road import ROAD_POLICIES, KakaoMobilityAdapter, KakaoTaxiAdapter, OdsayTransitAdapter, TmapWalkingAdapter
-from integrations.adapters.domestic.tago import (
-    DOMESTIC_FLIGHT, EXPRESS_BUS, INTERCITY_BUS, TAGO_POLICY, TRAIN, TagoAdapter,
-)
 from integrations.registry import AdapterRegistry
 
 
 
-TAGO_ROUTES = {
-    "TAGO_TRAIN": TRAIN,
-    "TAGO_EXPRESS_BUS": EXPRESS_BUS,
-    "TAGO_INTERCITY_BUS": INTERCITY_BUS,
-    "TAGO_DOMESTIC_FLIGHT": DOMESTIC_FLIGHT,
-}
+ROAD_PROVIDERS = {Mode.CAR: "KAKAO_MOBILITY", Mode.WALK: "TMAP", Mode.TRANSIT: "KAKAO_TRANSIT", Mode.TAXI: "KAKAO_TAXI"}
+
+
+def eligible_providers(query, *, transit_provider="KAKAO_TRANSIT"):
+    origin, destination = query.origin, query.destination
+    if any(place.country_code not in {None, "KR"} for place in (origin, destination)):
+        return []
+    if origin.coordinate is None or destination.coordinate is None:
+        return []
+    allowed = set(query.allowed_modes) or set(Mode)
+    return [transit_provider if mode == Mode.TRANSIT else provider
+            for mode, provider in ROAD_PROVIDERS.items() if mode in allowed]
 
 
 class DomesticTransport:
-    """Provider-specific queries used by the domestic route service."""
+    """Live road and transit lookups used to check travel time between itineraries."""
 
     def __init__(self, *, env=None, client=None):
         env = os.environ if env is None else env
@@ -42,23 +44,6 @@ class DomesticTransport:
             self.routes.register(provider, adapter_class(env.get(key_name), client=client), ROAD_POLICIES[provider])
         self.routes.register("KAKAO_TAXI", KakaoTaxiAdapter(env.get("KAKAO_REST_API_KEY"), client=client),
                              ROAD_POLICIES["KAKAO_TAXI"])
-        for provider, service in TAGO_ROUTES.items():
-            self.routes.register(provider, TagoAdapter(env.get("DATA_GO_KR_KEY"), service, client=client), TAGO_POLICY)
-        self.places = AdapterRegistry()
-        self.places.register(
-            KakaoLocalAdapter.provider, KakaoLocalAdapter(env.get("KAKAO_REST_API_KEY"), client=client),
-            KAKAO_LOCAL_POLICY,
-        )
-
-    def search_locations(self, query):
-        adapter, _ = self.places.resolve(KakaoLocalAdapter.provider)
-        return adapter.fetch(query)
-
-    def lookup(self, provider, query):
-        if provider not in TAGO_ROUTES:
-            return self.unsupported()
-        adapter, _ = self.routes.resolve(provider)
-        return adapter.lookup(query)
 
     def search(self, provider, query):
         try:

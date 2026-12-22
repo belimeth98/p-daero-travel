@@ -23,6 +23,7 @@ class RouteSegment(models.Model):
     duration_sec = models.PositiveBigIntegerField(null=True, blank=True)
     transfer_count = models.PositiveIntegerField(null=True, blank=True)
     includes_waiting = models.BooleanField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True, default="")
     amount = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
     currency = models.ForeignKey("destinations.Currency", on_delete=models.PROTECT, db_column="currency_code",
                                  null=True, blank=True)

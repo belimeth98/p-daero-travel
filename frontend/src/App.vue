@@ -193,7 +193,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', placeUnderline))
       </div>
     </RouterView>
   </main>
-  <BackToTop />
+  <BackToTop v-if="!$route.meta.hideBackToTop" />
   <footer class="shell site-footer">
     <BrandLogo /><span>P들을 위한 여행가이드</span>
   </footer>

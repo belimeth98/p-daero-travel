@@ -15,7 +15,7 @@ from transport.models import RouteSegment
 from trips.models import Itinerary, Trip
 from trips.travel_validation import validate_trip_schedule
 
-from .test_route_search import failed, route_option, successful, transport_stub
+from .transport_fixtures import failed, route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
 
 
@@ -44,11 +44,9 @@ class ScheduleTravelTests(TripApiTestCase):
             local_end_time=(end + timedelta(hours=9)).time(), **updates)
 
     def segment(self, **updates):
-        values = dict(from_itinerary=self.start, to_itinerary=self.end, provider='TAGO', mode='RAIL',
-            status='VALID', duration_sec=600, time_type='SCHEDULED', party_size_snapshot=1,
-            query_fingerprint='synthetic', fetched_at=NOW,
-            schedule_snapshot={'departure_at': (START + timedelta(minutes=65)).isoformat(),
-                               'arrival_at': (START + timedelta(minutes=75)).isoformat()})
+        values = dict(from_itinerary=self.start, to_itinerary=self.end, provider='MANUAL', mode='RAIL',
+            status='VALID', duration_sec=600, time_type='ESTIMATED', includes_waiting=True, party_size_snapshot=1,
+            query_fingerprint='manual')
         values.update(updates)
         return RouteSegment.objects.create(**values)
 
@@ -56,19 +54,15 @@ class ScheduleTravelTests(TripApiTestCase):
         kwargs.setdefault('now', NOW)
         return validate_trip_schedule(self.trip, **kwargs)
 
-    def test_saved_timetable_includes_waiting_but_does_not_invent_station_access_time(self):
+    def test_typed_travel_time_is_compared_with_the_gap(self):
         self.trip.allowed_modes = ['RAIL']
-        self.segment(schedule_snapshot={'departure_at': (START + timedelta(minutes=70)).isoformat(),
-                                        'arrival_at': self.end.start_at.isoformat()})
+        segment = self.segment(duration_sec=1800)
         row = self.report()['travel'][0]
-        self.assertEqual((row['status'], row['required_sec'], row['available_sec']), ('UNVERIFIED', 1800, 1800))
-
-    def test_missed_selected_departure_is_infeasible_even_when_duration_fits(self):
-        self.trip.allowed_modes = ['RAIL']
-        self.segment(schedule_snapshot={'departure_at': (START + timedelta(minutes=55)).isoformat(),
-                                        'arrival_at': (START + timedelta(minutes=65)).isoformat()})
+        self.assertEqual((row['status'], row['required_sec'], row['available_sec']), ('FEASIBLE', 1800, 1800))
+        segment.duration_sec = 1801
+        segment.save()
         report = self.report()
-        self.assertEqual(report['travel'][0]['reason'], 'MISSED_DEPARTURE')
+        self.assertEqual(report['travel'][0]['status'], 'INFEASIBLE')
         self.assertEqual(report['conflicts'][0]['code'], 'TRAVEL_TIME_INFEASIBLE')
 
     def test_stale_expired_and_restricted_durations_are_never_used(self):

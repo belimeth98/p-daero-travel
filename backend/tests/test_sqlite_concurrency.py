@@ -15,7 +15,7 @@ from destinations.models import City, Country, Currency, Destination
 from transport.models import RouteSegment
 from trips.models import Itinerary, Trip
 
-from .test_route_search import NOW, route_option, successful, transport_stub
+from .transport_fixtures import NOW, route_option, successful, transport_stub
 
 
 class SQLiteConcurrencyTests(TransactionTestCase):
