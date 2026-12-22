@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">
+<filter id="s" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
+<filter id="w" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+<rect width="400" height="240" fill="#f3f5f7"/>
+<g filter="url(#w)"><ellipse cx="150" cy="80" rx="130" ry="62" fill="#a1b5d8" opacity=".45"/><ellipse cx="290" cy="112" rx="96" ry="56" fill="#a1b5d8" opacity=".28"/><ellipse cx="200" cy="212" rx="210" ry="40" fill="#e4f0d0"/></g>
+<g filter="url(#s)" fill="none" stroke="#738290" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M262 44q4 -14 20 -10q8 -14 26 -5q18 -2 16 15z"/><path d="M20 196h360M136 110h112v36q-4 40 -56 40t-56 -40zM248 118q34 -2 30 18q-4 22 -34 22M120 196q72 10 144 0M168 92q-12 -14 0 -26t0 -24M196 92q-12 -14 0 -26t0 -24M224 92q-12 -14 0 -26t0 -24M64 196v-34h30v34M79 162v-20M79 142q-24 -6 -18 -26q18 2 18 26q0 -30 20 -28q4 22 -20 28M304 196q-4 -26 26 -26t26 26zM318 176l24 14M342 176l-24 14"/></g>
+</svg>

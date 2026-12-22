@@ -25,14 +25,14 @@ def plain(value, limit=2000):
     text = html.unescape(re.sub(r'<[^>]*>', ' ', str(value or '')))
     return ' '.join(text.split())[:limit]
 
-def tour_request(key, operation, **params):
+def tour_request(key, operation, *, timeout=30, attempts=3, **params):
     params = {'serviceKey': unquote(key), 'MobileOS':'ETC', 'MobileApp':'Pdaero',
               '_type':'json', 'numOfRows':1000, 'pageNo':1, **params}
     request = Request('https://apis.data.go.kr/B551011/KorService2/'+operation+'?'+urlencode(params),
                       headers={'User-Agent':'Pdaero/1.0'})
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
-            with build_opener(NoRedirect()).open(request, timeout=30) as response:
+            with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
                 raw = response.read(16*1024*1024+1)
             if len(raw)>16*1024*1024: raise CollectionError('TourAPI response size exceeded')
             if b'LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR' in raw:
@@ -49,11 +49,11 @@ def tour_request(key, operation, **params):
         except HTTPError as exc:
             if exc.code == 429:
                 raise CollectionLimitError('TourAPI request limit reached (HTTP 429)') from None
-            if exc.code in (429,500,502,503,504) and attempt<2:
+            if exc.code in (429,500,502,503,504) and attempt<attempts-1:
                 time.sleep(1+attempt); continue
             raise CollectionError(f'TourAPI HTTP {exc.code}') from None
         except (URLError,TimeoutError,OSError,KeyError,ValueError,TypeError):
-            if attempt<2: time.sleep(1+attempt); continue
+            if attempt<attempts-1: time.sleep(1+attempt); continue
             raise CollectionError('TourAPI unavailable or invalid response') from None
 
 def domestic_city(row):

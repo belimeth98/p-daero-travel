@@ -1,4 +1,5 @@
-from django.db.models import Case, IntegerField, Q, Value, When
+from django.db.models import Case, F, IntegerField, Q, Value, When, Window
+from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
@@ -10,6 +11,7 @@ from accounts.models import TravelProfile
 from records.models import VisitRecord
 
 from .catalog import CATEGORIES, catalog_queryset, counts_by_category, public_place
+from .content import with_display_readiness
 from .models import City, Country, Favorite
 
 
@@ -65,7 +67,26 @@ class DestinationList(generics.GenericAPIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        queryset = filtered_places(request.user, filters_for(request))
+        data = filters_for(request)
+        queryset = with_display_readiness(filtered_places(request.user, data))
+        display_order = [F("display_readiness").desc(), F("display_image").desc(),
+                         F("name").asc(), F("id").asc()]
+        if data.get("category"):
+            queryset = queryset.order_by(*display_order)
+        else:
+            # Every place with a photo comes before any without one; categories
+            # are interleaved inside each of those two groups, before pagination.
+            # Name/id tie breakers keep pages stable while the catalog is unchanged.
+            category_order = Case(*[
+                When(category_code=category, then=Value(index))
+                for index, category in enumerate(CATEGORIES)
+            ], default=Value(len(CATEGORIES)), output_field=IntegerField())
+            queryset = queryset.annotate(
+                category_position=Window(
+                    expression=RowNumber(), partition_by=[F("display_image"), F("category_code")],
+                    order_by=display_order,
+                ), category_order=category_order,
+            ).order_by("-display_image", "category_position", "category_order", "name", "id")
         return self.get_paginated_response([public_place(place) for place in self.paginate_queryset(queryset)])
 
 

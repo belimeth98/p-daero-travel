@@ -1,5 +1,6 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+import CitySearchSelect from './CitySearchSelect.vue'
 import { allRows } from '../api/viewHelpers.js'
 import { tripError } from '../api/trips.js'
 
@@ -14,6 +15,12 @@ const cities = ref([])
 const loading = ref(false)
 const error = ref('')
 let request = 0
+const inputId = useId()
+const picker = ref(null)
+// 저장돼 있던 도시가 현재 목록에 없어도 이름이 계속 보이게 한다.
+const initial = city.value
+const choices = computed(() => !initial || initial.country_code !== country.value
+  || cities.value.some(({ id }) => id === initial.id) ? cities.value : [initial, ...cities.value])
 
 async function load() {
   const id = ++request
@@ -31,10 +38,11 @@ async function load() {
   }
 }
 
-function chooseCity(event) {
-  const id = Number(event.target.value)
-  city.value = cities.value.find((item) => item.id === id) || null
+function chooseCity(value) {
+  city.value = choices.value.find((item) => String(item.id) === value) || null
 }
+
+defineExpose({ validate: () => picker.value?.validate() ?? true })
 
 watch(country, load, { immediate: true })
 </script>
@@ -46,12 +54,9 @@ watch(country, load, { immediate: true })
       <option v-if="!countries.length" value="">선택 가능한 국가 없음</option>
       <option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option>
     </select>
-    <select class="form-select" :aria-label="label" :value="city?.id ?? ''"
-      :disabled="disabled || loading" @change="chooseCity">
-      <option value="">{{ loading ? '도시를 불러오는 중…' : cities.length ? '도시 선택' : '선택 가능한 도시 없음' }}</option>
-      <option v-if="city && !cities.some(({ id }) => id === city.id)" :value="city.id">{{ city.name_ko }}</option>
-      <option v-for="item in cities" :key="item.id" :value="item.id">{{ item.name_ko }}</option>
-    </select>
+    <CitySearchSelect :id="inputId" ref="picker" :model-value="city?.id ?? ''" :cities="choices" :label="label"
+      :loading="loading" :disabled="disabled || loading || !choices.length" all-label="" clear-on-type
+      :placeholder="choices.length ? '도시명 검색' : '선택 가능한 도시 없음'" @update:model-value="chooseCity" />
     <div v-if="error" class="small" role="alert">
       {{ error }}
       <button class="btn btn-outline-secondary btn-sm ms-1" type="button" :disabled="disabled" @click="load">다시 시도</button>
