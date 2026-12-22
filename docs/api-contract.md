@@ -358,3 +358,7 @@
 
 - `edits[]` 항목에 `remove: true`를 추가했다. `index` 또는 `itinerary_id`만 함께 보낸다. `remove`가 아니면 `day_index, sort_order, start, end`가 모두 필요하다.
 - 승인(`.../ai-proposals/{id}/approval/`)과 직접 수정(`ai/sessions/{id}/arrange/`)에 적용한다.
+
+## 2026-12-22 · 여행 생성의 통화 선택값
+
+- `POST /api/v1/trips/`의 `base_currency_code`는 선택값이다. 생략하면 회원 기본 통화, 없으면 첫 방문 도시 국가의 기본 통화를 저장한다. 응답에는 계속 포함한다.
