@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from common.dto import TransportOptionDTO
-from common.enums import CostBasis, CostType, ErrorCode, LocationType, Mode, VerificationStatus
+from common.enums import CostType, ErrorCode, LocationType, Mode, VerificationStatus
 from integrations.policies import DataUse, ProviderPolicy
 
 from .domestic import DomesticTransport, TAGO_ROUTES
@@ -16,7 +16,7 @@ TIMETABLE_PROVIDERS = {
     LocationType.TERMINAL: (Mode.BUS, ("TAGO_EXPRESS_BUS", "TAGO_INTERCITY_BUS")),
     LocationType.AIRPORT: (Mode.FLIGHT, ("TAGO_DOMESTIC_FLIGHT",)),
 }
-RANK_WEIGHTS = (Decimal("0.50"), Decimal("0.35"), Decimal("0.15"))
+RANK_WEIGHTS = (Decimal("0.75"), Decimal("0.25"))  # duration, transfers
 
 
 def eligible_providers(query, *, transit_provider="KAKAO_TRANSIT"):
@@ -54,7 +54,7 @@ def visible_option(candidate, option_id=None):
     option = candidate.option
     display_fields = (
         "distance_m", "duration_sec", "transfer_count", "includes_waiting", "time_type", "schedule",
-        "costs", "total_cost", "fuel_estimate", "verification_status", "expires_at",
+        "verification_status", "expires_at",
     )
     data = option.model_dump(mode="json", include=set(display_fields))
     projection = {name: data[name] for name in display_fields if candidate.policy.allows(name, DataUse.DISPLAY)}
@@ -67,7 +67,7 @@ def visible_option(candidate, option_id=None):
         "mode": option.mode, "requested_mode": option.requested_mode,
         "transport_service_type": option.transport_service_type, "fetched_at": option.fetched_at.isoformat(),
         "origin": {"name": option.origin.name}, "destination": {"name": option.destination.name},
-        "costs": projection.get("costs", []), "score": str(candidate.score) if candidate.score is not None else None,
+        "score": str(candidate.score) if candidate.score is not None else None,
         "selection_allowed": candidate.selection_allowed, "reasons": candidate.reasons,
     }
 
@@ -80,33 +80,10 @@ def route_cost(option):
     return None
 
 
-def same_currency_group_cost(cost, currency, party_size):
-    if cost is None or cost.amount is None or cost.currency_code != currency:
-        return None
-    if cost.cost_basis == CostBasis.GROUP and cost.party_size not in {None, party_size}:
-        return None
-    return group_amount(cost.amount, cost.cost_basis, party_size)
-
-
-def group_amount(amount, cost_basis, party_size):
-    if amount is None:
-        return None
-    if cost_basis == CostBasis.PER_PERSON:
-        return amount * party_size
-    if cost_basis == CostBasis.GROUP:
-        return amount
-    return None
-
-
 def evaluate(candidate, query):
     option, policy = candidate.option, candidate.policy
     duration = option.duration_sec if policy.allows("duration_sec", DataUse.CALCULATE) else None
     transfers = option.transfer_count if policy.allows("transfer_count", DataUse.CALCULATE) else None
-    cost_field = "total_cost" if option.total_cost is not None else "costs"
-    cost = None
-    if policy.allows(cost_field, DataUse.CALCULATE):
-        cost = same_currency_group_cost(route_cost(option), query.base_currency_code, query.party_size)
-
     if option.verification_status == VerificationStatus.UNSUPPORTED:
         return None
     if query.allowed_modes and option.mode not in query.allowed_modes:
@@ -114,13 +91,6 @@ def evaluate(candidate, query):
             return None
         candidate.reasons.append("WALK_ONLY")
         candidate.selection_allowed = False
-    if query.budget_is_hard_limit:
-        if cost is not None and cost > query.budget:
-            candidate.reasons.append("BUDGET_EXCEEDED")
-            return None
-        if cost is None:
-            candidate.reasons.append("BUDGET_UNVERIFIED")
-            candidate.selection_allowed = False
     if query.arrival_deadline is not None:
         arrival = None
         if option.schedule is not None and policy.allows("schedule.arrival_at", DataUse.CALCULATE):
@@ -141,7 +111,7 @@ def evaluate(candidate, query):
     if option.expires_at is not None and option.expires_at <= datetime.now(UTC):
         candidate.reasons.append("OPTION_EXPIRED")
         candidate.selection_allowed = False
-    metrics = duration, cost, transfers
+    metrics = duration, transfers
     if (not candidate.selection_allowed or option.verification_status == VerificationStatus.WALK_ONLY
             or None in metrics or option.includes_waiting is None):
         candidate.reasons.append("COMPARISON_UNAVAILABLE")
@@ -204,9 +174,7 @@ class SearchResult:
 
 
 def alternative_key(option):
-    cost = route_cost(option)
     return (option.mode, option.transport_service_type, option.duration_sec, option.transfer_count,
-            cost.amount if cost else None, cost.currency_code if cost else None, cost.cost_basis if cost else None,
             option.schedule.departure_at if option.schedule else None)
 
 
@@ -247,16 +215,12 @@ def search_routes(query, *, transport=None, provider_key=None):
             candidate = Candidate(key, option, policy)
             metrics = evaluate(candidate, query)
             if metrics is None:
-                if "BUDGET_EXCEEDED" in candidate.reasons:
-                    excluded.append({"mode": str(option.mode), "reason": "BUDGET_EXCEEDED"})
                 continue
             candidates.append(candidate)
             if metrics:
                 groups.setdefault(option.includes_waiting, []).append((candidate, metrics))
     ranked = rank(groups)
     unranked = [row for row in candidates if row.score is None]
-    if excluded:
-        warnings.append("BUDGET_LIMIT_EXCLUDED")
     if not candidates and non_failure:
         warnings.append("NO_COMPATIBLE_ROUTES")
     return SearchResult(ranked + unranked, ranked, list(dict.fromkeys(warnings)), errors,

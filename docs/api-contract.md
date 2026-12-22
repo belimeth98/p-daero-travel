@@ -301,3 +301,17 @@
 - 저장 시 방향을 바로잡고 긴 변 1600px 이하 WebP로 다시 인코딩해 위치 정보 등 원본 메타데이터를 남기지 않는다.
 
 - 작성자는 자기 글에 좋아요를 누를 수 없고(400), 과거에 저장된 본인 좋아요는 `like_count`에서 제외한다. 작성자의 `courses/{id}/copies/` 요청도 400이다.
+
+## 2026-12-22 · 예산·지출·요금 기능 제거
+
+제거 이유: API 정책에 따라 예산 저장 불가, 소비자의 불필요한 동작 증가.
+
+이 절이 위의 예산·지출·환율·요금·비용 관련 설명보다 우선한다. DB 테이블과 저장된 값은 유지하며 마이그레이션은 없다.
+
+- 삭제한 API: `trips/{tid}/expenses/`(목록·상세), `trips/{tid}/expense-summary/`, `exchange-rates/` (모두 404).
+- 여행 응답·입력에서 `budget`, `budget_is_hard_limit`을, 여행 설정에서 `default_budget`을 뺐다. 항공 일정의 `estimated_amount`, `currency_code`도 뺐다. 보내면 무시한다.
+- 저장 구간 응답에서 `amount`, `currency_code`, `cost_status`, `cost_basis`, `cost_components`, `fuel_estimate_inputs`를, `route-summary/`에서 `cost`를 뺐다.
+- 교통 검색 응답에서 `costs`, `total_cost`, `fuel_estimate`를 뺐다. `budget`, `budget_is_hard_limit`은 공통 DTO에는 남아 있지만 검색에서 사용하지 않는다. 추천 순위는 소요시간 0.75, 환승 0.25로 계산한다. 자동차 조회의 유가(오피넷) 조회와 연료비 계산을 삭제했다.
+- AI 제안 후보에서 `known_cost`, `currency_code`를 뺐고 `BUDGET_*`, `TOTAL_COST_UNVERIFIED` 판정을 하지 않는다. AI 상담에 예산을 보내지 않는다.
+- 관광지 응답에서 `price_info`, `price_source_url`, `price_checked_at`, `price_status`를 뺐다. `menu_info`, `website_url`은 유지한다.
+- 여행과 여행 설정의 `priority`에서 `COST`를 받지 않는다(400). 이미 저장된 `COST`는 응답에서 `BALANCED`로 보이며 DB 값은 유지한다.

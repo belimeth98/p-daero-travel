@@ -302,7 +302,6 @@ watch(() => props.trip.id, load, { immediate: true })
               <h3>초안을 확인하고 결정해요</h3>
               <p class="text-secondary">{{ isReplan ? '이미 지난 시각과 고정·완료 일정은 보호해요.' : '추천할 일정과 미확인 정보를 먼저 보여드릴게요.' }} 반영 버튼을 누르기 전에는 추천으로 여행을 변경하지 않아요.</p>
               <p v-if="!eligible" class="notice-panel">날짜가 있는 활성 여행에서 초안을 만들 수 있어요. <RouterLink :to="{ name: 'trip-edit', params: { id: trip.id } }">여행 정보 수정</RouterLink></p>
-              <p v-if="trip.budget_is_hard_limit" class="small text-secondary">이 여행의 필수 예산 상한은 유지돼요. 비용을 확인하지 못하면 승인이 제한될 수 있어요.</p>
               <button type="button" class="btn btn-guide-primary my-2" :disabled="pending || disabled || !eligible" @click="generate">{{ operation === 'generate' ? '초안을 만들고 있어요…' : proposal ? '새 초안 받기' : 'AI 일정 초안 받기' }}</button>
             </template>
             <template v-if="state.step === 0 || state.step === 1">

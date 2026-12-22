@@ -73,8 +73,7 @@ class EnrichmentTests(TestCase):
         existing.refresh_from_db()
         self.assertEqual(Favorite.objects.get().destination_id,existing.pk)
         self.assertEqual(existing.address,'기존 수동 주소')
-        self.assertEqual(public_place(existing)['price_info'],'8,000원')
-        self.assertEqual(public_place(existing)['price_status'],'PUBLISHED')
+        self.assertNotIn('price_info',public_place(existing))
 
     def test_whole_batch_is_validated_before_writing(self):
         for invalid in (self.candidate(external_id='bad'),self.candidate(website_url='javascript:alert(1)'),
@@ -86,9 +85,8 @@ class EnrichmentTests(TestCase):
     def test_unknown_price_is_null_and_metadata_respects_source_policy(self):
         self.run_import([self.candidate()])
         place=Destination.objects.get()
-        self.assertEqual(public_place(place)['price_status'],'UNKNOWN')
         place.details_provider='WIKIDATA';place.price_info='unapproved';place.menu_info='unapproved'
-        self.assertIsNone(public_place(place)['price_info'])
+        self.assertNotIn('price_info',public_place(place))
         self.assertIsNone(public_place(place)['menu_info'])
 
     def test_food_filter_and_profile_preference_are_available(self):

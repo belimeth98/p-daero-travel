@@ -155,16 +155,6 @@ class TripGuideTests(TripApiTestCase):
         self.assertEqual(self.generate(expected_revision=2, expected_plan_version=99).status_code, 409)
         self.assertFalse(AIProposal.objects.exists())
 
-    @patch("assistant.proposals.request_reply")
-    def test_hard_budget_still_blocks_unverified_cost(self, provider):
-        self.save(step=3)
-        Trip.objects.filter(pk=self.tid).update(budget="10000", budget_is_hard_limit=True)
-        provider.return_value = self.output()
-        response = self.generate()
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertFalse(response.data["proposal"]["candidates"][0]["selectable"])
-        self.assertIn("BUDGET_UNVERIFIED", response.data["proposal"]["candidates"][0]["issues"])
-
     def test_replan_protects_past_and_unknown_time_and_rejects_earlier_additions(self):
         trip = Trip.objects.get(pk=self.tid)
         item = Itinerary.objects.create(trip=trip, city=self.seoul, title="이전 일정", day_index=1,

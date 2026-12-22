@@ -48,8 +48,6 @@ const flightFields = reactive({
   departure_airport: original?.departure_airport ?? '',
   arrival_airport: original?.arrival_airport ?? '',
   flight_number: original?.flight_number ?? '',
-  estimated_amount: original?.estimated_amount ?? '',
-  currency_code: original?.currency_code ?? '',
 })
 const impliedEnd = computed(() => !props.flight && draft.local_start_time && !draft.local_end_time
   && Number(draft.end_day_index) === Number(draft.day_index) ? defaultEndTime(draft.local_start_time) : null)
@@ -84,9 +82,6 @@ const flightCities = computed(() => {
 const departureZone = computed(() => visit.value?.timezone ?? (cityId.value === original?.city_id ? original?.start_timezone : ''))
 const arrivalZone = computed(() => flightCities.value.find(({ id }) => id === flightFields.arrival_city_id)?.timezone
   ?? (flightFields.arrival_city_id === original?.arrival_city_id ? original?.end_timezone : ''))
-const currencies = ref([])
-const currencyError = ref('')
-const loadingCurrencies = ref(false)
 const pagePlace = computed(() => places.value.find(({ id }) => id === destinationId.value))
 const linkedPlace = computed(() => pagePlace.value
   ?? (selectedPlace.value?.id === destinationId.value ? selectedPlace.value : null))
@@ -107,8 +102,6 @@ const changes = computed(() => {
       departure_airport: flightFields.departure_airport.trim(),
       arrival_airport: flightFields.arrival_airport.trim(),
       flight_number: optional(flightFields.flight_number.trim()),
-      estimated_amount: optional(flightFields.estimated_amount),
-      currency_code: optional(flightFields.currency_code),
     } : { destination_id: destinationId.value }),
     trip_city_id: typeof visitId === 'number' ? visitId : null,
     private_note: optional(values.private_note),
@@ -155,20 +148,7 @@ function resetPlaceSearch() {
   searchingPlaces.value = false; searchedPlaces.value = false; placeError.value = ''
 }
 
-async function loadCurrencies() {
-  if (!props.flight || loadingCurrencies.value) return
-  loadingCurrencies.value = true
-  currencyError.value = ''
-  try {
-    currencies.value = await allRows('currencies/')
-  } catch (e) {
-    currencyError.value = tripError(e)
-  } finally {
-    loadingCurrencies.value = false
-  }
-}
 onMounted(() => {
-  loadCurrencies()
   loadLinkedPlace()
 })
 
@@ -386,23 +366,6 @@ function submit() {
           </label>
         </div>
       </details>
-      <div v-if="flight" class="row g-2">
-        <label class="col-6">전체 인원 예상 항공비 (선택)
-          <input v-model.trim="flightFields.estimated_amount" class="form-control" inputmode="decimal"
-            pattern="[0-9]+([.][0-9]{1,4})?" />
-        </label>
-        <label class="col-6">비용 통화
-          <select v-model="flightFields.currency_code" class="form-select" :required="!!flightFields.estimated_amount">
-            <option value="">{{ loadingCurrencies ? '불러오는 중…' : '선택 안 함' }}</option>
-            <option v-if="flightFields.currency_code && !currencies.some(({ code }) => code === flightFields.currency_code)"
-              :value="flightFields.currency_code">{{ flightFields.currency_code }}</option>
-            <option v-for="currency in currencies" :key="currency.code" :value="currency.code">{{ currency.code }}</option>
-          </select>
-        </label>
-        <p v-if="currencyError" class="small text-danger mb-0" role="alert">{{ currencyError }}
-          <button class="btn btn-outline-secondary btn-sm" type="button" @click="loadCurrencies">다시 시도</button>
-        </p>
-      </div>
       <div v-if="advanced" class="row g-2">
         <label class="col-6">일차 내 순서
           <input v-model="draft.sort_order" class="form-control" type="number" min="1" max="2147483647" required />

@@ -71,7 +71,7 @@ class ProposalGenerationTests(ProposalApiTestCase):
         self.assertEqual(Itinerary.objects.filter(trip_id=self.tid).count(), 1)
         self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
 
-    def test_rejects_unknown_locations_and_fixed_changes_and_flags_hard_budget(self):
+    def test_rejects_unknown_locations_and_fixed_changes_and_ignores_budget(self):
         self.itinerary(is_fixed=True)
         response = self.propose([
             {"changes": [self.add(ref="D99")]},
@@ -79,9 +79,8 @@ class ProposalGenerationTests(ProposalApiTestCase):
             {"changes": [self.add()]},
         ], constraints={"budget": "0"})
         self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["status"], "REJECTED")
-        self.assertEqual([row["issues"][0] for row in response.data["candidates"]],
-                         ["UNKNOWN_REFERENCE", "ITINERARY_PROTECTED", "BUDGET_UNVERIFIED"])
+        self.assertEqual([row["issues"][:1] for row in response.data["candidates"]],
+                         [["UNKNOWN_REFERENCE"], ["ITINERARY_PROTECTED"], []])
 
     def test_invalid_time_and_missing_required_destination_are_not_selectable(self):
         required = Destination.objects.create(provider="TOURAPI", external_id="other", city=self.seoul, name="필수 장소")
@@ -277,8 +276,7 @@ class ProposalApprovalTests(ProposalApiTestCase):
             unaffected = save(search(middle, third, 2, departure_at=NOW.isoformat()), 3)
             old_selection = search(first, middle, 3)
             before = self.client.get(summary_url).data
-            self.assertEqual((before["stale_count"], before["cost"]["known_count"], before["cost"]["subtotal"]),
-                             (0, 2, "100.0000"))
+            self.assertEqual(before["stale_count"], 0)
 
             proposal_id = self.proposal_id([{"changes": [
                 {"action": "MOVE", "ref": "I1", "day_index": 1, "sort_order": 1, "start": "09:00", "end": "10:00"},
@@ -293,20 +291,16 @@ class ProposalApprovalTests(ProposalApiTestCase):
                              [(affected["id"], "STALE"), (unaffected["id"], "VALID")])
             summary = self.client.get(summary_url).data
             self.assertEqual((summary["stale_count"], summary["missing_count"]), (1, 0))
-            self.assertEqual((summary["cost"]["known_count"], summary["cost"]["unknown_count"],
-                              summary["cost"]["subtotal"]), (1, 1, "0.0000"))
 
             self.assertEqual(self.client.put(selection_url, old_selection, format="json").status_code, 409)
             reused = self.client.put(selection_url, {**old_selection, "expected_plan_version": 4}, format="json")
             self.assertEqual(reused.status_code, 409)
             refreshed = save(search(first, middle, 4), 5)
 
-        self.assertEqual((refreshed["id"], refreshed["status"], refreshed["amount"]),
-                         (affected["id"], "VALID", "250.0000"))
+        self.assertEqual((refreshed["id"], refreshed["status"]), (affected["id"], "VALID"))
         self.assertEqual(adapter.search.call_args.args[1].departure_at, NOW + timedelta(hours=1))
         after = self.client.get(summary_url).data
         self.assertEqual((after["plan_version"], after["stale_count"], after["missing_count"]), (5, 0, 0))
-        self.assertEqual((after["cost"]["known_count"], after["cost"]["subtotal"]), (2, "250.0000"))
         self.assertFalse(self.client.get(self.trip_url(self.trip)).data["routes_need_recalculation"])
         saved_routes = self.client.get(list_url).data["results"]
         self.assertEqual(saved_routes[1], {key: value for key, value in unaffected.items() if key != "plan_version"})

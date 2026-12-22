@@ -21,7 +21,6 @@ class TaxiTransportTests(SimpleTestCase):
         client = Mock()
         client.request.return_value = payload()
         service = DomesticTransport(env={"KAKAO_REST_API_KEY": "synthetic"}, client=client)
-        service.fuel_prices.fetch = Mock(side_effect=AssertionError("Taxi must not fetch fuel prices"))
         query = route_query(allowed_modes=["TAXI"], party_size=3)
         result = service.search("KAKAO_TAXI", query)
         self.assertTrue(result.ok, result.error)
@@ -32,7 +31,6 @@ class TaxiTransportTests(SimpleTestCase):
         self.assertEqual(option.costs[0].price_kind, "ESTIMATE")
         self.assertIsNone(option.fuel_estimate)
         self.assertIsNone(option.total_cost)
-        service.fuel_prices.fetch.assert_not_called()
         client.request.assert_called_once()
         self.assertEqual(client.request.call_args.args[0], KakaoTaxiAdapter.url)
         self.assertNotIn("fuel", str(client.request.call_args.kwargs["params"]))
@@ -52,19 +50,16 @@ class TaxiTransportTests(SimpleTestCase):
         client.request.return_value = payload(taxi=-1)
         self.assertEqual(adapter.fetch(query).error.code, "INVALID_RESPONSE")
 
-    def test_taxi_route_projection_budget_and_policy(self):
+    def test_taxi_route_projection_and_policy(self):
         client = Mock()
         client.request.return_value = payload()
         service = DomesticTransport(env={"KAKAO_REST_API_KEY": "synthetic"}, client=client)
-        service.fuel_prices.fetch = Mock(side_effect=AssertionError("Unexpected fuel lookup"))
-        query = route_query(allowed_modes=["TAXI"], party_size=3, budget="8000", budget_is_hard_limit=True)
+        query = route_query(allowed_modes=["TAXI"], party_size=3)
         result = search_routes(query, transport=service).response()
         self.assertEqual(len(result["options"]), 1)
         self.assertEqual(result["options"][0]["mode"], "TAXI")
-        self.assertEqual(result["options"][0]["costs"][0]["amount"], "8000")
+        self.assertNotIn("costs", result["options"][0])
         self.assertNotIn("fuel_estimate", result["options"][0])
         self.assertNotIn("total_cost", result["options"][0])
-        query = route_query(allowed_modes=["TAXI"], budget="7999", budget_is_hard_limit=True)
-        self.assertEqual(search_routes(query, transport=service).response()["options"], [])
         for use in (DataUse.PERSIST, DataUse.CACHE, DataUse.AI_EXPORT):
             self.assertFalse(ROAD_POLICIES["KAKAO_TAXI"].allows("costs", use, ttl_seconds=60))

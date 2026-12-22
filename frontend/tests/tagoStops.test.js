@@ -6,7 +6,7 @@ import { buildTransportQuery } from '../src/api/transport.js'
 const point = () => selectAddress({}, { name: '선택한 건물', address: '경기 테스트로 1', coordinate: { latitude: 37.3, longitude: 127 } })
 const stop = { name: '수원', external_id: 'NAT_TEST1', service_provider: 'TAGO_TRAIN', address: '경기 수원시' }
 const draft = (from, to) => ({ kind: 'timetable', timetableMode: 'RAIL', departure: '2027-01-05T09:00',
-  origin: from, destination: to, party: 2, budget: '', hardLimit: false })
+  origin: from, destination: to, party: 2 })
 
 test('주소에서 자동 선택한 공식 역 코드와 이름으로 시간표를 요청한다', () => {
   const from = selectTimetableStop(point(), stop, 'RAIL')

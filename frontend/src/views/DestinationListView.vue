@@ -198,15 +198,13 @@ onMounted(async () => {
         <DestinationImage v-if="!place.unavailable" :place="place" /><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
         <p v-if="place.description" class="destination-summary small text-secondary">{{ place.description }}</p>
         <p class="text-secondary small mb-2">{{ place.city_name }}</p><p class="small">{{ place.address || '주소 정보가 없어요.' }}</p>
-        <p v-if="place.price_info" class="small mb-2">공개 요금 · {{ place.price_info.slice(0, 90) }}{{ place.price_info.length > 90 ? '…' : '' }}</p>
         <p v-if="place.menu_info" class="small text-secondary">메뉴 · {{ place.menu_info.slice(0, 80) }}{{ place.menu_info.length > 80 ? '…' : '' }}</p>
-        <div v-if="!place.unavailable && (!place.description || !place.price_info)" class="place-information-status" aria-label="정보 확인 상태">
-          <span v-if="!place.description">소개 준비 중</span><span v-if="!place.price_info">요금 미확인</span>
+        <div v-if="!place.unavailable && !place.description" class="place-information-status" aria-label="정보 확인 상태">
+          <span>소개 준비 중</span>
         </div>
         <p v-for="reason in place.reasons || []" :key="reason" class="recommendation-reason">{{ reason }}</p>
         <p v-if="place.attribution" class="small text-secondary mt-auto mb-0">출처 · {{ place.attribution }}</p>
       </article></div></div>
-      <p class="small text-secondary mt-3 mb-0">요금 미확인은 무료라는 뜻이 아니에요. 요금·영업 여부는 방문 전에 확인해 주세요.</p>
       <nav v-if="mode !== 'recommendations'" class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-4" aria-label="검색 결과 페이지">
         <button class="btn btn-outline-secondary" :disabled="page <= 1" @click="goPage(-1)">이전</button>
         <template v-for="(number, index) in pageNumbers(page, lastPage)" :key="number || `gap-${index}`">

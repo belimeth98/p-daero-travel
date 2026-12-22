@@ -239,7 +239,7 @@ watch(() => props.trip.id, load, { immediate: true })
         <ApiNotice :loading="loading" :error="loading ? '' : (session ? '' : error)" @retry="load" />
         <div v-if="!loading && !session" class="consult-empty">
           <p v-if="replan" class="mb-3">일정이 밀렸거나 계획이 달라졌다면 AI와 대화하며 남은 일정을 어떻게 바꿀지 정해 보세요. 이미 지난 일정과 고정 일정은 바뀌지 않아요.</p>
-          <p v-else class="mb-3">AI와 대화하며 걷는 정도, 가고 싶은 장소, 식사 시간 같은 조건을 정해 보세요. 등록한 도시·날짜·인원·예산은 다시 묻지 않아요.</p>
+          <p v-else class="mb-3">AI와 대화하며 걷는 정도, 가고 싶은 장소, 식사 시간 같은 조건을 정해 보세요. 등록한 도시·날짜·인원은 다시 묻지 않아요.</p>
           <button type="button" class="btn btn-guide-primary" :disabled="locked" @click="begin">{{ operation === 'start' ? '준비하고 있어요…' : 'AI와 상담 시작하기' }}</button>
         </div>
 

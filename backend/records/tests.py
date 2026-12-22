@@ -7,8 +7,8 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
 from destinations.models import City, Destination
-from trips.models import FlightSchedule, Trip, Itinerary
-from .models import Expense, VisitRecord
+from trips.models import Trip, Itinerary
+from .models import VisitRecord
 
 
 class RecordsTests(APITestCase):
@@ -20,13 +20,11 @@ class RecordsTests(APITestCase):
         cls.other = get_user_model().objects.create_user(username="test-other", nickname="다른회원")
         cls.city = City.objects.create(country_id="KR", city_key="test", name_ko="테스트", timezone="Asia/Seoul")
         cls.trip = Trip.objects.create(user=cls.user, title="합성 여행", duration_days=2,
-                                       budget="10000", base_currency_id="KRW")
+                                       base_currency_id="KRW")
         cls.item = Itinerary.objects.create(trip=cls.trip, city=cls.city, title="합성 일정", day_index=1,
             end_day_index=1, sort_order=1, start_timezone="Asia/Seoul", end_timezone="Asia/Seoul")
         cls.root = f"/api/v1/trips/{cls.trip.pk}/"
-        cls.expenses = cls.root + "expenses/"
         cls.visits = cls.root + "visits/"
-        cls.food = dict(label="점심", category="FOOD", spent_on="2026-01-01", amount="2.50", currency_code="USD")
         cls.visit = dict(place_label="합성 장소", city_id=cls.city.pk, visited_at="2026-01-01T12:00",
                          timezone="Asia/Seoul", itinerary_id=cls.item.pk)
 
@@ -65,88 +63,16 @@ class RecordsTests(APITestCase):
 
     def test_owner_and_itinerary(self):
         self.client.force_authenticate(self.other)
-        for url in [self.expenses, self.visits, self.root + "expense-summary/"]:
-            self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(self.visits).status_code, 404)
         own = Trip.objects.create(user=self.other, title="다른 여행", duration_days=1, base_currency_id="USD")
-        for slug, body in (("expenses", self.food), ("visits", self.visit)):
-            response = self.client.post(f"/api/v1/trips/{own.pk}/{slug}/",
-                                        dict(body, itinerary_id=self.item.pk), format="json")
-            self.assertEqual(response.status_code, 400)
-
-    def test_partial_total_manual_rate_rounding_and_delete(self):
-        summary = self.root + "expense-summary/"
-        a = self.client.post(self.expenses, dict(self.food, amount="100", currency_code="KRW"), format="json")
-        self.assertEqual(a.data["rate_source"], "SAME_CURRENCY")
-        b = self.client.post(self.expenses, self.food, format="json")
-        partial = self.client.get(summary).data
-        self.assertEqual(partial["unconverted_items"], [b.data["id"]])
-        self.assertIsNone(partial["remaining"])
-        url = self.expenses + str(b.data["id"]) + "/"
-        fixed = self.client.patch(url, {"manual_rate": "1301"}, format="json")
-        self.assertEqual(fixed.data["converted_amount"], "3253.0000")
-        self.assertEqual(self.client.get(summary).data["remaining"], "6647.0000")
-        self.client.patch(url, {"note": "수정"}, format="json")
-        self.assertEqual(self.client.get(url).data["rate_source"], "MANUAL")
-        self.assertEqual(self.client.patch(url, {"manual_rate": None}, format="json").data["converted_amount"], None)
-        self.assertEqual(self.client.delete(url).status_code, 204)
-        self.assertEqual(self.client.get(summary).data["actual_total"], "100.0000")
-
-    def test_currency_lock_and_version(self):
-        body = dict(self.food, expected_plan_version=1)
-        self.assertEqual(self.client.post(self.expenses, body, format="json").status_code, 201)
-        self.assertEqual(self.client.post(self.expenses, body, format="json").status_code, 409)
-        result = self.client.patch(self.root, {"base_currency_code": "USD", "expected_plan_version": 2}, format="json")
-        self.assertEqual(result.status_code, 400)
-        self.trip.refresh_from_db()
-        self.assertEqual(self.trip.plan_version, 2)
-        self.assertEqual(self.trip.base_currency_id, "KRW")
-
-    def test_reject_invalid_money(self):
-        for change in ({"amount": "-1"}, {"currency_code": "KRW"}, {"manual_rate": 0},
-                       {"amount": "2.555"}, {"converted_amount": "0"}, {"manual_rate": "invalid"},
-                       {"amount": "99999999999999.99"}):
-            self.assertEqual(self.client.post(self.expenses, {**self.food, **change}, format="json").status_code, 400)
-        self.assertFalse(Expense.objects.exists())
+        response = self.client.post(f"/api/v1/trips/{own.pk}/visits/",
+                                    dict(self.visit, itinerary_id=self.item.pk), format="json")
+        self.assertEqual(response.status_code, 400)
 
     def test_dst_gap_and_future(self):
         for instant in ("2025-03-09T02:30", "2025-11-02T01:30", "2099-03-01T12:00"):
             data = dict(self.visit, visited_at=instant, timezone="America/New_York")
             self.assertEqual(self.client.post(self.visits, data, format="json").status_code, 400)
-
-    def test_period_matches_list_summary_and_rejects_reversed_dates(self):
-        for day in ("2026-01-01", "2026-01-02", "2026-01-03"):
-            body = dict(self.food, spent_on=day, amount="5", currency_code="KRW")
-            self.client.post(self.expenses, body, format="json")
-        summary = self.root + "expense-summary/"
-        filters = {"start_date": "2026-01-01", "end_date": "2026-01-02"}
-        self.assertEqual(self.client.get(self.expenses, filters).data["count"], 2)
-        response = self.client.get(summary, filters)
-        self.assertEqual(response.data["actual_total"], "10.0000")
-        self.assertIsNone(response.data["remaining"])
-        self.assertEqual(self.client.get(summary).data["remaining"], "9985.0000")
-        for url in (self.expenses, summary):
-            self.assertEqual(self.client.get(url, dict(filters, start_date="2026-01-03")).status_code, 400)
-
-    def test_flight_total_is_group_cost_and_never_actual(self):
-        self.trip.party_size = 3
-        self.trip.save()
-        self.item.kind = "FLIGHT"
-        self.item.save()
-        flight = FlightSchedule.objects.create(itinerary=self.item, arrival_city=self.city,
-            departure_airport="AAA", arrival_airport="BBB", estimated_amount="7500", currency_id="KRW")
-        summary = self.root + "expense-summary/"
-        result = self.client.get(summary).data
-        self.assertEqual(result["estimated_total"], "7500.0000")
-        self.assertEqual(result["actual_total"], "0.0000")
-        self.assertEqual(result["remaining"], "10000.0000")
-        flight.currency_id = "USD"
-        flight.save()
-        result = self.client.get(summary).data
-        self.assertIsNone(result["estimated_total"])
-        self.assertEqual(result["flight_unknown_count"], 1)
-        self.item.status = "CANCELLED"
-        self.item.save()
-        self.assertEqual(self.client.get(summary).data["flight_unknown_count"], 0)
 
     def test_recommendations_private_distinct_and_reversible(self):
         places = [Destination.objects.create(provider="TOURAPI", city=self.city, external_id=str(i),
@@ -206,18 +132,3 @@ class RecordsTests(APITestCase):
         self.assertEqual(self.client.get(url, {"day_index": 3}).status_code, 400)
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.get(url).status_code, 404)
-
-    @patch("records.rates.JsonClient.request")
-    def test_reference_only(self, lookup):
-        url = "/api/v1/exchange-rates/"
-        params = dict(from_currency="USD", to_currency="USD", requested_date="2026-01-10")
-        self.assertEqual(self.client.get(url, params).data["rate"], "1")
-        lookup.assert_not_called()
-        params["to_currency"] = "KRW"
-        lookup.return_value = dict(date="2026-01-09", base="USD", quote="KRW", rate=1234.56)
-        result = self.client.get(url, params)
-        self.assertEqual(result.data["rate_date"], "2026-01-09")
-        self.assertFalse(result.data["can_persist"])
-        self.assertIn("no-store", result["Cache-Control"])
-        lookup.return_value["base"] = "JPY"
-        self.assertFalse(self.client.get(url, params).data["available"])

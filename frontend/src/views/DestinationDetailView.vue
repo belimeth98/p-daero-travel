@@ -64,15 +64,11 @@ watch(() => route.params.id, load, { immediate: true })
       </section>
       <p class="text-secondary mt-3">{{ place.address || '주소 정보가 없어요.' }}</p>
       <dl class="row mt-4"><dt class="col-sm-3">자료 출처</dt><dd class="col-sm-9"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ place.attribution }}</a></dd><dt class="col-sm-3">정보 확인일</dt><dd class="col-sm-9">{{ place.fetched_at ? new Date(place.fetched_at).toLocaleDateString('ko-KR') : '확인일 정보 없음' }}</dd></dl>
-      <section class="border rounded-3 p-3 my-4" aria-label="메뉴와 가격 정보">
-        <h2 class="h5">{{ place.category_code === 'FOOD' ? '메뉴와 가격' : '이용 요금' }}</h2>
-        <p v-if="place.menu_info" class="mt-3"><strong>메뉴</strong><br>{{ place.menu_info }}</p>
-        <p v-if="place.price_info" class="mt-3" style="white-space: pre-line">{{ place.price_info }}</p>
-        <p v-else class="text-secondary mt-3">가격 미확인 · {{ place.category_code === 'FOOD' ? '메뉴별 가격은 음식점에 확인해 주세요.' : '이용 요금은 시설의 공식 안내를 확인해 주세요.' }}</p>
-        <p v-if="place.price_checked_at" class="small text-secondary mb-2">정보 조회일 · {{ new Date(place.price_checked_at).toLocaleDateString('ko-KR') }}</p>
-        <a v-if="place.price_source_url" :href="place.price_source_url" target="_blank" rel="noopener noreferrer" class="small">메뉴·요금 자료 출처</a>
-        <a v-if="place.website_url" :href="place.website_url" target="_blank" rel="noopener noreferrer" class="small ms-3">공식 사이트</a>
-        <p class="small text-secondary mt-3 mb-0">공개 요금은 인원·메뉴·이용 조건에 따라 달라질 수 있으며, 여행 예산에 자동 합산되지 않습니다. 운영시간과 최신 요금은 방문 전에 확인해 주세요.</p>
+      <section v-if="place.menu_info || place.website_url" class="border rounded-3 p-3 my-4" aria-label="이용 정보">
+        <h2 class="h5">{{ place.menu_info ? '메뉴' : '이용 정보' }}</h2>
+        <p v-if="place.menu_info" class="mt-3">{{ place.menu_info }}</p>
+        <a v-if="place.website_url" :href="place.website_url" target="_blank" rel="noopener noreferrer" class="small">공식 사이트</a>
+        <p class="small text-secondary mt-3 mb-0">운영시간은 방문 전에 확인해 주세요.</p>
       </section>
       <p v-if="actionError" class="text-danger" role="alert">{{ actionError }}
         <RouterLink v-if="loginRequired" :to="{ name: 'login', query: { next: route.path } }">로그인</RouterLink>

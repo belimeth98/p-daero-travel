@@ -1,10 +1,8 @@
-from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
-from destinations.models import Currency
 from transport.segments import invalidate_segments
 
 from .itineraries import ItinerarySerializer, ItineraryView, require_deletion_confirmation
@@ -19,16 +17,12 @@ class FlightSerializer(ItinerarySerializer):
     departure_airport = serializers.CharField(source="flight.departure_airport", max_length=150)
     arrival_airport = serializers.CharField(source="flight.arrival_airport", max_length=150)
     flight_number = serializers.CharField(source="flight.flight_number", max_length=20, required=False, allow_null=True)
-    estimated_amount = serializers.DecimalField(source="flight.estimated_amount", max_digits=18, decimal_places=4,
-                                                min_value=Decimal("0"), required=False, allow_null=True)
-    currency_code = serializers.PrimaryKeyRelatedField(source="flight.currency", queryset=Currency.objects.all(),
-                                                       required=False, allow_null=True)
     duration_seconds = serializers.SerializerMethodField()
 
     class Meta(ItinerarySerializer.Meta):
         fields = [field for field in ItinerarySerializer.Meta.fields if field not in {"destination_id", "flight_id"}] + [
             "itinerary_id", "arrival_city_id", "departure_airport", "arrival_airport", "flight_number",
-            "estimated_amount", "currency_code", "duration_seconds",
+            "duration_seconds",
         ]
 
     def to_representation(self, instance):
@@ -53,10 +47,6 @@ class FlightSerializer(ItinerarySerializer):
             raise serializers.ValidationError({"arrival_city_id": "출발지와 다른 국가의 도착 도시를 선택해 주세요."})
         if arrival_city.pk != trip.departure_city_id and not trip.cities.filter(city=arrival_city).exists():
             raise serializers.ValidationError({"arrival_city_id": "여행의 방문 도시 또는 출발 도시를 선택해 주세요."})
-        amount = flight.get("estimated_amount", getattr(previous_flight, "estimated_amount", None))
-        currency = flight.get("currency", getattr(previous_flight, "currency", None))
-        if amount is not None and currency is None:
-            raise serializers.ValidationError({"currency_code": "예상 비용의 통화를 선택해 주세요."})
         if current is None:
             default_title = f'{flight["departure_airport"]} → {flight["arrival_airport"]}'
             attrs.setdefault("title", default_title[:Itinerary._meta.get_field("title").max_length])

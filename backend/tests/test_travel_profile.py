@@ -47,7 +47,6 @@ class TravelProfileTests(TestCase):
             "priority": "BALANCED",
             "departure_country_code": None,
             "base_currency_code": "KRW",
-            "default_budget": None,
             "fuel_efficiency_km_per_l": "12.000",
             "fuel_type": "GASOLINE",
         })
@@ -62,7 +61,6 @@ class TravelProfileTests(TestCase):
             "priority": "TIME",
             "departure_country_code": "KR",
             "base_currency_code": "JPY",
-            "default_budget": "120000.5",
             "fuel_efficiency_km_per_l": "13.75",
             "fuel_type": "DIESEL",
         }, self.csrf_token(), url=f"{self.url}?user_id={self.other.pk}")
@@ -74,7 +72,6 @@ class TravelProfileTests(TestCase):
             "priority": "TIME",
             "departure_country_code": "KR",
             "base_currency_code": "JPY",
-            "default_budget": "120000.5000",
             "fuel_efficiency_km_per_l": "13.750",
             "fuel_type": "DIESEL",
         })
@@ -85,20 +82,18 @@ class TravelProfileTests(TestCase):
 
     def test_partial_patch_can_clear_optional_values_and_preserves_other_fields(self):
         profile = TravelProfile.objects.create(
-            user=self.user, departure_country_id="JP", default_budget="40", priority="COST",
+            user=self.user, departure_country_id="JP", priority="COMFORT",
         )
         self.client.force_login(self.user)
         response = self.patch_profile({
-            "departure_country_code": None, "default_budget": None, "preferred_modes": ["BUS"],
+            "departure_country_code": None, "preferred_modes": ["BUS"],
         }, self.csrf_token())
 
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.json()["departure_country_code"])
-        self.assertIsNone(response.json()["default_budget"])
-        self.assertEqual(response.json()["priority"], "COST")
+        self.assertEqual(response.json()["priority"], "COMFORT")
         self.assertEqual(response.json()["base_currency_code"], "KRW")
         profile.refresh_from_db()
-        self.assertIsNone(profile.default_budget)
         self.assertEqual(profile.preferred_modes, ["BUS"])
         self.assertEqual(TravelProfile.objects.count(), 1)
 
@@ -125,14 +120,22 @@ class TravelProfileTests(TestCase):
                 )
         self.assertFalse(TravelProfile.objects.exists())
 
-    def test_patch_rejects_invalid_choices_amounts_and_lists_without_partial_changes(self):
+    def test_cost_priority_is_rejected_and_stored_value_reads_as_balanced(self):
         profile = TravelProfile.objects.create(user=self.user, priority="COST")
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(self.url).json()["priority"], "BALANCED")
+        self.assertEqual(self.patch_profile({"priority": "COST"}, self.csrf_token()).status_code, 400)
+        profile.refresh_from_db()
+        self.assertEqual(profile.priority, "COST")
+
+    def test_patch_rejects_invalid_choices_amounts_and_lists_without_partial_changes(self):
+        profile = TravelProfile.objects.create(user=self.user, priority="COMFORT")
         self.client.force_login(self.user)
         token = self.csrf_token()
         invalid_inputs = [
             {"preferred_categories": ["UNKNOWN"], "preferred_modes": ["HOVERCRAFT"],
-             "default_budget": "-1", "fuel_efficiency_km_per_l": "0"},
-            {"preferred_modes": "RAIL", "fuel_type": "KEROSENE", "default_budget": "0.00001"},
+             "fuel_efficiency_km_per_l": "0"},
+            {"preferred_modes": "RAIL", "fuel_type": "KEROSENE"},
             {"priority": "FASTEST", "base_currency_code": None, "fuel_efficiency_km_per_l": "0.0001"},
         ]
         for payload in invalid_inputs:
@@ -142,13 +145,13 @@ class TravelProfileTests(TestCase):
                 self.assertEqual(set(response.json()["error"]["fields"]), set(payload))
 
         profile.refresh_from_db()
-        self.assertEqual(profile.priority, "COST")
+        self.assertEqual(profile.priority, "COMFORT")
         self.assertEqual(profile.preferred_modes, [])
 
     def test_patch_rejects_owner_and_read_only_fields(self):
         self.client.force_login(self.user)
         response = self.patch_profile(
-            {"user_id": self.other.pk, "id": 1, "updated_at": "2026-12-11T00:00:00Z", "priority": "COST"},
+            {"user_id": self.other.pk, "id": 1, "updated_at": "2026-12-11T00:00:00Z", "priority": "COMFORT"},
             self.csrf_token(),
         )
         self.assertEqual(response.status_code, 400)
@@ -157,7 +160,7 @@ class TravelProfileTests(TestCase):
 
     def test_profile_requires_an_active_session(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
-        self.assertEqual(self.patch_profile({"priority": "COST"}, self.csrf_token()).status_code, 401)
+        self.assertEqual(self.patch_profile({"priority": "COMFORT"}, self.csrf_token()).status_code, 401)
         self.client.force_login(self.user)
         User.objects.filter(pk=self.user.pk).update(is_active=False)
         self.assertEqual(self.client.get(self.url).status_code, 401)
@@ -165,7 +168,7 @@ class TravelProfileTests(TestCase):
 
     def test_patch_requires_csrf_and_put_is_not_supported(self):
         self.client.force_login(self.user)
-        response = self.client.patch(self.url, {"priority": "COST"}, format="json")
+        response = self.client.patch(self.url, {"priority": "COMFORT"}, format="json")
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["error"]["code"], "CSRF_FAILED")
         response = self.client.put(self.url, {}, format="json", HTTP_X_CSRFTOKEN=self.csrf_token())
@@ -176,12 +179,12 @@ class TravelProfileTests(TestCase):
         Currency.objects.filter(pk="KRW").update(is_active=False)
         self.client.force_login(self.user)
         token = self.csrf_token()
-        response = self.patch_profile({"priority": "COST"}, token)
+        response = self.patch_profile({"priority": "COMFORT"}, token)
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"]["code"], "SERVICE_UNAVAILABLE")
         self.assertFalse(TravelProfile.objects.exists())
 
-        response = self.patch_profile({"priority": "COST", "base_currency_code": "JPY"}, token)
+        response = self.patch_profile({"priority": "COMFORT", "base_currency_code": "JPY"}, token)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["base_currency_code"], "JPY")
 

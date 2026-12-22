@@ -123,7 +123,6 @@ watch(root, load, { immediate: true })
       <div><h1>방문 기록</h1><p>{{ trip?.title }} · 실제로 다녀온 장소를 기록해 보세요.</p></div>
       <nav class="d-flex gap-2">
         <RouterLink class="btn btn-outline-secondary" :to="'/' + root">여행 일정</RouterLink>
-        <RouterLink class="btn btn-outline-secondary" :to="'/' + root + 'expenses'">예산·지출</RouterLink>
       </nav>
     </header>
     <ApiNotice :loading="loading" :error="error" @retry="load" />

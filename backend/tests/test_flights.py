@@ -38,7 +38,7 @@ class ManualFlightTests(TripApiTestCase):
         }, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         self.assertIsNone(response.data["flight_id"])
-        response = self.create_flight(estimated_amount="0", currency_code="JPY", expected_plan_version=2)
+        response = self.create_flight(expected_plan_version=2)
         self.assertEqual(response.status_code, 201, response.data)
         data = response.json()
         self.assertEqual(data["kind"], "FLIGHT")
@@ -50,8 +50,6 @@ class ManualFlightTests(TripApiTestCase):
         self.assertEqual(data["start_at"], "2027-01-05T15:30:00Z")
         self.assertEqual(data["end_at"], "2027-01-05T20:30:00Z")
         self.assertEqual(data["duration_seconds"], 18000)
-        self.assertEqual(data["estimated_amount"], "0.0000")
-        self.assertEqual(data["currency_code"], "JPY")
         self.assertEqual(data["plan_version"], 3)
         self.assertNotEqual(data["id"], data["itinerary_id"])
         self.assertEqual(self.client.get(items_url).data["results"][1]["flight_id"], data["id"])
@@ -70,7 +68,6 @@ class ManualFlightTests(TripApiTestCase):
             ({"local_end_time": "07:30"}, "local_end_time"),
             ({"end_timezone": "Asia/Tokyo"}, "end_timezone"),
             ({"arrival_city_id": self.tokyo.pk}, "arrival_city_id"),
-            ({"estimated_amount": "1000"}, "currency_code"),
             ({"kind": "MOVE"}, "kind"),
             ({"destination_id": 123}, "kind"),
         ]

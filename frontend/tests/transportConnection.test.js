@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { kakaoPlaceSearchLink } from '../src/api/placeLinks.js'
-import { transportCost, transportDistance, transportDuration, transportMode, transportResultMessages } from '../src/api/transport.js'
+import { transportDistance, transportDuration, transportMode, transportResultMessages } from '../src/api/transport.js'
 import { buildSegmentOverrides, tripRouteError } from '../src/api/tripTransport.js'
 import { draftRows } from '../src/api/tripConsult.js'
 
@@ -15,9 +15,6 @@ test('대중교통 시간·거리·수단·요금을 올바른 단위와 기준�
   assert.equal(transportDuration(1500), '25분')
   assert.equal(transportDistance(5321), '5.321 km')
   assert.equal(transportMode({ mode: 'TRANSIT' }), '대중교통')
-  assert.match(transportCost({ amount: '1450', currency_code: 'KRW', cost_basis: 'PER_PERSON', price_kind: 'REFERENCE' }), /1인 기준.*참고/)
-  assert.equal(transportCost({ amount: null, currency_code: 'KRW' }), '미확인')
-  assert.notEqual(transportCost({ amount: '0', currency_code: 'KRW' }), '미확인')
 })
 
 test('카카오 대중교통 오류의 출처와 일정 화면 인증 오류를 구분해 안내한다', () => {

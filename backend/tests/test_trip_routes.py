@@ -57,10 +57,9 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
             self.assertFalse(RouteSegment.objects.exists())
             self.assertEqual(result.data["plan_version"], 1)
             token = result.data["options"][0]["option_id"]
-            response = self.client.put(self.selection_url, {**body, "option_id": token, "amount": "999999"}, format="json")
+            response = self.client.put(self.selection_url, {**body, "option_id": token}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["plan_version"], 2)
-        self.assertEqual(response.data["amount"], "0.0000")
         self.assertEqual(response.data["status"], "VALID")
         self.assertEqual(response.data["schedule_snapshot"]["departure_location"], {"external_id": "A"})
         self.assertEqual(adapter.search.call_count, 2)
@@ -68,7 +67,6 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
         routes = self.client.get(reverse("trip-route-list", args=[self.trip["id"]]))
         self.assertEqual(routes.data["results"][0]["id"], response.data["id"])
         summary = self.client.get(reverse("trip-route-summary", args=[self.trip["id"]]))
-        self.assertEqual(summary.data["cost"]["subtotal"], "0.0000")
         self.assertEqual(summary.data["missing_count"], 0)
         self.assertEqual(self.client.put(self.selection_url, {**body, "option_id": token}, format="json").status_code, 409)
 
@@ -193,7 +191,6 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
             retry = self.client.put(self.selection_url, selection, format="json")
         self.assertEqual(retry.status_code, 200, retry.data)
         self.assertEqual(retry.data["id"], previous["id"])
-        self.assertEqual(retry.data["amount"], "1000.0000")
         self.assertEqual(retry.data["plan_version"], 3)
 
     def test_fixed_deadline_cannot_be_loosened(self):
@@ -243,15 +240,12 @@ class TripRouteReadTests(TripRouteApiTestCase):
                           response.data["stale_count"]), (3, 1, 1))
         self.assertEqual(response.data["distance_m"], {"subtotal": 1200, "known_count": 2, "unknown_count": 2})
         self.assertEqual(response.data["duration_sec"]["subtotal"], 160)
-        self.assertEqual(response.data["cost"]["subtotal"], "400.0000")
         self.save_segment(evening, final, amount=150, currency=self.jpy, cost_status="PROVIDED",
                           cost_basis="PER_PERSON", party_size_snapshot=2)
         second_day = self.client.get(self.summary_url, {"day_index": 2}).data
-        self.assertIsNone(second_day["cost"]["subtotal"])
-        self.assertEqual(second_day["cost"]["unknown_count"], 2)
+        self.assertNotIn("cost", second_day)
         first_day = self.client.get(self.list_url, {"day_index": 1}).data
         self.assertEqual(first_day["count"], 2)
-        self.assertEqual(first_day["results"][0]["amount"], "0.0000")
         self.assertEqual(self.client.get(self.summary_url, {"day_index": 9}).status_code, 400)
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(self.list_url).status_code, 404)
@@ -298,7 +292,6 @@ class TripRouteReadTests(TripRouteApiTestCase):
                           cost_status="PROVIDED", cost_basis="GROUP")
         self.save_segment(self.start, self.end, expires_at=timezone.now() - timedelta(seconds=1))
         whole = self.client.get(self.summary_url).data
-        self.assertEqual(whole["cost"]["subtotal"], "0.0000")
         self.assertEqual(whole["stale_count"], 1)
         first = self.client.get(self.list_url, {"day_index": 1}).data
         self.assertEqual(first["results"][0]["status"], "STALE")

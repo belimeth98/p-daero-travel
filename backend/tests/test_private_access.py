@@ -17,8 +17,8 @@ class PrivateAccessTests(TripApiTestCase):
                 self.assertEqual(client.get('/api/v1/' + path).status_code, 401)
 
     def test_all_trip_subcollections_require_login_and_scope_the_owner(self):
-        suffixes = ('', 'itineraries/', 'visits/', 'expenses/', 'analysis/',
-                    'checklist/', 'checklist-summary/', 'expense-summary/', 'ai-proposals/', 'map/')
+        suffixes = ('', 'itineraries/', 'visits/', 'analysis/',
+                    'checklist/', 'checklist-summary/', 'ai-proposals/', 'map/')
         anonymous = APIClient()
         self.client.force_login(self.other)
         for suffix in suffixes:

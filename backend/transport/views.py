@@ -35,8 +35,6 @@ def route_query(data):
         raise serializers.ValidationError({"party_size": "유효한 인원을 입력해 주세요."})
     if not Decimal("0.001") <= query.efficiency_km_per_l <= Decimal("99999.999"):
         raise serializers.ValidationError({"efficiency_km_per_l": "연비 범위를 확인해 주세요."})
-    if query.budget is not None and query.budget >= Decimal("1e14"):
-        raise serializers.ValidationError({"budget": "예산 범위를 확인해 주세요."})
     if query.manual_fuel_price and query.manual_fuel_price.unit_price >= Decimal("1e14"):
         raise serializers.ValidationError({"manual_fuel_price": "유가 범위를 확인해 주세요."})
     origin, destination = query.origin, query.destination

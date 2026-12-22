@@ -27,6 +27,8 @@ def catalog_policy(provider):
 TOURAPI_POLICY = catalog_policy("TOURAPI")
 # Explicit factual menu/fee metadata only; descriptions, images and AI export remain excluded.
 DETAIL_FIELDS = frozenset({"menu_info", "price_info", "price_source_url", "price_checked_at", "website_url"})
+# Prices stay stored but are no longer served.
+PRICE_FIELDS = frozenset({"price_info", "price_source_url", "price_checked_at"})
 DETAIL_POLICIES = {
     "OFFICIAL": ProviderPolicy(persist_fields=DETAIL_FIELDS, display_fields=DETAIL_FIELDS),
     "TOURAPI": ProviderPolicy(persist_fields=DETAIL_FIELDS, display_fields=DETAIL_FIELDS),
@@ -69,8 +71,7 @@ def public_place(place):
             value = getattr(place, field)
             result[field] = str(value) if field in ("latitude", "longitude") and value is not None else value
     detail_policy = DETAIL_POLICIES.get(place.details_provider, DENY_ALL)
-    for field in DETAIL_FIELDS:
+    for field in sorted(DETAIL_FIELDS - PRICE_FIELDS):
         result[field] = getattr(place, field) if detail_policy.allows(field, DataUse.DISPLAY) else None
-    result["price_status"] = "PUBLISHED" if result.get("price_info") else "UNKNOWN"
     result.update(public_content(place))
     return result

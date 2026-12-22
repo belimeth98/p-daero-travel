@@ -17,7 +17,7 @@ export const proposalMessages = {
   PACE_LIMIT_EXCEEDED: '선택한 여행 속도에 비해 하루에 추가되는 장소가 많아요.',
   UNKNOWN_REFERENCE: '참조한 장소나 일정을 확인할 수 없어요.',
   ITINERARY_PROTECTED: '보호된 일정 또는 수정할 수 없는 일정이 포함됐어요.',
-  ITINERARY_HAS_RECORDS: '방문 또는 지출 기록이 있는 일정은 삭제할 수 없어요.',
+  ITINERARY_HAS_RECORDS: '방문 또는 이전 기록이 있는 일정은 삭제할 수 없어요.',
   DAY_OUTSIDE_REQUEST: '변경할 일차가 요청 범위를 벗어났어요.',
   DESTINATION_UNAVAILABLE: '현재 이용할 수 없는 관광지가 포함됐어요.',
   INVALID_ITINERARY_TIME_OR_LOCATION: '시간 또는 장소가 일정 조건에 맞지 않아요.',
@@ -30,8 +30,6 @@ export const proposalMessages = {
   TRAVEL_TIME_INFEASIBLE: '다음 일정까지 이동할 시간이 부족해요.',
   TRAVEL_TIME_LOOKUP_FAILED: '교통편 조회에 실패했어요. 다시 확인해 주세요.',
   TRAVEL_TIME_UNVERIFIED: '일부 구간의 이동 시간을 확인하지 못했어요.',
-  BUDGET_EXCEEDED: '확인된 비용만으로도 필수 예산을 초과해요.',
-  BUDGET_UNVERIFIED: '필수 예산을 충족하는지 확인할 수 없어요.',
   DAY_HINT_NOT_MET: '요청한 일차에 배치되지 않은 장소가 있어요.',
   TOTAL_COST_UNVERIFIED: '전체 비용을 확인할 수 없어 확인된 부분합만 표시해요.',
 }

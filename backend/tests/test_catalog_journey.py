@@ -64,13 +64,11 @@ class CatalogJourneyTests(TripApiTestCase):
         plan = self.post(self.path + "itineraries/", destination_id=place.pk, city_id=self.tokyo.pk,
                          title="비공개 일정명", private_note="비공개 메모", day_index=1, sort_order=1,
                          expected_plan_version=1)
-        self.post(self.path + "expenses/", label="비공개 식사", category="FOOD",
-                  spent_on="2026-01-05", amount="1200", currency_code="JPY", itinerary_id=plan["id"])
         self.post(self.path + "visits/", place_label="비공개 방문명", destination_id=place.pk,
                   city_id=self.tokyo.pk, itinerary_id=plan["id"], timezone="Asia/Tokyo",
                   visited_at="2026-01-05T11:00")
         payload = dict(trip_id=self.tid, title="도쿄 산책", body="공개 소개", itinerary_ids=[plan["id"]])
-        stale = self.client.post("/api/v1/courses/", {**payload, "expected_plan_version": plan["plan_version"]},
+        stale = self.client.post("/api/v1/courses/", {**payload, "expected_plan_version": plan["plan_version"] - 1},
                                  format="json")
         self.assertEqual(stale.status_code, 409)
         preview = self.client.get(self.path + "course-preview/").data
@@ -87,7 +85,7 @@ class CatalogJourneyTests(TripApiTestCase):
         item = self.client.get(path + "itineraries/").data["results"][0]
         self.assertEqual(item["destination_id"], place.pk)
         self.assertFalse(item["private_note"])
-        for resource in ("expenses/", "visits/"):
+        for resource in ("visits/",):
             self.assertEqual(self.client.get(self.path + resource).status_code, 404)
             self.assertEqual(self.client.get(path + resource).data["count"], 0)
         self.login_as(self.user)

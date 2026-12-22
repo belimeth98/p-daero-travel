@@ -50,7 +50,7 @@ def transport_stub(responses, policies=None):
 
 
 class RouteSearchTests(TripApiTestCase):
-    def test_ranking_weights_zero_fare_deduplication_and_max_two_alternatives(self):
+    def test_ranking_ignores_fares_and_deduplicates_and_max_two_alternatives(self):
         query = scheduled_query(EXPRESS_BUS)
         quickest = route_option(query, "fast", seconds=100, fare=1000)
         free = route_option(query, "free", seconds=200, fare=0)
@@ -62,32 +62,12 @@ class RouteSearchTests(TripApiTestCase):
             "TAGO_INTERCITY_BUS": failed("UNSUPPORTED_MODE"),
         })
         response = search_routes(query, transport=adapter).response()
-        self.assertEqual(response["recommended"]["option_id"], "free")
-        self.assertEqual(Decimal(response["recommended"]["score"]), Decimal("0.50") / 3)
-        self.assertEqual(response["recommended"]["costs"][0]["amount"], "0")
+        self.assertEqual(response["recommended"]["option_id"], "fast")
+        self.assertEqual(Decimal(response["recommended"]["score"]), 0)
+        self.assertNotIn("costs", response["recommended"])
         self.assertEqual(len(response["alternatives"]), 2)
         self.assertEqual(len(response["options"]), 5)
-        self.assertEqual(response["unranked"][0]["option_id"], "unknown")
         self.assertIn("UNSUPPORTED_MODE", response["warnings"])
-
-    def test_deadline_and_budget_use_group_amount_and_keep_unverified_separate(self):
-        query = scheduled_query(EXPRESS_BUS).model_copy(update={
-            "party_size": 2, "budget": Decimal("1000"), "budget_is_hard_limit": True,
-        })
-        query.arrival_deadline = query.departure_at + timedelta(seconds=180)
-        options = [
-            route_option(query, "within", fare=500),
-            route_option(query, "over", fare=501),
-            route_option(query, "late", seconds=200),
-            route_option(query, "foreign", fare=1, currency="JPY"),
-        ]
-        result = search_routes(query, transport=transport_stub({
-            "TAGO_EXPRESS_BUS": successful(options), "TAGO_INTERCITY_BUS": successful([]),
-        })).response()
-        self.assertEqual([item["option_id"] for item in result["options"]], ["within", "foreign"])
-        self.assertEqual(result["alternatives"], [])
-        self.assertIn("BUDGET_UNVERIFIED", result["unranked"][0]["reasons"])
-        self.assertFalse(result["unranked"][0]["selection_allowed"])
 
     def test_policy_prevents_scoring_and_hides_geometry_and_source_references(self):
         query = route_query(allowed_modes=["TRANSIT", "WALK"])

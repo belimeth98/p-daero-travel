@@ -5,16 +5,13 @@ from common.dto import ApiResultDTO, ErrorDTO
 from common.enums import ErrorCode
 from integrations.adapters.domestic.common import ERROR_MESSAGES
 from integrations.adapters.domestic.kakao_local import KAKAO_LOCAL_POLICY, KakaoLocalAdapter
-from integrations.adapters.domestic.opinet import OPINET_POLICY, OpinetFuelPriceAdapter
 from integrations.adapters.domestic.kakao_transit import KakaoTransitAdapter
 from integrations.adapters.domestic.road import ROAD_POLICIES, KakaoMobilityAdapter, KakaoTaxiAdapter, OdsayTransitAdapter, TmapWalkingAdapter
 from integrations.adapters.domestic.tago import (
     DOMESTIC_FLIGHT, EXPRESS_BUS, INTERCITY_BUS, TAGO_POLICY, TRAIN, TagoAdapter,
 )
-from integrations.policies import DataUse
 from integrations.registry import AdapterRegistry
 
-from .costs import estimate_car_cost
 
 
 TAGO_ROUTES = {
@@ -52,7 +49,6 @@ class DomesticTransport:
             KakaoLocalAdapter.provider, KakaoLocalAdapter(env.get("KAKAO_REST_API_KEY"), client=client),
             KAKAO_LOCAL_POLICY,
         )
-        self.fuel_prices = OpinetFuelPriceAdapter(env.get("OPINET_API_KEY"), client=client)
 
     def search_locations(self, query):
         adapter, _ = self.places.resolve(KakaoLocalAdapter.provider)
@@ -66,28 +62,10 @@ class DomesticTransport:
 
     def search(self, provider, query):
         try:
-            adapter, policy = self.routes.resolve(provider)
+            adapter, _ = self.routes.resolve(provider)
         except KeyError:
             return self.unsupported()
-        result = adapter.fetch(query)
-        if not result.ok or not result.data or provider != KakaoMobilityAdapter.provider:
-            return result
-        can_calculate_distance = policy.allows("distance_m", DataUse.CALCULATE)
-        can_calculate_toll = policy.allows("costs", DataUse.CALCULATE)
-        price = query.manual_fuel_price
-        warnings = list(result.warnings)
-        if (price is None and can_calculate_distance and any(option.distance_m is not None for option in result.data)
-                and OPINET_POLICY.allows("unit_price", DataUse.CALCULATE)):
-            price_result = self.fuel_prices.fetch(query.fuel_type)
-            price = price_result.data
-            warnings.extend(price_result.warnings)
-        if price is None:
-            warnings.append("FUEL_PRICE_UNAVAILABLE")
-        options = [estimate_car_cost(option, query, price, can_calculate_distance=can_calculate_distance,
-                                     can_calculate_toll=can_calculate_toll) for option in result.data]
-        if any(option.total_cost.amount is None for option in options):
-            warnings.append("CAR_TOTAL_UNAVAILABLE")
-        return ApiResultDTO(ok=True, provider=result.provider, data=options, warnings=warnings, fetched_at=result.fetched_at)
+        return adapter.fetch(query)
 
     @staticmethod
     def unsupported():

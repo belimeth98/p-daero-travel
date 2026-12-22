@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import TransportLocationFields from './TransportLocationFields.vue'
 import TransportResults from './TransportResults.vue'
-import { roadModes, travelModes, timetableModes, transportCost, transportDistance, transportDuration, transportMode } from '../api/transport.js'
+import { roadModes, travelModes, timetableModes, transportDistance, transportDuration, transportMode } from '../api/transport.js'
 import {
   buildSegmentOverrides, needsRoutePlanRefresh, readSegmentDistance, saveTripRoute, searchTripRoutes, tripRouteError, verifyRouteVersion,
 } from '../api/tripTransport.js'
@@ -147,7 +147,6 @@ async function save() {
       <small v-else-if="segment" class="d-block text-secondary">
         {{ transportMode(segment) }} · 소요 {{ transportDuration(segment.duration_sec) }}
         <template v-if="segment.distance_m != null"> ({{ transportDistance(segment.distance_m) }})</template>
-        · 비용 {{ transportCost(segment, segment.mode) }}
       </small>
       <small v-else-if="loadingSegment" class="d-block text-secondary">저장된 교통편 확인 중…</small>
       <small v-else-if="!readError" class="d-block text-secondary">교통편 미선택</small>
