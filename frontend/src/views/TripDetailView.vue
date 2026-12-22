@@ -561,12 +561,12 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       </div>
     </div>
     <template v-if="trip && !loading">
+      <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
       <p class="small text-secondary">{{ trip.start_date ? `${shortDate(trip.start_date)} ~ ${shortDate(trip.end_date)}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명</p>
       <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>
       <TripConsult v-if="!manual && phase === 'before'" :key="`${trip.id}-consult`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @transport="openTransport()" @packing="openPacking" @session-expired="requireLogin" />
-      <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
       <section v-if="!manual && phase === 'during'" class="panel mb-4" aria-labelledby="today-title">
         <h2 id="today-title">오늘 여행에 집중해요</h2>
         <p>{{ today >= 1 && today <= trip.duration_days ? `여행 ${today}일차 · 예정된 일정 ${todayItems.length}개` : '현재 날짜가 여행 기간 밖이에요. 일차를 선택해 일정을 확인할 수 있어요.' }}</p>

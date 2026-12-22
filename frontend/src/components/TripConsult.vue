@@ -469,6 +469,7 @@ watch(() => props.trip.id, load, { immediate: true })
             <button v-if="!candidate && days.length" type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="startArranging">
               {{ approved ? '일정 다시 수정하기' : '저장된 일정 수정하기' }}
             </button>
+            <button v-if="!approved && !candidate && days.length && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">교통편 등록하기</button>
             <button v-if="approved && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">다음 단계 · 교통편 정하기</button>
             <button v-if="approved && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('packing')">다음 단계 · 준비물 추천</button>
           </template>
