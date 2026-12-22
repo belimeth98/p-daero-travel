@@ -21,7 +21,7 @@ import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { allRows, serviceMessage } from '../api/viewHelpers'
 import { overlappingItems } from '../api/scheduleValidation.js'
-import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
+import { dayTabsFor, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
 const props = defineProps({ manualPage: Boolean })
@@ -181,9 +181,7 @@ const flightDuration = computed(() => {
 })
 const filteredItems = computed(() => items.value.filter((item) => !filterCity.value || item.city_id === filterCity.value))
 const cities = computed(() => [...new Map(trip.value?.cities.map((city) => [city.city_id, city])).values()])
-const dayTabs = computed(() => trip.value && trip.value.duration_days <= 14
-  ? Array.from({ length: trip.value.duration_days }, (_, index) => index + 1)
-  : [])
+const dayTabs = computed(() => dayTabsFor(trip.value))
 const visibleDays = computed(() => selectedDay.value
   ? [selectedDay.value]
   : [...new Set(filteredItems.value.map((item) => item.day_index))].sort((a, b) => a - b))

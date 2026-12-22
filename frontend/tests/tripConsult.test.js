@@ -256,3 +256,11 @@ test('운영 시간·이동 시간 미확인 경고는 한 줄로 합치고 새 
   assert.match(proposalNotes(['FAR_APART_SAME_DAY'])[0], /멀리/)
   assert.match(proposalNotes(['TRAVEL_TIME_UNVERIFIED'])[0], /이동 시간/)
 })
+
+test('일차 탭은 여행 일수와 항상 같고 일정이 없는 일차도 남는다', async () => {
+  const { dayTabsFor } = await import('../src/api/trips.js')
+  assert.deepEqual(dayTabsFor({ duration_days: 4, itineraries: [] }), [1, 2, 3, 4])
+  assert.deepEqual(dayTabsFor({ duration_days: 14 }).length, 14)
+  assert.deepEqual(dayTabsFor({ duration_days: 15 }), [])
+  assert.deepEqual(dayTabsFor(null), [])
+})
