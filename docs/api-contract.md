@@ -68,7 +68,7 @@
 | `/api/v1/posts/{id}/comments/` | GET, POST | 공개 글의 댓글 목록, 댓글 작성 |
 | `/api/v1/posts/{id}/comments/{cid}/` | PATCH, DELETE | 해당 글에 속한 댓글 수정, 삭제 |
 
-- 글은 `board_type`(REVIEW, KNOWHOW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
+- 글은 `board_type`(REVIEW, FREE), `title`, `body`를 받는다. 선택 필드는 `visibility`(기본 PUBLIC, PRIVATE)와 후기용 `destination_id`다. 댓글은 `body`를 받는다. 작성자는 세션에서 결정한다. 쓰기에는 CSRF 토큰이 필요하고 수정·삭제는 작성자만 가능하다.
 - 연결한 관광지가 만료되거나 비활성화되면 글 목록과 상세에서 `destination_id`를 null로 표시한다. 수정할 때 이 필드를 생략하면 기존 연결을 유지하고, 명시적으로 null을 보내면 해제한다. 이전과 같은 ID로 본문이나 공개 범위만 수정할 수 있다. 이용 불가 장소를 새로 연결하면 400이다.
 - 목록은 공개 글을 반환한다. 로그인 후 `mine=true`로 비공개 글을 포함한 자신의 글을 조회한다. REMOVED는 노출하지 않는다. `board_type`, `search`(제목·본문), `ordering`(recent, oldest), `page`, `page_size`(최대 100)를 지원한다.
 - 서버 내부에서 `integrations.adapters.overseas.registry.build_registry()`로 등록한다. `GOOGLE_PLACES`는 PlaceQuery의 국가 코드와 검색어, 중심 좌표, 장소 ID 중 한 가지 검색 조건을 받는다. 지원 국가는 US, JP, AU, IT, CH, SG, TW, VN이다. 결과의 국가가 일치해야 하며 저장 허용 필드는 external_id로 제한한다.
@@ -290,3 +290,11 @@
 
 - 승인 후보에서 출발 일정의 종료 시각이 저장된 일정과 달라지면, 기존 선택 시간표를 새 출발 조건의 근거로 사용하지 않는다. 구간은 `UNVERIFIED`/`ROUTE_RESELECTION_REQUIRED`로 반환한다. 승인 후 기존 `invalidate_segments`로 해당 선택을 STALE 처리하고 사용자가 새 조건으로 다시 선택한다. 변경 전 출발편을 놓친다는 이유만으로 정상적인 지연 재조정이 막히는 문제를 수정했다.
 - 출발 조건이 그대로인 선택 시간표의 부족/출발편 놓침 차단, 시각 겹침·고정/과거 보호·계획 버전·정책 권한·승인 응답은 유지한다. DB 모델·API 필드 추가 없음.
+
+## 2026-12-22 · 게시판 사진
+
+- 게시글 응답에 읽기 전용 `images: [{id, url}]`를 업로드 순서로 추가했다. 첫 항목이 대표 사진이다. 게시글 POST/PATCH 본문으로는 바꿀 수 없다.
+- `POST posts/{id}/images/`: 작성자 전용, CSRF 필요, `multipart/form-data`의 `images` 필드 1개 이상. 게시글당 합계 10장, 한 장 5 MiB·1,600만 픽셀 이하의 정지 JPEG/PNG/WebP. 한 장이라도 거절되면 전체를 저장하지 않는다. 성공은 201과 전체 사진 목록.
+- `GET posts/{id}/images/{image_id}/`: 게시글을 볼 수 있는 사람에게만 `image/webp`를 `no-store`로 제공한다. 공개 글은 누구나, 비공개 글은 작성자만. 삭제 상태 글과 비활성 작성자의 사진은 404.
+- `DELETE posts/{id}/images/{image_id}/`: 작성자 전용, 204. 게시글 삭제 시에도 파일을 함께 지운다.
+- 저장 시 방향을 바로잡고 긴 변 1600px 이하 WebP로 다시 인코딩해 위치 정보 등 원본 메타데이터를 남기지 않는다.

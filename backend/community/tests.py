@@ -132,6 +132,12 @@ class CommunityTests(APITestCase):
         place.save()
         self.assertEqual(self.client.post(url, {**self.payload, "destination_id": place.pk}).status_code, 400)
 
+    def test_knowhow_board_is_gone(self):
+        self.client.force_authenticate(self.writer)
+        self.assertEqual(self.client.post("/api/v1/posts/", {**self.payload, "board_type": "KNOWHOW"}).status_code, 400)
+        self.assertEqual(self.client.patch(self.url, {"board_type": "KNOWHOW"}).status_code, 400)
+        self.assertEqual(self.client.get("/api/v1/posts/", {"board_type": "KNOWHOW"}).status_code, 400)
+
 
 class FixtureTests(APITestCase):
     def test_repeated_demo_load(self):

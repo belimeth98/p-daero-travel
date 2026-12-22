@@ -1,3 +1,10 @@
+const boardTypes = ['FREE', 'REVIEW']
+
+// The board whose write button was used. The full list has none, so the writer chooses.
+export function writeBoard(value) {
+  return boardTypes.includes(value) ? value : null
+}
+
 // Only carry filters that belong to the target list. Never forward arbitrary query keys.
 export function communityQuery(input, courses = false) {
   const query = {}
@@ -12,7 +19,7 @@ export function communityQuery(input, courses = false) {
       query.country_code = input.country_code
     }
   } else {
-    if (['FREE', 'REVIEW', 'KNOWHOW'].includes(input.board_type)) query.board_type = input.board_type
+    if (writeBoard(input.board_type)) query.board_type = input.board_type
     if (input.mine === 'true') query.mine = 'true'
     else if (input.following === 'true') query.following = 'true'
   }

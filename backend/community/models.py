@@ -1,6 +1,6 @@
 from django.conf import settings
-from django.db import models
-from django.db.models.signals import pre_delete
+from django.db import models, transaction
+from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 from django.core.validators import MinValueValidator
 
@@ -10,7 +10,6 @@ from destinations.validators import validate_timezone
 class Post(models.Model):
     class Board(models.TextChoices):
         REVIEW = "REVIEW", "여행 후기"
-        KNOWHOW = "KNOWHOW", "여행 노하우"
         FREE = "FREE", "자유 게시판"
 
     class Visibility(models.TextChoices):
@@ -33,11 +32,29 @@ class Post(models.Model):
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["visibility", "-created_at", "-id"], name="post_visibility_recent")]
         constraints = [
-            models.CheckConstraint(condition=models.Q(board_type__in=["REVIEW", "KNOWHOW", "FREE"]),
+            models.CheckConstraint(condition=models.Q(board_type__in=["REVIEW", "FREE"]),
                                    name="post_valid_board"),
             models.CheckConstraint(condition=models.Q(visibility__in=["PUBLIC", "PRIVATE", "REMOVED"]),
                                    name="post_valid_visibility"),
         ]
+
+
+class PostImage(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to="post_images/")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "post_image"
+        # Upload order; the first one is the cover.
+        ordering = ["id"]
+
+
+@receiver(post_delete, sender=PostImage)
+def delete_image_file(sender, instance, using, **kwargs):
+    # Also runs for cascaded post deletion. A rolled-back delete keeps the file.
+    name, storage = instance.image.name, instance.image.storage
+    transaction.on_commit(lambda: storage.delete(name), using=using, robust=True)
 
 
 class Comment(models.Model):

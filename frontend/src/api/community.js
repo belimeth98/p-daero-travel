@@ -2,7 +2,6 @@ import { api, initializeCsrf } from './client'
 
 export const boards = {
   REVIEW: '여행 후기',
-  KNOWHOW: '여행 노하우',
   FREE: '자유 게시판',
 }
 export const dateLabel = (value) => new Date(value).toLocaleDateString('ko-KR')

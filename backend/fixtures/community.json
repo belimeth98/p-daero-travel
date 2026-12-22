@@ -54,7 +54,7 @@
     "pk": 913002,
     "fields": {
       "author": 913002,
-      "board_type": "KNOWHOW",
+      "board_type": "FREE",
       "title": "환승 시간은 여유 있게 잡아요",
       "body": "처음 가는 역에서는 플랫폼을 찾는 시간을 따로 잡으니 짐이 많아도 여유가 있었어요.",
       "visibility": "PUBLIC",

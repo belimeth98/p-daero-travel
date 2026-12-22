@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
+import PostCarousel from '../components/PostCarousel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -156,6 +157,7 @@ function startEditing(comment) {
           </p>
         </header>
         <hr />
+        <PostCarousel v-if="item.images.length" :key="item.id" :images="item.images" :title="item.title" />
         <p class="post-body">{{ item.body }}</p>
         <div v-if="item.visibility === 'PUBLIC'" class="mb-3">
           <button v-if="auth.account" class="btn" :class="item.liked ? 'btn-accent' : 'btn-outline-secondary'"

@@ -61,15 +61,15 @@ watch(() => route.fullPath, load, { immediate: true })
       <header class="page-heading">
         <div>
           <h1>{{ courses ? '공유 코스' : '커뮤니티' }}</h1>
-          <p>{{ courses ? '마음에 드는 코스를 내 여행에 담아 일정을 바꿔 보세요.' : '여행 후기와 나만의 노하우를 나눠 보세요.' }}</p>
+          <p>{{ courses ? '마음에 드는 코스를 내 여행에 담아 일정을 바꿔 보세요.' : '여행 후기와 자유로운 이야기를 나눠 보세요.' }}</p>
         </div>
         <RouterLink v-if="courses" to="/trips" class="btn btn-primary">내 여행에서 공유하기</RouterLink>
         <RouterLink v-else
           class="btn btn-primary"
           :to="
             auth.account
-              ? '/community/new'
-              : { name: 'login', query: { next: '/community/new' } }
+              ? { path: '/community/new', query: filters }
+              : { name: 'login', query: { next: '/community/new', board_type: filters.board_type } }
           "
           ><AppIcon name="edit" />글쓰기</RouterLink
         >
@@ -126,7 +126,17 @@ watch(() => route.fullPath, load, { immediate: true })
               name="lock"
               :size="16"
             />
-            {{ item.title }}</strong
+            {{ item.title }}
+            <span v-if="!courses && item.board_type !== 'REVIEW' && item.images.length" class="attachment">
+              <AppIcon name="image" :size="16" /><span class="visually-hidden">사진 첨부</span>
+            </span>
+            <img
+              v-if="!courses && item.board_type === 'REVIEW' && item.images.length"
+              class="cover"
+              :src="item.images[0].url"
+              alt="대표 사진"
+              loading="lazy"
+            /></strong
           >
           <small
             >{{ item.author_nickname }} ·
@@ -216,6 +226,18 @@ watch(() => route.fullPath, load, { immediate: true })
   text-decoration: none;
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+.post-row strong .cover {
+  float: left;
+  width: 72px;
+  height: 54px;
+  margin-right: 12px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.attachment {
+  margin-left: 4px;
+  color: var(--muted);
 }
 .post-row:hover strong {
   text-decoration: underline;
