@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.exceptions import ValidationError
@@ -25,7 +25,7 @@ class SignupTests(TestCase):
         token = self.client.get(reverse("accounts:csrf")).cookies[settings.CSRF_COOKIE_NAME].value
         return self.client.post(self.url, payload, format="json", HTTP_X_CSRFTOKEN=token)
 
-    def test_signup_creates_user_returns_safe_fields_and_leaves_session_anonymous(self):
+    def test_signup_creates_user_returns_safe_fields_and_logs_in(self):
         response = self.signup({**self.payload, "is_staff": True, "is_superuser": True})
         self.assertEqual(response.status_code, 201)
         user = User.objects.get(username=self.payload["username"])
@@ -37,7 +37,11 @@ class SignupTests(TestCase):
         self.assertFalse(user.check_password(self.payload["password"].strip()))
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
-        self.assertNotIn(settings.SESSION_COOKIE_NAME, self.client.cookies)
+        self.assertIn(settings.SESSION_COOKIE_NAME, self.client.cookies)
+        self.assertEqual(self.client.session[SESSION_KEY], str(user.pk))
+        self.assertTrue(response.cookies[settings.SESSION_COOKIE_NAME]['httponly'])
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertEqual(self.client.get(reverse('accounts:me')).json()['id'], user.pk)
 
     def test_signup_accepts_missing_email(self):
         self.payload.pop("email")
@@ -117,3 +121,28 @@ class SignupTests(TestCase):
 
         self.assertEqual(raised.exception.get_codes(), {"username": ["unique"]})
         self.assertEqual(User.objects.count(), 1)
+
+
+    def test_signup_rotates_anonymous_session_and_csrf_token(self):
+        anonymous = self.client.session
+        anonymous['signup_flow'] = 'kept'
+        anonymous.save()
+        old_session = anonymous.session_key
+        old_csrf = self.client.get(reverse('accounts:csrf')).cookies[settings.CSRF_COOKIE_NAME].value
+        response = self.client.post(self.url, self.payload, format='json', HTTP_X_CSRFTOKEN=old_csrf)
+        self.assertEqual(response.status_code, 201)
+        self.assertNotEqual(response.cookies[settings.SESSION_COOKIE_NAME].value, old_session)
+        new_csrf = response.cookies[settings.CSRF_COOKIE_NAME].value
+        self.assertNotEqual(new_csrf, old_csrf)
+        self.assertEqual(self.client.session['signup_flow'], 'kept')
+        stale = self.client.patch(reverse('accounts:me'), {'nickname': '수정'}, format='json', HTTP_X_CSRFTOKEN=old_csrf)
+        self.assertEqual(stale.status_code, 403)
+        latest = self.client.patch(reverse('accounts:me'), {'nickname': '수정'}, format='json', HTTP_X_CSRFTOKEN=new_csrf)
+        self.assertEqual(latest.status_code, 200)
+
+    def test_failed_signup_does_not_authenticate_or_create_account(self):
+        response = self.signup({**self.payload, 'password': '12345678'})
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertEqual(self.client.get(reverse('accounts:me')).status_code, 401)
+        self.assertFalse(User.objects.exists())

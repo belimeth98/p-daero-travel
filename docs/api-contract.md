@@ -6,7 +6,7 @@
 
 - `GET /api/v1/auth/csrf/`는 200과 `csrftoken` 쿠키를 반환한다. Axios가 이후 같은 origin 요청에 쿠키를 읽어 `X-CSRFToken` 헤더를 설정한다.
 - 보호 API의 미인증·비활성 계정은 401을 반환한다. 인증된 요청의 CSRF 누락과 권한 거부는 403에서 `CSRF_FAILED`, `PERMISSION_DENIED`로 구분한다. 회원가입과 로그인 POST는 비회원에게도 Django CSRF 검사를 적용한다.
-- `POST /api/v1/auth/signup/` (FR-ACC-001)은 `username`, `password`, `nickname`과 선택 항목 `email`을 받는다. 성공 시 201과 `id`, `username`, `nickname`을 반환한다. 가입 후 세션은 비회원 상태로 유지된다. 중복 아이디와 잘못된 입력은 400, CSRF 누락은 403, 활성 세션에서 가입을 요청하면 409를 반환한다.
+- `POST /api/v1/auth/signup/` (FR-ACC-001)은 `username`, `password`, `nickname`과 선택 항목 `email`을 받는다. 성공 시 201과 `id`, `username`, `nickname`을 반환한다. 가입 성공 시 Django 로그인 세션을 생성하고 세션 키와 CSRF 토큰을 회전한다. 응답은 no-store이며 세션 쿠키는 HttpOnly다. 프런트는 응답의 회원 정보로 로그인 상태를 갱신하고 완료 모달 없이 홈으로 이동한다. 중복 아이디와 잘못된 입력은 400, CSRF 누락은 403, 활성 세션에서 가입을 요청하면 409를 반환한다.
 - `POST /api/v1/auth/login/` (FR-ACC-002)은 `username`, `password`를 받는다. 성공 시 200과 `id`, `username`, `nickname`을 반환하고 Django 세션 쿠키와 갱신된 CSRF 쿠키를 발급한다. 프론트엔드는 로그인 전 CSRF 쿠키를 받고, 로그인 후 쓰기 요청에는 최신 쿠키의 토큰을 사용한다. 필수 입력 누락은 400, 잘못된 인증 정보·비활성 계정은 동일한 401, CSRF 실패는 403, 이미 로그인한 요청은 409를 반환한다.
 - `POST /api/v1/auth/logout/` (FR-ACC-003)은 활성 세션과 최신 `X-CSRFToken` 헤더를 사용한다. 본문 없이 호출하며, 성공 시 현재 서버 세션과 세션 쿠키를 폐기하고 본문 없는 204를 반환한다. 미인증·만료·종료된 세션은 401, 인증된 요청의 CSRF 실패는 403을 반환한다.
 - `GET /api/v1/accounts/me/` (FR-ACC-004)은 현재 세션 사용자의 `id`, `username`, `nickname`, `email`, `avatar_url`을 반환한다. 사진이 없으면 `avatar_url`은 `null`이다. `PATCH`는 `nickname`과 `email` 중 전달된 필드만 수정하고 같은 형식의 200 응답을 반환한다. 이메일을 지우려면 빈 문자열을 보낸다. 허용되지 않은 필드나 잘못된 값은 400, 미인증·비활성 계정은 401, PATCH의 CSRF 실패는 403을 반환한다.
@@ -226,3 +226,10 @@
 - 카카오는 현재 정책상 ID·상세의 영구 저장 근거 미확인으로 연결 등록을 제공하지 않는다. UI에는 이유와 외부 정보를 채우지 않는 일반 일정 작성 대안을 제공한다. DB 카탈로그 선택은 유지한다. Google 이름·주소·좌표·출처도 등록으로 저장 허용되지 않는다.
 
 [등록 흐름·공급원별 제한과 대안·검증](external-place-itinerary-registration.md)
+
+
+### 가입 후 로그인 및 보호 화면 진입 (2026-12-22, A)
+
+- 공통 라우터에서 /trips·/mypage와 모든 하위 화면, /profile 별칭, /favorites, /travel-analysis 진입 전에 세션을 확인한다. 비회원은 /login으로 보내고 로그인 후 원래 화면으로 복귀한다. 서버의 인증과 소유권 검사는 별도로 유지한다.
+- 복귀 경로는 명시한 내부 화면만 허용한다. 여행 phase·destination, 프로필의 활동 tab·page, 찜 목록의 page 등 화면별 허용 조건만 전달한다. 외부 URL·배열·미지원 경로·임의 쿼리는 복귀 대상에 포함하지 않는다. 세션 조회 실패도 보호 화면 진입을 허용하지 않고 로그인 화면에서 상태 확인 실패를 안내한다.
+- 비회원에게는 상단 여행 탐색, 공통 사이드 메뉴, 마이페이지의 찜/저장한 여행지 링크를 표시하지 않는다. URL 직접 접근은 라우터에서, API 직접 접근은 서버에서 각각 검사한다.

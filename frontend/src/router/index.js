@@ -22,11 +22,13 @@ import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
 import { assistantQuery } from '../api/assistant.js'
+import { requireAccount } from '../api/authNavigation.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const AnalysisView = () => import('../views/AnalysisView.vue')
 const TripProposalView = () => import('../views/TripProposalView.vue')
 
-export default createRouter({
+const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to) {
     if (!to.hash) return { top: 0 }
@@ -134,3 +136,7 @@ export default createRouter({
     { path: '/mypage/travel-settings', name: 'travel-settings', component: TravelSettingsView, meta: { area: 'profile' } },
   ],
 })
+
+router.beforeEach(to => requireAccount(to, useAuthStore()))
+
+export default router

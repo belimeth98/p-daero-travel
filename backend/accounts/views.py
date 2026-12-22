@@ -50,7 +50,7 @@ class CsrfCookieView(APIView):
         return Response()
 
 
-@method_decorator(csrf_protect, name="dispatch")
+@method_decorator([never_cache, sensitive_post_parameters("password"), csrf_protect], name="dispatch")
 class SignupView(APIView):
     permission_classes = [AllowAny]
 
@@ -60,7 +60,8 @@ class SignupView(APIView):
 
         serializer = SignupSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        user = serializer.save()
+        login(request._request, user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
