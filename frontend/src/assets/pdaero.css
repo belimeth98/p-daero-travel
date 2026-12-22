@@ -97,31 +97,13 @@ svg {
   line-height: 1.2;
   white-space: nowrap;
 }
-.brand-sparks {
+.brand-cat-ears {
   position: absolute;
-  right: -14px;
-  top: -3px;
-  width: 22px;
-  height: 22px;
-}
-.brand-sparks i {
-  position: absolute;
-  background: var(--accent-2);
-  width: 4px;
-  height: 13px;
-  border-radius: 2px;
-  transform: rotate(23deg);
-}
-.brand-sparks i:nth-child(2) {
-  left: 10px;
-  top: 5px;
-  transform: rotate(55deg);
-}
-.brand-sparks i:nth-child(3) {
-  left: 14px;
-  top: 15px;
-  height: 8px;
-  transform: rotate(80deg);
+  right: -.28em;
+  top: -.28em;
+  width: .87em;
+  height: auto;
+  color: var(--accent-2);
 }
 .header-menu {
   display: flex;
@@ -977,7 +959,7 @@ svg {
 .site-footer .brand-mark {
   font-size: 25px;
 }
-.site-footer .brand-sparks {
+.site-footer .brand-cat-ears {
   display: none;
 }
 .skip-link {
