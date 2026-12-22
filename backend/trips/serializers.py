@@ -43,7 +43,8 @@ class TripSerializer(serializers.ModelSerializer):
     departure_city_id = serializers.PrimaryKeyRelatedField(
         source="departure_city", queryset=enabled_cities(), required=False, allow_null=True,
     )
-    base_currency_code = serializers.PrimaryKeyRelatedField(source="base_currency", queryset=Currency.objects.all())
+    base_currency_code = serializers.PrimaryKeyRelatedField(source="base_currency", queryset=Currency.objects.all(),
+                                                            required=False)
     city_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
                                      allow_empty=False, required=False)
     cities = TripCitySerializer(many=True, read_only=True)
@@ -108,6 +109,10 @@ class TripSerializer(serializers.ModelSerializer):
         if profile is not None:
             validated_data.setdefault("fuel_type", profile.fuel_type)
             validated_data.setdefault("fuel_efficiency_km_per_l", profile.fuel_efficiency_km_per_l)
+        if "base_currency" not in validated_data:
+            # The form no longer asks: keep the member's default, else the first city's currency.
+            validated_data["base_currency"] = ((profile and profile.base_currency)
+                                               or cities[0].country.default_currency)
         trip = super().create(validated_data)
         TripCity.objects.bulk_create([
             TripCity(trip=trip, city=city, visit_order=order)

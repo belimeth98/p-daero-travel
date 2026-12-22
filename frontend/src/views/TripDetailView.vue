@@ -593,9 +593,6 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               {{ trip?.duration_days || '—' }}일
             </dd>
             <dd><AppIcon name="users" /> {{ trip?.party_size || '—' }}명</dd>
-            <dd>
-              <AppIcon name="coins" /> {{ trip?.base_currency_code || '—' }}
-            </dd>
           </dl>
         </div>
         <TripCitiesPanel :trip="trip" v-model:busy="writingPlan" :disabled="deleting || tripConflict || scheduleConflict"
