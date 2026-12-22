@@ -25,6 +25,10 @@ const busy = ref(false)
 const error = ref('')
 const message = ref('')
 const selected = computed(() => suggestions.value?.items.filter(s => s.checked) || [])
+const allSelected = computed(() => !!suggestions.value?.items.length && suggestions.value.items.every(s => s.checked))
+function selectAll(checked) {
+  suggestions.value.items.forEach(s => { s.checked = checked })
+}
 let generation = 0
 
 async function refresh(current) {
@@ -149,6 +153,11 @@ function addSelected() {
             <p v-if="!suggestions.items.length">새로 추천할 항목이 없어요.</p>
             <template v-else>
               <p class="small">필요한 항목을 선택하세요. 이름은 수정할 수 있어요.</p>
+              <label class="d-flex gap-2 align-items-center mb-2">
+                <input type="checkbox" class="form-check-input" :checked="allSelected"
+                  :indeterminate="!allSelected && selected.length > 0" @change="selectAll($event.target.checked)">
+                전체 선택
+              </label>
               <div v-for="(s,i) in suggestions.items" :key="i" class="d-flex gap-2 align-items-center mb-2">
                 <input v-model="s.checked" :aria-label="s.label + ' 선택'" type="checkbox" class="form-check-input">
                 <input v-model="s.label" class="form-control" :aria-label="'추천 항목 ' + (i+1)" maxlength="150">

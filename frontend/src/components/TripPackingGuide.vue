@@ -9,6 +9,10 @@ const emit = defineEmits(['complete', 'busy', 'session-expired'])
 const rows = ref([]), activities = ref([]), busy = ref(false), error = ref(''), message = ref('')
 const summary = ref(null), aiFallback = ref(false), loaded = ref(false)
 const selected = computed(() => rows.value.filter(row => row.checked))
+const allSelected = computed(() => !!rows.value.length && rows.value.every(row => row.checked))
+function selectAll(checked) {
+  rows.value.forEach(row => { row.checked = checked })
+}
 const activityLabels = { WALK: '도보 여행', OUTDOOR: '야외 활동', WATER: '물놀이', WORK: '출장' }
 let disposed = false
 onBeforeUnmount(() => { disposed = true; emit('busy', false) })
@@ -72,6 +76,11 @@ watch([() => props.trip.id, () => props.disabled], () => {
       <p class="small text-secondary">AI 추천 시 여행 일수·방문 국가 코드·활동 유형을 AI에 보내요.</p>
       <p v-if="aiFallback" role="status">AI에 연결하지 못해 기본 추천을 표시해요.</p>
       <p v-if="loaded && !rows.length" class="text-secondary">새 추천 항목이 없어요. 저장한 준비물을 확인하거나 직접 추가해 주세요.</p>
+      <label v-if="rows.length" class="packing-choice">
+        <input type="checkbox" class="form-check-input" :checked="allSelected"
+          :indeterminate="!allSelected && selected.length > 0" @change="selectAll($event.target.checked)">
+        전체 선택
+      </label>
       <div v-for="(row, index) in rows" :key="index" class="packing-choice">
         <input v-model="row.checked" type="checkbox" class="form-check-input" :aria-label="`${row.label} 선택`">
         <input v-model="row.label" class="form-control" maxlength="150" :aria-label="`추천 준비물 ${index + 1}`">
