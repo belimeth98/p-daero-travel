@@ -18,6 +18,7 @@ const router = useRouter(),
   cityPicker = ref(null),
   departurePicker = ref(null),
   departure = ref(null),
+  pickedCountry = ref(''),
   start = ref(''),
   end = ref(''),
   party = ref(1)
@@ -45,8 +46,11 @@ const cityName = computed(
   () =>
     (editing.value && trip.value?.cities.map((visit) => visit.name_ko).join(' → ')) ||
     [...visits.value, city.value].filter(Boolean).map((visit) => visit.name_ko).join(' → ') ||
-    '-',
+    (countries.value.find(({ code }) => code === pickedCountry.value)?.name_ko
+      ? `${countries.value.find(({ code }) => code === pickedCountry.value).name_ko} (도시 선택 필요)`
+      : '-'),
 )
+const needsCity = computed(() => !editing.value && !city.value && !visits.value.length)
 function addVisit() {
   if (!city.value) return
   visits.value.push(city.value)
@@ -173,7 +177,7 @@ async function submit() {
           <div v-if="!editing" class="form-row">
             <span class="field-title"><span class="icon-tile"><AppIcon name="pin" /></span>여행 지역 *</span>
             <div>
-              <TripCityPicker ref="cityPicker" v-model="city" :countries="countries" label="여행 도시" :disabled="saving" />
+              <TripCityPicker ref="cityPicker" v-model="city" v-model:country-code="pickedCountry" :countries="countries" label="여행 도시" :disabled="saving" />
               <button type="button" class="btn btn-outline-secondary mt-2" :disabled="!city || saving" @click="addVisit">
                 <AppIcon name="plus" :size="18" /> 방문 도시 추가
               </button>
@@ -286,10 +290,11 @@ async function submit() {
           </div>
         </aside>
       </div>
+      <p v-if="needsCity" class="small text-secondary mb-2" role="status">여행 도시를 선택하면 여행을 만들 수 있어요.</p>
       <div class="form-footer">
         <RouterLink :to="back" class="btn btn-outline-secondary"
           >취소</RouterLink
-        ><button class="btn btn-primary" :disabled="saving || conflict || loginRequired || (!editing && !city && !visits.length)">
+        ><button class="btn btn-primary" :disabled="saving || conflict || loginRequired || needsCity">
           {{ saving ? '저장 중…' : editing ? '변경 사항 저장' : '여행 만들기' }}
         </button>
       </div>

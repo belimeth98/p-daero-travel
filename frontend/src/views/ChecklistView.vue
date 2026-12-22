@@ -3,6 +3,7 @@ import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, initializeCsrf } from '../api/client'
+import { confirmAction } from '../api/confirm'
 import { allRows } from '../api/viewHelpers'
 import { issue } from '../api/community'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -82,8 +83,8 @@ async function send(method, path, data) {
     busy.value = false
   }
 }
-function remove(item) {
-  if (window.confirm(item.label + ' 항목을 삭제할까요?')) send('delete', 'checklist/' + item.id + '/')
+async function remove(item) {
+  if (await confirmAction(item.label + ' 항목을 삭제할까요?')) send('delete', 'checklist/' + item.id + '/')
 }
 function recommend() {
   send('post', 'checklist-recommendations/', { activities: activities.value, use_ai: useAi.value })

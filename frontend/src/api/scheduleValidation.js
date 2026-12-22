@@ -20,3 +20,19 @@ export function travelValidationMessage(row) {
   if (row.reason === 'ROUTE_RESELECTION_REQUIRED') return '이동시간 미확인 · 교통편을 다시 선택해 주세요.'
   return '이동시간 미확인 · 교통편에서 이동시간을 확인해 주세요.'
 }
+
+// 저장 직후 서버 검증과 같은 규칙(취소 제외, 시각 있는 일정, 길이 0 제외)으로 겹치는 다른 일정을 찾는다.
+export function overlappingItems(items, saved) {
+  const range = (item) => {
+    if (!item || item.status === 'CANCELLED' || !item.start_at || !item.end_at) return null
+    const start = Date.parse(item.start_at), end = Date.parse(item.end_at)
+    return Number.isFinite(start) && Number.isFinite(end) && end > start ? { start, end } : null
+  }
+  const mine = range(saved)
+  if (!mine) return []
+  return items.filter((item) => {
+    if (item.id === saved.id) return false
+    const other = range(item)
+    return other && other.start < mine.end && mine.start < other.end
+  })
+}

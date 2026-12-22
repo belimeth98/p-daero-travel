@@ -1,5 +1,5 @@
 <script setup>
-defineProps({ loading: Boolean, error: String })
+defineProps({ loading: Boolean, error: String, retryable: { type: Boolean, default: true } })
 defineEmits(['retry'])
 </script>
 <template>
@@ -8,7 +8,7 @@ defineEmits(['retry'])
   </div>
   <div v-else-if="error" class="notice-panel" role="alert">
     <span>{{ error }}</span
-    ><button type="button" class="btn btn-outline-secondary btn-sm" @click="$emit('retry')">
+    ><button v-if="retryable" type="button" class="btn btn-outline-secondary btn-sm" @click="$emit('retry')">
       다시 시도
     </button>
   </div>

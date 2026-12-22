@@ -20,6 +20,7 @@ import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
 import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { allRows, serviceMessage } from '../api/viewHelpers'
+import { overlappingItems } from '../api/scheduleValidation.js'
 import { isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -31,6 +32,7 @@ const route = useRoute(),
   items = ref([]),
   loading = ref(false),
   error = ref(''),
+  notFound = ref(false),
   selectedDay = ref(0),
   selected = ref(null),
   loginRequired = ref(false),
@@ -148,6 +150,7 @@ const scheduleError = ref('')
 const scheduleConflict = ref(false)
 const checkingSchedule = ref(false)
 const scheduleReport = ref(null)
+const overlapNotice = ref('')
 const validationError = ref('')
 const linkedInfo = ref(null)
 const manualTab = ref('schedule')
@@ -282,12 +285,14 @@ async function load() {
   const id = ++requestId
   loading.value = true
   error.value = ''
+  notFound.value = false
   loginRequired.value = false
   confirmingDelete.value = false
   tripActionError.value = ''
   tripConflict.value = false
   externalSelection.value = null; externalPreviews.value = {}; externalError.value = ''
   trip.value = null
+  overlapNotice.value = ''
   items.value = []
   selected.value = null
   selectedDay.value = 0
@@ -336,7 +341,8 @@ async function load() {
     }
   } catch (e) {
     if (id === requestId) {
-      error.value = serviceMessage(e)
+      notFound.value = e.response?.status === 404
+      error.value = notFound.value ? '존재하지 않거나 열람할 수 없는 여행이에요. 내 여행 목록에서 다시 선택해 주세요.' : serviceMessage(e)
       loginRequired.value = e.response?.status === 401
       if (loginRequired.value) auth.account = null
     }
@@ -426,6 +432,7 @@ async function changeItinerary(method, item, data) {
   const params = method === 'delete' && confirmedRemoval.value ? { confirm: true } : undefined
   writingPlan.value = true
   scheduleError.value = ''
+  overlapNotice.value = ''
   try {
     const { data: response } = await writeTrip(method, url, { data, version, params })
     if (trip.value !== current) return
@@ -444,6 +451,10 @@ async function changeItinerary(method, item, data) {
       selected.value = saved
       if (selectedDay.value) selectedDay.value = saved.day_index
       if (filterCity.value && saved.city_id !== filterCity.value) filterCity.value = ''
+      const overlaps = overlappingItems(updated, saved)
+      overlapNotice.value = overlaps.length
+        ? `‘${saved.title}’이(가) ${overlaps.map((entry) => `‘${entry.title}’`).join(', ')}과(와) 시간이 겹쳐요. 시간을 조정하거나 일정 검증으로 확인해 주세요.`
+        : ''
     }
     closeSchedule()
     removingItem.value = null
@@ -481,6 +492,7 @@ async function checkSchedule() {
   const version = current.plan_version
   checkingSchedule.value = true
   validationError.value = ''
+  overlapNotice.value = ''
   scheduleReport.value = null
   try {
     const { data } = await writeTrip('post', `trips/${current.id}/itinerary-validation/`, { data: {} })
@@ -535,7 +547,8 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         ><button v-if="manual" type="button" class="btn btn-outline-danger" :disabled="deleting || writingPlan || scheduleConflict" @click="confirmingDelete = true">여행 삭제</button>
       </div>
     </header>
-    <ApiNotice :loading="loading" :error="error" @retry="load" />
+    <ApiNotice :loading="loading" :error="error" :retryable="!notFound" @retry="load" />
+    <RouterLink v-if="notFound && !loading" :to="{ name: 'trips' }" class="btn btn-pdaero mt-3">내 여행 목록으로</RouterLink>
     <RouterLink v-if="loginRequired" class="btn btn-primary" :to="tripLoginTarget(route)">로그인</RouterLink>
     <div v-if="confirmingDelete" class="panel mb-3">
       <p>이 여행을 삭제하면 여행에 속한 방문 도시와 일정도 삭제돼요.</p>
@@ -652,6 +665,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         </div>
         <p v-if="routesNeedRecalculation" class="small text-secondary">미선택 또는 재조회가 필요한 이동 구간이 있어요.</p>
         <p v-if="validationError" class="alert alert-danger" role="alert">{{ validationError }}</p>
+        <p v-if="overlapNotice" class="alert alert-warning" role="alert">{{ overlapNotice }}</p>
         <ScheduleValidationReport v-if="scheduleReport" :report="scheduleReport" :items="items" />
         <p v-if="!visibleDays.length" class="text-secondary py-4 text-center">표시할 일정이 없어요.</p>
         <div v-for="day in visibleDays" :key="day" class="day-group">

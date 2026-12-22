@@ -10,6 +10,7 @@ const props = defineProps({
   disabled: Boolean,
 })
 const city = defineModel({ type: Object, default: null })
+const countryCode = defineModel('countryCode', { type: String, default: '' })
 const country = ref(city.value?.country_code || (props.countries.some(({ code }) => code === 'KR') ? 'KR' : props.countries[0]?.code ?? ''))
 const cities = ref([])
 const loading = ref(false)
@@ -45,6 +46,7 @@ function chooseCity(value) {
 defineExpose({ validate: () => picker.value?.validate() ?? true })
 
 watch(country, load, { immediate: true })
+watch(country, (code) => { countryCode.value = code }, { immediate: true })
 </script>
 
 <template>

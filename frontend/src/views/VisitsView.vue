@@ -6,6 +6,7 @@ import ApiNotice from '../components/ApiNotice.vue'
 import { api } from '../api/client'
 import { allRows } from '../api/viewHelpers'
 import { tripError, writeTrip } from '../api/trips'
+import { confirmAction } from '../api/confirm'
 
 const route = useRoute()
 const root = computed(() => 'trips/' + route.params.id + '/')
@@ -96,7 +97,8 @@ async function load() {
   }
 }
 async function submit(remove = null) {
-  if (saving.value || (remove && !window.confirm('방문 기록을 삭제할까요?'))) return
+  if (saving.value || (remove && !(await confirmAction('방문 기록을 삭제할까요?')))) return
+  if (saving.value) return
   const id = remove?.id || editing.value?.id
   const path = root.value
   const data = { ...form, timezone: city.value?.timezone }

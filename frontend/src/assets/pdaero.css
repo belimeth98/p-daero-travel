@@ -631,6 +631,13 @@ svg {
 .place-title:hover {
   text-decoration: underline;
 }
+.place-card {
+  position: relative;
+}
+.place-card .btn {
+  position: relative;
+  z-index: 2;
+}
 .category-badge {
   background: var(--accent);
   color: var(--ink);

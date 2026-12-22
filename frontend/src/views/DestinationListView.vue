@@ -195,7 +195,7 @@ onMounted(async () => {
       <p v-if="mode === 'browse' && filters.category" class="text-secondary small">같은 유형에서는 사진·소개가 있는 곳부터 보여드려요.</p>
       <div class="row g-4"><div v-for="place in places" :key="place.id" class="col-md-6 col-xl-4"><article class="place-card h-100">
         <div class="d-flex justify-content-between align-items-start gap-2"><span class="badge category-badge">{{ categoryNames[place.category_code] || '관광지' }}</span><button class="btn btn-sm" :class="place.is_favorite ? 'btn-pdaero' : 'btn-outline-secondary'" :disabled="pending.has(place.id)" :aria-pressed="!!place.is_favorite" :aria-label="`${place.name} ${place.is_favorite ? '찜 해제' : '찜하기'}`" @click="toggle(place)">{{ place.is_favorite ? '찜 해제' : '찜하기' }}</button></div>
-        <DestinationImage v-if="!place.unavailable" :place="place" /><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
+        <DestinationImage v-if="!place.unavailable" :place="place" /><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title stretched-link">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
         <p v-if="place.description" class="destination-summary small text-secondary">{{ place.description }}</p>
         <p class="text-secondary small mb-2">{{ place.city_name }}</p><p class="small">{{ place.address || '주소 정보가 없어요.' }}</p>
         <p v-if="place.menu_info" class="small text-secondary">메뉴 · {{ place.menu_info.slice(0, 80) }}{{ place.menu_info.length > 80 ? '…' : '' }}</p>
