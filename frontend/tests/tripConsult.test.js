@@ -238,3 +238,21 @@ test('초안에서 뺀 일정은 삭제 요청이 되고 되돌릴 수 있다', 
   assert.deepEqual(buildEdits(removed), [{ index: 0, remove: true }])
   assert.deepEqual(buildEdits(toggleRemove(removed, rows[0].key)), [])
 })
+
+test('일찍 마무리하는 일차는 조건 칩으로 보이고 칩을 빼면 그 일차만 해제된다', async () => {
+  const { conditionChips, withoutChip } = await import('../src/api/tripConsult.js')
+  const conditions = { walk_less: false, pace: null, places: [], notes: [], early_end_days: [2, 3], early_end_by: '15:00' }
+  const chips = conditionChips(conditions)
+  assert.deepEqual(chips.map((chip) => chip.label), ['2일차 15:00까지 마무리', '3일차 15:00까지 마무리'])
+  assert.deepEqual(withoutChip(conditions, chips[0]), { early_end_days: [3] })
+})
+
+test('운영 시간·이동 시간 미확인 경고는 한 줄로 합치고 새 경고는 안내 문구를 가진다', async () => {
+  const { proposalNotes } = await import('../src/api/tripProposals.js')
+  const merged = proposalNotes(['OPENING_HOURS_UNVERIFIED', 'TRAVEL_TIME_UNVERIFIED', 'EARLY_END_NOT_MET'])
+  assert.equal(merged.length, 2)
+  assert.match(merged[0], /운영 시간.*이동 시간/)
+  assert.match(merged[1], /일찍 마무리/)
+  assert.match(proposalNotes(['FAR_APART_SAME_DAY'])[0], /멀리/)
+  assert.match(proposalNotes(['TRAVEL_TIME_UNVERIFIED'])[0], /이동 시간/)
+})

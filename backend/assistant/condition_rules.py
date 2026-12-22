@@ -38,4 +38,29 @@ def local_place_filter(notes):
 
 
 def has_travel_conditions(conditions):
-    return bool(conditions.pace or conditions.walk_less or conditions.places or conditions.notes)
+    return bool(conditions.pace or conditions.walk_less or conditions.places or conditions.notes
+                or getattr(conditions, 'early_end_days', None))
+
+
+# 일찍 마무리하는 날의 마지막 일정 종료 한도(현지 시각). 화면 안내와 같은 값을 쓴다.
+EARLY_END_BY = '15:00'
+_EARLY = re.compile(r'일찍|이르게|빨리\s*(?:끝|마무리|마치)')
+_EARLY_CANCEL = re.compile(r'일찍[^,.;!?]{0,12}(?:않|말|마세요|취소|빼)|(?:안|못)\s*일찍')
+_CLAUSES = re.compile(r'[,.;!?\n]|그리고|하고|하며|이고|이며')
+
+
+def early_end_days_in(text, duration_days):
+    """Days the user asked to finish early / to stop finishing early, read per clause so that
+    '1일차는 길게, 3일차는 일찍' only marks day 3. Returns (days_to_add, days_to_remove)."""
+    add, drop = set(), set()
+    for clause in _CLAUSES.split(text or ''):
+        if not _EARLY.search(clause):
+            continue
+        days = {int(day) for day in re.findall(r'(\d{1,2})\s*일\s*차', clause)}
+        if re.search(r'마지막\s*(?:날|일)|막\s*날', clause):
+            days.add(duration_days)
+        if re.search(r'첫\s*(?:째)?\s*날', clause):
+            days.add(1)
+        days = {day for day in days if 1 <= day <= duration_days}
+        (drop if _EARLY_CANCEL.search(clause) else add).update(days)
+    return sorted(add - drop), sorted(drop)
