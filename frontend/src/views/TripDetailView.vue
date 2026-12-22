@@ -716,7 +716,8 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
           <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
           <ItineraryPlaceMap v-else :destination-id="selected.destination_id"
-            :trip-id="trip.id" :itinerary-id="selected.id" :plan-version="trip.plan_version" />
+            :trip-id="trip.id" :itinerary-id="selected.id" :plan-version="trip.plan_version"
+            :place-name="selected.title || ''" :city-name="trip.cities.find((c) => c.city_id === selected.city_id)?.name_ko || ''" />
         <hr />
         <h3><AppIcon name="pin" /> 일정 정보</h3>
         <p class="mt-3">{{ itineraryTitle(selected) }}</p>

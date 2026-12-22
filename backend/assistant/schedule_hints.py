@@ -3,7 +3,8 @@ places a day should hold. Coordinates stay on the server; the model only receive
 This module performs no external requests and no database writes."""
 from collections import defaultdict
 from datetime import time
-from math import asin, cos, radians, sin, sqrt
+
+from common.geo import distance_km
 
 AREA_RADIUS_KM = 6          # places closer than this share an `area` number
 FAR_APART_KM = 15           # two new places on one day farther apart than this get a warning
@@ -15,14 +16,6 @@ DEFAULT_VISIT_MINUTES = 60
 # 하루에 담을 장소 수의 목표. 상한(max_additions_per_day)과 달리 "이만큼은 채우기"를 뜻한다.
 TARGET_PER_DAY = {"RELAXED": 3, "BALANCED": 4, "ACTIVE": 6}
 MAX_CHANGES = 12
-
-
-def distance_km(a, b):
-    """Great-circle distance between two (latitude, longitude) pairs in kilometres."""
-    (lat1, lon1), (lat2, lon2) = a, b
-    d_lat, d_lon = radians(lat2 - lat1), radians(lon2 - lon1)
-    h = sin(d_lat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(d_lon / 2) ** 2
-    return 2 * 6371 * asin(sqrt(h))
 
 
 def coordinates(place):
