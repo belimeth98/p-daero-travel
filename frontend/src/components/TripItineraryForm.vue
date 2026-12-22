@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../api/client.js'
 import { defaultEndTime, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
 import { allRows, rows } from '../api/viewHelpers.js'
@@ -61,7 +61,11 @@ const placeSearch = ref('')
 const searchingPlaces = ref(false)
 const searchedPlaces = ref(false)
 const placeError = ref('')
+const placePage = ref(1), placeCount = ref(0), placeNext = ref(false), placePrevious = ref(false)
+const selectedPlace = ref(props.destination ?? null)
 let placeRequest = 0
+let placeAbort
+onBeforeUnmount(() => { ++placeRequest; placeAbort?.abort() })
 const visit = computed(() => props.trip.cities.find(({ id }) => id === draft.visit))
 const cityId = computed(() => draft.visit === 'departure' ? props.trip.departure_city_id : visit.value?.city_id ?? original?.city_id)
 const flightCities = computed(() => {
@@ -79,7 +83,9 @@ const arrivalZone = computed(() => flightCities.value.find(({ id }) => id === fl
 const currencies = ref([])
 const currencyError = ref('')
 const loadingCurrencies = ref(false)
-const linkedPlace = computed(() => places.value.find(({ id }) => id === destinationId.value))
+const pagePlace = computed(() => places.value.find(({ id }) => id === destinationId.value))
+const linkedPlace = computed(() => pagePlace.value
+  ?? (selectedPlace.value?.id === destinationId.value ? selectedPlace.value : null))
 const duplicate = computed(() => !!destinationId.value && destinationId.value !== original?.destination_id
   && props.items.some((item) => item.id !== original?.id && item.destination_id === destinationId.value))
 const zone = computed(() => visit.value?.city_id === original?.city_id
@@ -123,15 +129,26 @@ watch(cityId, () => {
     if (!flightCities.value.some(({ id }) => id === flightFields.arrival_city_id)) flightFields.arrival_city_id = ''
     return
   }
-  placeRequest++
-  places.value = []
+  resetPlaceSearch()
   destinationId.value = null
+  selectedPlace.value = null
   duplicateConfirmed.value = false
-  searchingPlaces.value = false
-  searchedPlaces.value = false
-  placeError.value = ''
 })
-watch(destinationId, () => { duplicateConfirmed.value = false })
+watch(placeSearch, resetPlaceSearch)
+watch(destinationId, (id) => {
+  duplicateConfirmed.value = false
+  if (!id) selectedPlace.value = null
+  else if (pagePlace.value) selectedPlace.value = pagePlace.value
+})
+
+function resetPlaceSearch() {
+  ++placeRequest
+  placeAbort?.abort()
+  if (linkedPlace.value) selectedPlace.value = linkedPlace.value
+  places.value = []
+  placePage.value = 1; placeCount.value = 0; placeNext.value = placePrevious.value = false
+  searchingPlaces.value = false; searchedPlaces.value = false; placeError.value = ''
+}
 
 async function loadCurrencies() {
   if (!props.flight || loadingCurrencies.value) return
@@ -147,19 +164,26 @@ async function loadCurrencies() {
 }
 onMounted(loadCurrencies)
 
-async function findPlaces() {
-  if (!cityId.value || props.saving || searchingPlaces.value) return
+async function findPlaces(page = 1) {
+  if (!cityId.value || props.saving || props.conflict || searchingPlaces.value) return
   const request = ++placeRequest
+  placeAbort?.abort()
+  placeAbort = new AbortController()
   searchingPlaces.value = true
-  searchedPlaces.value = false
   placeError.value = ''
   try {
-    const { data } = await api.get('destinations/', { params: { city_id: cityId.value, search: placeSearch.value.trim(), page_size: 20 } })
+    const { data } = await api.get('destinations/', {
+      params: { city_id: cityId.value, search: placeSearch.value.trim(), page, page_size: 10 },
+      signal: placeAbort.signal,
+    })
     if (request !== placeRequest) return
-    const selected = linkedPlace.value
+    if (linkedPlace.value) selectedPlace.value = linkedPlace.value
     places.value = rows(data)
-    searchedPlaces.value = !places.value.length
-    if (selected && !places.value.some(({ id }) => id === selected.id)) places.value.unshift(selected)
+    if (pagePlace.value) selectedPlace.value = pagePlace.value
+    placePage.value = page
+    placeCount.value = data.count ?? places.value.length
+    placeNext.value = Boolean(data.next); placePrevious.value = Boolean(data.previous)
+    searchedPlaces.value = true
   } catch (e) {
     if (request === placeRequest) placeError.value = tripError(e)
   } finally {
@@ -193,17 +217,24 @@ function submit() {
         <legend class="h6 mb-0">관광지 연결</legend>
         <div class="d-flex flex-wrap gap-2 mt-2">
           <input v-model="placeSearch" class="form-control flex-fill w-auto" aria-label="이 도시의 관광지 검색"
-            placeholder="관광지 이름" maxlength="200" @keydown.enter.prevent="findPlaces" />
+            placeholder="관광지 이름" maxlength="200" @keydown.enter.prevent="findPlaces()" />
           <button type="button" class="btn btn-outline-secondary" :disabled="!cityId || searchingPlaces"
-            @click="findPlaces">{{ searchingPlaces ? '검색 중…' : '검색' }}</button>
+            @click="findPlaces()">{{ searchingPlaces ? '검색 중…' : '검색' }}</button>
         </div>
         <p v-if="placeError" class="text-danger small mb-0" role="alert">{{ placeError }}</p>
-        <p v-else-if="searchedPlaces" class="text-secondary small mb-0" role="status">검색 결과가 없어요.</p>
-        <select v-model="destinationId" class="form-select" aria-label="연결할 관광지">
+        <p v-else-if="searchedPlaces && !places.length" class="text-secondary small mb-0" role="status">검색 결과가 없어요.</p>
+        <select v-model="destinationId" class="form-select" aria-label="연결할 관광지" :disabled="searchingPlaces">
           <option :value="null">관광지 선택 안 함</option>
-          <option v-if="destinationId && !linkedPlace" :value="destinationId">기존에 연결된 관광지</option>
+          <option v-if="destinationId && !pagePlace" :value="destinationId">{{ linkedPlace?.name ?? '기존에 연결된 관광지' }} (선택됨)</option>
           <option v-for="place in places" :key="place.id" :value="place.id">{{ place.name }}</option>
         </select>
+        <nav v-if="searchedPlaces && placeCount" class="d-flex flex-wrap align-items-center justify-content-between gap-2" aria-label="관광지 검색 결과 페이지">
+          <span class="small text-secondary" role="status">검색 결과 {{ placeCount }}개 · {{ placePage }} / {{ Math.ceil(placeCount / 10) }}쪽</span>
+          <span class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="searchingPlaces || !placePrevious" @click="findPlaces(placePage - 1)">이전</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="searchingPlaces || !placeNext" @click="findPlaces(placePage + 1)">다음</button>
+          </span>
+        </nav>
         <label v-if="duplicate" class="d-flex align-items-center gap-2">
           <input v-model="duplicateConfirmed" class="form-check-input" type="checkbox" required />
           같은 관광지를 일정에 다시 추가할게요.

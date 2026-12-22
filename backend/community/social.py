@@ -23,6 +23,10 @@ def member(pk):
     return get_object_or_404(User, pk=pk, is_active=True)
 
 
+def public_avatar_url(user):
+    return f"/api/v1/users/{user.pk}/avatar/?v={Path(user.avatar.name).stem}" if user.avatar else None
+
+
 class Profile(CommunityView, generics.GenericAPIView):
     permission_classes = [AllowAny]
 
@@ -32,7 +36,7 @@ class Profile(CommunityView, generics.GenericAPIView):
         publications = user.posts.filter(visibility=Post.Visibility.PUBLIC)
         return Response({
             "id": user.pk, "nickname": user.nickname, "is_self": request.user.pk == pk,
-            "avatar_url": f"/api/v1/users/{user.pk}/avatar/?v={Path(user.avatar.name).stem}" if user.avatar else None,
+            "avatar_url": public_avatar_url(user),
             "following": followers.filter(follower_id=request.user.pk).exists(),
             "follower_count": followers.count(),
             "following_count": user.outgoing_follows.filter(following__is_active=True).count(),
@@ -64,10 +68,14 @@ class PublicAvatar(APIView):
 
 class MemberCard(serializers.ModelSerializer):
     following = serializers.BooleanField(read_only=True)
+    avatar_url = serializers.SerializerMethodField()
+
+    def get_avatar_url(self, user):
+        return public_avatar_url(user)
 
     class Meta:
         model = User
-        fields = ("id", "nickname", "following")
+        fields = ("id", "nickname", "following", "avatar_url")
 
 
 class Relationships(CommunityView, generics.ListAPIView):

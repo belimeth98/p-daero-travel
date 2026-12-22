@@ -5,7 +5,7 @@ import { api, initializeCsrf } from '../api/client'
 import { dateLabel, issue } from '../api/community'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
-import AppIcon from '../components/AppIcon.vue'
+import MemberAvatar from '../components/MemberAvatar.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -97,7 +97,7 @@ async function follow(user) {
         </p>
         <template v-if="people">
           <div class="entry" v-for="user in data.results" :key="user.id">
-            <RouterLink :to="'/users/' + user.id"><AppIcon name="user"/> {{ user.nickname }}</RouterLink>
+            <RouterLink :to="'/users/' + user.id" class="member-link"><MemberAvatar :src="user.avatar_url" /><span>{{ user.nickname }}</span></RouterLink>
             <button v-if="auth.account && user.id !== auth.account.id" class="btn btn-outline-secondary btn-sm"
               :disabled="busy" @click="follow(user)">{{ user.following ? '팔로우 취소' : '팔로우' }}</button>
           </div>
@@ -134,4 +134,6 @@ async function follow(user) {
 .entry:hover strong { text-decoration:underline }
 .entry small { color:var(--muted) }
 @media(max-width:560px){.profile-tabs .btn { font-size:14px; padding:9px 6px } .identity .btn { width:100% }}
+.member-link { display:flex; align-items:center; gap:12px; min-width:0; color:inherit; text-decoration:none }
+.member-link span { overflow-wrap:anywhere; min-width:0 }
 </style>
