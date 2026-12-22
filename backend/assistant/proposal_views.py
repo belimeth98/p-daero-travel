@@ -84,14 +84,17 @@ class ProposalDetailView(PrivateProposalView):
 class EditInput(serializers.Serializer):
     index = serializers.IntegerField(min_value=0, max_value=63, required=False)
     itinerary_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
-    day_index = serializers.IntegerField(min_value=1, max_value=2147483647)
-    sort_order = serializers.IntegerField(min_value=1, max_value=2147483647)
-    start = serializers.TimeField(allow_null=True)
-    end = serializers.TimeField(allow_null=True)
+    remove = serializers.BooleanField(required=False)
+    day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
+    sort_order = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
+    start = serializers.TimeField(allow_null=True, required=False)
+    end = serializers.TimeField(allow_null=True, required=False)
 
     def validate(self, attrs):
         if ("index" in attrs) == ("itinerary_id" in attrs):
             raise serializers.ValidationError("수정할 일정을 하나만 지정해 주세요.")
+        if not attrs.get("remove") and {"day_index", "sort_order", "start", "end"} - set(attrs):
+            raise serializers.ValidationError("일차, 순서, 시간을 모두 보내 주세요.")
         return attrs
 
 

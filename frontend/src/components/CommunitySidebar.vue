@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { boards } from '../api/community'
 import { useAuthStore } from '../stores/auth'
 import AppIcon from './AppIcon.vue'
+import { showTravelChallenges } from '../config/features.js'
 
 const emit = defineEmits(['navigate'])
 const route = useRoute()
@@ -32,7 +33,7 @@ const board = computed(() => (list.value && !following.value && !mine.value ? ro
       <RouterLink class="sidebar-link" :class="{ selected: route.name === 'courses' }" to="/courses" @click="emit('navigate')">
         <AppIcon name="route" />공유 코스
       </RouterLink>
-      <RouterLink class="sidebar-link" :class="{ selected: ['challenges', 'challenge'].includes(route.name) }" to="/challenges" @click="emit('navigate')">
+      <RouterLink v-if="showTravelChallenges" class="sidebar-link" :class="{ selected: ['challenges', 'challenge'].includes(route.name) }" to="/challenges" @click="emit('navigate')">
         <AppIcon name="flag" />여행 챌린지
       </RouterLink>
     </nav>

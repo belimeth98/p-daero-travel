@@ -56,6 +56,177 @@ class TripConsultTests(TripApiTestCase):
         return json.dumps({"candidates": [{"changes": [
             {"action": "ADD", "ref": "D1", "day_index": day, "sort_order": 1, "start": "12:00", "end": "13:00"}]}]})
 
+    def test_no_places_returns_resumable_empty_draft_without_ai_or_schedule_changes(self):
+        self.session.conditions = {'notes': ['여유로운 일정']}
+        self.session.save(update_fields=['conditions'])
+        self.place.is_active = False
+        self.place.save(update_fields=['is_active'])
+        with patch('assistant.proposals.request_reply') as provider:
+            response = self.draft()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['proposal']['status'], 'REJECTED')
+        self.assertEqual(response.data['proposal']['candidates'], [])
+        self.assertEqual(response.data['conditions']['last_proposal_id'], response.data['proposal']['id'])
+        resumed = self.client.get(self.conditions_url())
+        self.assertEqual(resumed.data['last_proposal_id'], response.data['proposal']['id'])
+        self.assertEqual(resumed.data['revision'], 0)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertFalse(ChatMessage.objects.filter(session=self.session).exists())
+        provider.assert_not_called()
+
+    def test_greeting_is_not_a_condition_and_draft_asks_for_preferences(self):
+        with patch('assistant.chat.GmsResponsesAdapter.from_environment') as provider:
+            response = self.client.post(reverse('ai-consult-message', args=[self.session.pk]),
+                                        {'content': '안녕하세요!!'}, format='json')
+            self.assertEqual(response.status_code, 201, response.data)
+            self.assertEqual(response.data['conditions']['notes'], [])
+            draft = self.draft()
+        self.assertEqual(draft.status_code, 400, draft.data)
+        self.assertIn('조건', str(draft.data))
+        provider.assert_not_called()
+        self.assertFalse(AIProposal.objects.filter(trip_id=self.tid).exists())
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+
+    def test_old_greeting_note_is_sanitized_and_manual_greeting_is_rejected(self):
+        self.session.conditions = {'notes': ['안녕하세요']}
+        self.session.save(update_fields=['conditions'])
+        response = self.client.get(self.conditions_url())
+        self.assertEqual(response.data['notes'], [])
+        self.assertIsNone(response.data['last_proposal_id'])
+        with patch('assistant.proposals.request_reply') as provider:
+            self.assertEqual(self.draft().status_code, 400)
+        provider.assert_not_called()
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 0, 'notes': ['안녕하세요']}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.conditions_revision, 0)
+
+    def test_greeting_preserves_real_conditions(self):
+        self.consult()
+        before = self.client.get(self.conditions_url()).data
+        self.provider.reset_mock()
+        response = self.consult('감사합니다')
+        self.assertEqual(response.status_code, 201, response.data)
+        for key in ('notes', 'pace', 'walk_less', 'places'):
+            self.assertEqual(response.data['conditions'][key], before[key])
+        self.provider.reply.assert_not_called()
+
+    def test_security_request_prefers_candidates_even_when_model_drops_the_topic(self):
+        related = Destination.objects.create(provider='TOURAPI', external_id='synthetic-security',
+            city=self.seoul, name='합성 통일전망대', category_code='CULTURE')
+        self.provider.reply.return_value = consult_reply(pace=None, walk_less=False, places=[], notes=[])
+        response = self.consult('북한 관련된 곳도 추천해줘')
+        self.assertIn('안보·통일 관련 관광지', response.data['conditions']['notes'])
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()) as provider:
+            draft = self.draft()
+        self.assertEqual(draft.status_code, 201, draft.data)
+        changes = draft.data['proposal']['candidates'][0]['changes']
+        self.assertEqual(changes[0]['destination_id'], related.pk)
+        sent = json.loads(provider.call_args.args[0][1]['content'])
+        # Only the matching place is marked as wanted; the other one may fill a free slot.
+        self.assertEqual([place.get('priority') for place in sent['places']], [1, None])
+        self.assertNotIn(related.name, str(sent))
+        self.assertNotIn(related.external_id, str(sent))
+
+    def test_security_request_without_matches_returns_no_match_instead_of_default_places(self):
+        self.session.conditions = {'notes': ['안보·통일 관련 관광지']}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply') as provider:
+            response = self.draft()
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn('조건을 다시 입력', str(response.data))
+        provider.assert_not_called()
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+
+    def test_unmatched_theme_does_not_recycle_existing_unrelated_items(self):
+        item = Itinerary.objects.create(trip_id=self.tid, city=self.seoul, title='기존 합성 일정',
+            day_index=1, end_day_index=1, sort_order=1, start_timezone='Asia/Seoul', end_timezone='Asia/Seoul')
+        self.session.conditions = {'notes': ['안보·통일 관련 관광지']}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply') as provider:
+            response = self.draft()
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn('조건을 다시 입력', str(response.data))
+        provider.assert_not_called()
+        self.assertEqual(Itinerary.objects.get(pk=item.pk).title, '기존 합성 일정')
+
+    def test_explicit_place_is_preserved_when_theme_limits_optional_suggestions(self):
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-required-security',
+            city=self.seoul, name='합성 통일전망대', category_code='CULTURE')
+        self.consult()
+        self.session.refresh_from_db()
+        self.session.conditions['notes'] = ['안보·통일 관련 관광지']
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()):
+            response = self.draft()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['proposal']['candidates'][0]['changes'][0]['destination_id'], self.place.pk)
+
+    def test_explicit_theme_cancellation_removes_model_retained_note(self):
+        self.provider.reply.return_value = consult_reply(places=[], notes=['안보·통일 관련 관광지'])
+        response = self.consult('북한 말고 자연 경관 위주로 해줘')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['conditions']['notes'], [])
+
+    def test_changed_conditions_clear_old_draft_but_greeting_does_not(self):
+        self.consult()
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()):
+            proposal = self.draft().data['proposal']
+        self.assertEqual(self.consult('안녕하세요').data['conditions']['last_proposal_id'], proposal['id'])
+        self.session.refresh_from_db()
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': self.session.conditions_revision, 'notes': ['자연 위주']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIsNone(response.data['last_proposal_id'])
+        self.assertTrue(AIProposal.objects.filter(pk=proposal['id']).exists())
+
+    def test_unmatched_note_stops_draft_even_with_other_valid_conditions(self):
+        for notes, pace in [(['가나다라마바사'], None), (['asdfqwer'], None),
+                            (['여유로운 일정', '가나다라마바사'], 'RELAXED'),
+                            (['바다', '가나다라마바사'], None), (['빙하 관광지'], None)]:
+            self.session.conditions = {'notes': notes, 'pace': pace}
+            self.session.save(update_fields=['conditions'])
+            with self.subTest(notes=notes), patch('assistant.proposals.request_reply') as gms, \
+                    patch('assistant.consult.kakao_confirms') as kakao:
+                response = self.draft()
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn('조건을 다시 입력', str(response.data))
+            gms.assert_not_called()
+            kakao.assert_not_called()
+        self.assertFalse(AIProposal.objects.filter(trip_id=self.tid).exists())
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+
+    def test_supported_note_leads_the_actual_proposal_candidates(self):
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-unrelated-culture',
+            city=self.seoul, name='합성 과학박물관', category_code='CULTURE')
+        self.session.conditions = {'notes': ['바다 위주로']}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()) as gms:
+            response = self.draft()
+        self.assertEqual(response.status_code, 201, response.data)
+        sent = json.loads(gms.call_args.args[0][1]['content'])
+        # Only the matching place is marked as wanted; the other one may fill a free slot.
+        self.assertEqual([place.get('priority') for place in sent['places']], [1, None])
+        self.assertEqual(response.data['proposal']['candidates'][0]['changes'][0]['destination_id'], self.place.pk)
+
+    def test_legacy_draft_is_hidden_when_its_note_cannot_match_catalog(self):
+        self.consult()
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()):
+            proposal = self.draft().data['proposal']
+        self.session.refresh_from_db()
+        self.session.conditions = {'notes': ['가나다라마바사']}
+        self.session.save(update_fields=['conditions'])
+        response = self.client.get(self.conditions_url())
+        self.assertIsNone(response.data['last_proposal_id'])
+        self.assertEqual(response.data['notes'], ['가나다라마바사'])
+        with patch('assistant.proposals.request_reply') as gms:
+            self.assertEqual(self.draft().status_code, 400)
+        gms.assert_not_called()
+        self.assertEqual(AIProposal.objects.filter(trip_id=self.tid).count(), 1)
+        self.assertTrue(AIProposal.objects.filter(pk=proposal['id']).exists())
+
     # --- 상담 재개와 접근 제어 ---------------------------------------------------------------
 
     def test_sessions_are_filtered_by_owned_trip_and_resume_after_reload(self):
@@ -174,12 +345,125 @@ class TripConsultTests(TripApiTestCase):
 
     def test_condition_edit_during_slow_reply_conflicts_and_keeps_the_user_edit(self):
         def slow_reply(history, **options):
-            self.client.patch(self.conditions_url(), {"expected_revision": 0, "notes": ["내가 고친 조건"]}, format="json")
+            self.client.patch(self.conditions_url(), {"expected_revision": 0, "notes": ["오전은 천천히"]}, format="json")
             return consult_reply()
         self.provider.reply.side_effect = slow_reply
         self.assertEqual(self.consult().status_code, 409)
         self.assertFalse(ChatMessage.objects.exists())
-        self.assertEqual(self.client.get(self.conditions_url()).data["notes"], ["내가 고친 조건"])
+        self.assertEqual(self.client.get(self.conditions_url()).data["notes"], ["오전은 천천히"])
+
+    def test_invalid_manual_note_is_not_saved_and_does_not_clear_valid_draft(self):
+        self.consult()
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()):
+            proposal = self.draft().data['proposal']
+        before = self.client.get(self.conditions_url()).data
+        for notes in [['가나다라마바사'], ['여유로운 일정', 'asdfqwer'], ['빙하']]:
+            with self.subTest(notes=notes), patch('assistant.proposals.request_reply') as provider:
+                response = self.client.patch(self.conditions_url(),
+                    {'expected_revision': before['revision'], 'notes': notes}, format='json')
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn('반영하지 않았어요', str(response.data))
+            self.assertEqual(self.client.get(self.conditions_url()).data, before)
+            provider.assert_not_called()
+        self.assertEqual(before['last_proposal_id'], proposal['id'])
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+
+    def test_valid_manual_note_is_added_and_legacy_invalid_notes_can_be_removed(self):
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 0, 'notes': ['바다 위주로']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['notes'], ['바다 위주로'])
+        self.session.refresh_from_db()
+        self.session.conditions = {'notes': ['가나다라마바사', 'asdfqwer']}
+        self.session.save(update_fields=['conditions'])
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 1, 'notes': ['asdfqwer']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 2, 'notes': []}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['notes'], [])
+
+    def test_photo_preferences_can_be_registered_manually_and_from_chat(self):
+        for index, note in enumerate(['사진명소', '사진 명소', '포토존', '사진 찍기 좋은 곳']):
+            response = self.client.patch(self.conditions_url(),
+                {'expected_revision': index, 'notes': [note]}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data['notes'], [note])
+        self.provider.reply.return_value = consult_reply(places=[], notes=['사진 명소'])
+        response = self.consult('사진 명소 추천해줘')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['conditions']['notes'], ['사진 명소'])
+        self.assertNotIn('반영하지 않았어요', response.data['assistant_message']['content'])
+
+    def test_theme_menu_exposes_availability_and_accepts_different_categories_together(self):
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-menu-food',
+            city=self.seoul, name='합성 음식점', category_code='FOOD')
+        response = self.client.get(self.conditions_url())
+        available = {option['value']: option['available'] for option in response.data['theme_options']}
+        self.assertEqual(len(available), 8)
+        self.assertTrue(available['사진·풍경'])
+        self.assertTrue(available['음식점'])
+        self.assertFalse(available['숲·호수'])
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 0, 'notes': ['바다·해변', '음식점']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['notes'], ['바다·해변', '음식점'])
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 1, 'notes': ['숲·호수', '음식점']}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(self.client.get(self.conditions_url()).data['notes'], ['바다·해변', '음식점'])
+
+    def test_large_theme_does_not_displace_other_selected_themes_in_the_candidate_pool(self):
+        self.place.is_active = False
+        self.place.save(update_fields=['is_active'])
+        for index in range(30):
+            Destination.objects.create(provider='TOURAPI', external_id=f'synthetic-menu-forest-{index}',
+                city=self.seoul, name=f'합성 숲 {index}', category_code='ATTRACTION')
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-menu-late-sea',
+            city=self.seoul, name='합성 해변', category_code='ATTRACTION')
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-menu-late-food',
+            city=self.seoul, name='합성 음식점', category_code='FOOD')
+        self.session.conditions = {'notes': ['숲·호수', '바다·해변', '음식점']}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply', return_value='{"candidates":[]}') as provider:
+            response = self.draft()
+        self.assertEqual(response.status_code, 201, response.data)
+        context = json.loads(provider.call_args.args[0][1]['content'])
+        self.assertEqual(context['requested_interest_slots'], [1, 2, 3])
+        self.assertEqual(len(context['places']), 18)
+        self.assertEqual({slot for row in context['places'] for slot in row['interest_slots']}, {1, 2, 3})
+        self.assertNotIn('합성', str(context))
+        self.assertNotIn('synthetic-menu', str(context))
+
+    def test_photo_preference_draft_prefers_matches_and_does_not_call_ai_for_no_match(self):
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-photo-unrelated',
+            city=self.seoul, name='합성 음식점', category_code='FOOD')
+        response = self.client.patch(self.conditions_url(),
+            {'expected_revision': 0, 'notes': ['사진 명소']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        with patch('assistant.proposals.request_reply', return_value=self.proposal_output()) as gms:
+            response = self.draft()
+        self.assertEqual(response.status_code, 201, response.data)
+        # Only the matching place is marked as wanted; the other one may fill a free slot.
+        self.assertEqual([place.get('priority') for place in json.loads(gms.call_args.args[0][1]['content'])['places']], [1, None])
+        Destination.objects.filter(pk=self.place.pk).update(is_active=False)
+        with patch('assistant.proposals.request_reply') as gms:
+            response = self.draft()
+        self.assertEqual(response.status_code, 400, response.data)
+        gms.assert_not_called()
+
+    def test_invalid_extracted_notes_are_not_registered_and_chat_explains_why(self):
+        self.consult()
+        before = self.client.get(self.conditions_url()).data
+        self.provider.reply.return_value = consult_reply(pace='ACTIVE', walk_less=False,
+            places=[], notes=['가나다라마바사'])
+        response = self.consult('가나다라마바사')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIn('반영하지 않았어요', response.data['assistant_message']['content'])
+        for key in ('notes', 'places', 'pace', 'walk_less', 'last_proposal_id'):
+            self.assertEqual(response.data['conditions'][key], before[key])
+        self.assertEqual(ChatMessage.objects.filter(session=self.session).count(), 4)
 
     def test_consult_timeout_keeps_conditions_and_allows_retry(self):
         self.consult()
@@ -331,11 +615,12 @@ class TripConsultTests(TripApiTestCase):
     def test_place_made_unavailable_after_consult_is_dropped_from_the_draft(self):
         self.consult()
         Destination.objects.filter(pk=self.place.pk).update(is_active=False)
-        with patch("assistant.proposals.request_reply", return_value='{"candidates": []}'):
+        with patch('assistant.consult.kakao_confirms', return_value=False), patch("assistant.proposals.request_reply") as gms:
             result = self.draft()
-        self.assertEqual(result.status_code, 201, result.data)
-        self.assertEqual(AIProposal.objects.get().constraints["required_destination_ids"], [])
-        self.assertIsNone(result.data["conditions"]["places"][0]["destination_id"])
+        self.assertEqual(result.status_code, 400, result.data)
+        self.assertIn('조건을 다시 입력', str(result.data))
+        self.assertFalse(AIProposal.objects.exists())
+        gms.assert_not_called()
 
 
 class KakaoPlaceCheckTests(TripConsultTests):
@@ -374,18 +659,21 @@ class KakaoPlaceCheckTests(TripConsultTests):
         self.assertNotIn("다른 가게", self.sent(gms.call_args.args[0]))
         self.assertEqual(Itinerary.objects.count(), 0)
 
-    def test_place_kakao_cannot_find_or_cannot_check_is_left_out_with_a_reason(self):
+    def test_missing_place_requests_new_conditions_and_lookup_failure_stays_a_service_error(self):
         self.unknown_place("없는 장소 이름")
         patcher, _ = self.kakao("전혀 다른 곳")
-        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+        with patcher, patch("assistant.proposals.request_reply") as gms:
             missing = self.draft()
-        self.assertEqual(missing.data["place_checks"], [{"query": "없는 장소 이름", "status": "not_found"}])
-        self.assertEqual(AIProposal.objects.latest("pk").constraints["manual_places"], [])
+        self.assertEqual(missing.status_code, 400, missing.data)
+        self.assertIn('조건을 다시 입력', str(missing.data))
+        gms.assert_not_called()
         patcher, _ = self.kakao(ok=False)
-        with patcher, patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+        with patcher, patch("assistant.proposals.request_reply") as gms:
             failed = self.draft()
-        self.assertEqual(failed.status_code, 201)
-        self.assertEqual(failed.data["place_checks"], [{"query": "없는 장소 이름", "status": "unavailable"}])
+        self.assertEqual(failed.status_code, 503, failed.data)
+        self.assertNotIn('조건을 다시 입력', str(failed.data))
+        self.assertFalse(AIProposal.objects.exists())
+        gms.assert_not_called()
 
     def test_catalog_places_never_call_kakao(self):
         self.consult()

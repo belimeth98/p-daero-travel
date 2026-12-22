@@ -48,6 +48,56 @@ class ProposalApiTestCase(TripApiTestCase):
 
 
 class ProposalGenerationTests(ProposalApiTestCase):
+    def test_no_available_places_returns_empty_rejected_draft_without_ai_call(self):
+        self.place.is_active = False
+        self.place.save(update_fields=['is_active'])
+        with patch('assistant.proposals.request_reply') as provider:
+            response = self.client.post(self.url, {'request_type': 'GENERATE', 'expected_plan_version': 1}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['status'], 'REJECTED')
+        self.assertEqual(response.data['candidates'], [])
+        provider.assert_not_called()
+        self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
+        self.assertFalse(Itinerary.objects.filter(trip_id=self.tid).exists())
+
+    def test_no_places_matching_selected_category_does_not_call_ai(self):
+        self.place.category_code = 'CULTURE'
+        self.place.save(update_fields=['category_code'])
+        with patch('assistant.proposals.request_reply') as provider:
+            response = self.client.post(self.url, {'request_type': 'GENERATE', 'expected_plan_version': 1,
+                'constraints': {'preferred_categories': ['FOOD']}}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['candidates'], [])
+        provider.assert_not_called()
+
+    def test_model_empty_candidates_remain_a_normal_empty_draft(self):
+        with patch('assistant.proposals.request_reply', return_value='{"candidates":[]}') as provider:
+            response = self.client.post(self.url, {'request_type': 'GENERATE', 'expected_plan_version': 1}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['status'], 'REJECTED')
+        self.assertEqual(response.data['candidates'], [])
+        provider.assert_called_once()
+
+    def test_editable_existing_items_can_be_replanned_without_new_places(self):
+        self.place.is_active = False
+        self.place.save(update_fields=['is_active'])
+        self.itinerary()
+        with patch('assistant.proposals.request_reply', return_value=json.dumps({'candidates': [{'changes': [
+            {'action': 'MOVE', 'ref': 'I1', 'day_index': 1, 'sort_order': 1, 'start': '09:00', 'end': '10:00'}
+        ]}]})) as provider:
+            response = self.client.post(self.url, {'request_type': 'REPLAN', 'expected_plan_version': 1}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        provider.assert_called_once()
+        self.assertTrue(response.data['candidates'])
+
+    def test_invalid_ai_order_is_still_a_format_error_not_an_empty_draft(self):
+        with patch('assistant.proposals.request_reply', return_value=json.dumps({'candidates': [
+            {'changes': [self.add(sort_order=0)]}
+        ]})):
+            response = self.client.post(self.url, {'request_type': 'GENERATE', 'expected_plan_version': 1}, format='json')
+        self.assertEqual(response.status_code, 502)
+        self.assertFalse(AIProposal.objects.filter(trip_id=self.tid).exists())
+
     def test_generation_projects_place_ref_and_preserves_original_trip(self):
         self.itinerary()
         with patch("assistant.proposals.request_reply", return_value=json.dumps({"candidates": [
@@ -362,7 +412,8 @@ class ProposalHistoryTests(ProposalApiTestCase):
         approved_ids = []
         for version in (1, 2):
             addition = self.add(day_index=version)
-            proposal = self.propose([{"changes": [addition]}], expected_plan_version=version, request_reason="일정 추가")
+            proposal = self.propose([{"changes": [addition]}], expected_plan_version=version, request_reason="일정 추가",
+                                    constraints={'required_destination_ids': [self.place.pk]})
             self.assertEqual(proposal.status_code, 201, proposal.data)
             pid = proposal.data["id"]
             approval = reverse("ai-proposal-approval", args=[self.tid, pid])
