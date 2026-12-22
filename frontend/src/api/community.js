@@ -4,6 +4,8 @@ export const boards = {
   REVIEW: '여행 후기',
   FREE: '자유 게시판',
 }
+// A shared course is also a review post, but the writer knows it as 공유 코스.
+export const categoryLabel = (post) => post.course_id ? '공유 코스' : boards[post.board_type]
 export const dateLabel = (value) => new Date(value).toLocaleDateString('ko-KR')
 export const posts = (params) => api.get('posts/', { params })
 export const post = (id) => api.get('posts/' + id + '/')
