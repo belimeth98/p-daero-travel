@@ -224,6 +224,8 @@ class CopyCourse(CommunityView, generics.GenericAPIView):
                                             post__visibility=Post.Visibility.PUBLIC).update(version=F("version")):
             raise NotFound()
         course = get_object_or_404(published(), pk=pk)
+        if course.post.author_id == request.user.pk:
+            raise serializers.ValidationError("내가 공유한 코스는 내 여행으로 가져올 수 없어요.")
         previous = CourseCopy.objects.select_related("trip").filter(user=request.user, request_key=key).first()
         if previous:
             if previous.fingerprint != digest:

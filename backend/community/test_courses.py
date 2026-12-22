@@ -63,6 +63,13 @@ class CourseTests(APITestCase):
         self.assertEqual(self.client.get(self.base + "?sort=popular&country_code=KR&search=가상").data["count"], 1)
         self.copy(401)
 
+    def test_author_cannot_import_their_own_course(self):
+        self.publish()
+        self.client.force_login(self.owner)
+        trips = Trip.objects.count()
+        self.copy(400)
+        self.assertEqual(Trip.objects.count(), trips)
+
     def test_isolation_time_and_idempotency(self):
         self.publish()
         self.trip.itineraries.all().delete()

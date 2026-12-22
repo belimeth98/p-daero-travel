@@ -42,7 +42,9 @@ def posts(user):
     return Post.objects.filter(author__is_active=True).select_related("author", "course").prefetch_related("images").annotate(
         destination_available=Exists(catalog_queryset().filter(pk=OuterRef("destination_id"))),
         comment_count=Count("comments", filter=Q(comments__author__is_active=True), distinct=True),
-        like_count=Count("likes", filter=Q(likes__user__is_active=True), distinct=True),
+        # Authors cannot like their own post; likes saved before that rule are not counted.
+        like_count=Count("likes", filter=Q(likes__user__is_active=True) & (
+            Q(likes__user_id__lt=F("author_id")) | Q(likes__user_id__gt=F("author_id"))), distinct=True),
         liked=Exists(PostLike.objects.filter(post=OuterRef("pk"), user_id=user.pk)),
     )
 

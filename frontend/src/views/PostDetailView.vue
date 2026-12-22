@@ -160,7 +160,10 @@ function startEditing(comment) {
         <PostCarousel v-if="item.images.length" :key="item.id" :images="item.images" :title="item.title" />
         <p class="post-body">{{ item.body }}</p>
         <div v-if="item.visibility === 'PUBLIC'" class="mb-3">
-          <button v-if="auth.account" class="btn" :class="item.liked ? 'btn-accent' : 'btn-outline-secondary'"
+          <span v-if="item.is_author" class="text-secondary">
+            <AppIcon name="heart" :size="18" /> 좋아요 {{ item.like_count }}
+          </span>
+          <button v-else-if="auth.account" class="btn" :class="item.liked ? 'btn-accent' : 'btn-outline-secondary'"
             :disabled="busy" :aria-pressed="item.liked" @click="like">
             <AppIcon name="heart" :size="19" />{{ item.liked ? '좋아요 취소' : '좋아요' }} {{ item.like_count }}
           </button>
@@ -169,7 +172,7 @@ function startEditing(comment) {
           </RouterLink>
         </div>
         <RouterLink v-if="item.course_id && item.visibility === 'PUBLIC'" class="btn btn-accent"
-          :to="'/courses/' + item.course_id"><AppIcon name="route" />코스 보기 · 내 여행으로 가져오기</RouterLink>
+          :to="'/courses/' + item.course_id"><AppIcon name="route" />{{ item.is_author ? '코스 보기' : '코스 보기 · 내 여행으로 가져오기' }}</RouterLink>
         <RouterLink
           v-if="item.destination_id"
           class="btn btn-accent"
