@@ -7,6 +7,7 @@ import gangneungImage from '../assets/featured-destinations/gangneung.webp'
 import jejuImage from '../assets/featured-destinations/jeju.webp'
 import tokyoImage from '../assets/featured-destinations/tokyo.webp'
 import AppIcon from '../components/AppIcon.vue'
+import BetaBadge from '../components/BetaBadge.vue'
 import HomeCta from '../components/scenes/HomeCta.vue'
 import HomeHeroScene from '../components/scenes/HomeHeroScene.vue'
 import RoadStory from '../components/scenes/RoadStory.vue'
@@ -74,7 +75,7 @@ function find() {
           :aria-pressed="scope === 'overseas'"
           @click="scope = 'overseas'"
         >
-          <AppIcon name="plane" />해외여행
+          <AppIcon name="plane" />해외여행<BetaBadge />
         </button>
       </div>
       <select
@@ -128,7 +129,7 @@ function find() {
             <h3>{{ item.name }}</h3>
             <p>{{ item.text }}</p>
           </div>
-          <div class="city-meta"><strong>{{ item.region }}</strong><span>{{ item.tag }}</span></div>
+          <div class="city-meta"><strong>{{ item.region }}<BetaBadge v-if="item.country !== 'KR'" /></strong><span>{{ item.tag }}</span></div>
         </RouterLink>
       </div>
     </section>

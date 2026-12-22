@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, onBeforeRouteLeave } from 'vue-router'
 import ApiNotice from './ApiNotice.vue'
+import BetaBadge from './BetaBadge.vue'
 import ProposalCandidates from './ProposalCandidates.vue'
 import TripPackingGuide from './TripPackingGuide.vue'
 import PlaceSearchResults from './PlaceSearchResults.vue'
@@ -278,7 +279,7 @@ watch(() => props.trip.id, load, { immediate: true })
               <div v-if="searchCities.length > 1" class="d-grid gap-1 mt-3"><label for="guide-search-city">검색할 도시</label>
                 <select id="guide-search-city" v-model="searchCityId" class="form-select" :disabled="pending || disabled"><option v-for="city in searchCities" :key="city.city_id" :value="city.city_id">{{ city.name_ko }} · {{ city.country_code }}</option></select>
               </div>
-              <p v-else class="small text-secondary mt-3">{{ searchCities[0]?.name_ko }}에서 찾기 · {{ searchCities[0]?.country_code === 'KR' ? '카카오' : 'Google Maps' }}</p>
+              <p v-else class="small text-secondary mt-3">{{ searchCities[0]?.name_ko }}에서 찾기 · {{ searchCities[0]?.country_code === 'KR' ? '카카오' : 'Google Maps' }}<BetaBadge v-if="searchCities[0]?.country_code !== 'KR'" /></p>
               <form class="guide-search d-flex gap-2 my-3" @submit.prevent="searchPlaces">
                 <input v-model="searchText" class="form-control" aria-label="가고 싶은 장소 검색" placeholder="장소 이름 검색" minlength="2" maxlength="120" :disabled="pending || disabled" required>
                 <button class="btn btn-guide-outline" :disabled="pending || disabled || searchText.trim().length < 2">{{ operation === 'search' ? '검색 중…' : '검색' }}</button>

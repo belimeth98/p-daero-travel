@@ -1,6 +1,7 @@
 <script setup>
 import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import TripExtras from '../components/TripExtras.vue'
+import BetaBadge from '../components/BetaBadge.vue'
 import TripConsult from '../components/TripConsult.vue'
 import TripPackingGuide from '../components/TripPackingGuide.vue'
 import TripDestinationPicker from '../components/TripDestinationPicker.vue'
@@ -524,6 +525,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h1>{{ trip?.title || '여행 일정' }}</h1>
         <span v-if="trip" class="status-tag" :class="trip.status">{{ tripStatuses[trip.status] }}</span>
+        <BetaBadge v-if="trip?.cities?.some((c) => c.country_code !== 'KR')" />
       </div>
       <div v-if="trip" class="page-heading-actions flex-wrap">
         <RouterLink v-if="manual" class="btn btn-guide-outline" :to="aiTarget()">AI 추천으로 돌아가기</RouterLink>

@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { requestMessage, setFavorite } from '../api/destinations'
 import { catalogQuery } from '../api/catalogRoute'
 import DestinationImage from '../components/DestinationImage.vue'
+import BetaBadge from '../components/BetaBadge.vue'
 import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
 import { kakaoPlaceSearchLink } from '../api/placeLinks'
 const route = useRoute()
@@ -64,7 +65,7 @@ watch(() => route.params.id, load, { immediate: true })
     <div v-else-if="error" class="state-panel mt-4" role="alert"><p>{{ error }}</p><button class="btn btn-outline-secondary" @click="load">다시 시도</button></div>
     <article v-else-if="place" class="place-card detail-card mt-4">
       <header>
-        <p class="eyebrow">{{ place.city_name || '다음 여행지' }}</p>
+        <p class="eyebrow">{{ place.city_name || '다음 여행지' }}<BetaBadge v-if="place.country_code && place.country_code !== 'KR'" /></p>
         <h1>{{ place.name }}</h1>
       </header>
       <DestinationImage :place="place" variant="detail" />

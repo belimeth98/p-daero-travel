@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
 import CitySearchSelect from './CitySearchSelect.vue'
+import BetaBadge from './BetaBadge.vue'
 import { allRows } from '../api/viewHelpers.js'
 import { tripError } from '../api/trips.js'
 
@@ -51,6 +52,7 @@ watch(country, (code) => { countryCode.value = code }, { immediate: true })
 
 <template>
   <div class="d-grid gap-2">
+    <p v-if="country && country !== 'KR'" class="small text-secondary mb-0">해외 도시<BetaBadge /> 일부 기능이 제한될 수 있어요.</p>
     <select v-model="country" class="form-select" :aria-label="`${label}의 국가`" :disabled="disabled"
       @change="city = null">
       <option v-if="!countries.length" value="">선택 가능한 국가 없음</option>

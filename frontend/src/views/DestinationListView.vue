@@ -7,6 +7,7 @@ import { externalPlaceSearch } from '../api/catalogFallback.js'
 import { clampPage, pageNumbers } from '../api/pagination.js'
 import { tripPlaceEntry } from '../api/trips.js'
 import AppSidebar from '../components/AppSidebar.vue'
+import BetaBadge from '../components/BetaBadge.vue'
 import DestinationImage from '../components/DestinationImage.vue'
 import CitySearchSelect from '../components/CitySearchSelect.vue'
 import { api } from '../api/client'
@@ -162,7 +163,7 @@ onMounted(async () => {
       <SceneBanner variant="explore" />
     </header>
     <form v-if="mode !== 'favorites'" class="filter-panel row g-3 mb-4" @submit.prevent="applyFilters">
-      <div class="col-md-3"><label for="country" class="form-label">국가</label><select id="country" v-model="country" class="form-select" @change="city = ''"><option value="">모든 국가</option><option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option></select></div>
+      <div class="col-md-3"><label for="country" class="form-label">국가<BetaBadge v-if="country && country !== 'KR'" /></label><select id="country" v-model="country" class="form-select" @change="city = ''"><option value="">모든 국가</option><option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option></select></div>
       <div class="col-md-3"><label for="city" class="form-label">도시</label><CitySearchSelect id="city" ref="cityPicker" v-model="city" :cities="cities" :loading="citiesLoading" :disabled="!country || citiesLoading || !cities.length" /></div>
       <div class="col-md-2"><label for="category" class="form-label">유형</label><select id="category" v-model="category" class="form-select"><option value="">모든 유형</option><option v-for="(name, code) in categoryNames" :key="code" :value="code">{{ name }}</option></select></div>
       <div class="col-md-4"><label for="search" class="form-label">도시·장소명·주소</label><div class="input-group"><input id="search" v-model="search" maxlength="200" class="form-control" placeholder="도쿄, 궁궐, 박물관…"><button class="btn btn-pdaero" :disabled="loading">찾기</button></div></div>
