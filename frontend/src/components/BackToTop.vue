@@ -1,8 +1,20 @@
 <script setup>
+import { onBeforeUnmount, ref } from 'vue'
 import normalCat from '../assets/illustrations/top-button-normal.png'
 import hoverCat from '../assets/illustrations/top-button-hover.png'
+import clickCat from '../assets/illustrations/top-button-click.png'
+
+const isClicked = ref(false)
+let clickTimer
+
+onBeforeUnmount(() => window.clearTimeout(clickTimer))
 
 function scrollToTop() {
+  window.clearTimeout(clickTimer)
+  isClicked.value = true
+  clickTimer = window.setTimeout(() => {
+    isClicked.value = false
+  }, 800)
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' })
 }
@@ -12,16 +24,20 @@ function scrollToTop() {
   <button
     type="button"
     class="back-to-top"
+    :class="{ 'is-clicked': isClicked }"
     aria-label="맨 위로 이동"
     title="맨 위로 이동"
     @click="scrollToTop"
   >
-    <!-- Both states share a viewport around the artwork, excluding transparent padding. -->
+    <!-- All states share a viewport around the artwork, excluding transparent padding. -->
     <svg class="back-to-top__normal" viewBox="258 122 687 1034" aria-hidden="true" focusable="false">
       <image :href="normalCat" width="1254" height="1254" />
     </svg>
     <svg class="back-to-top__hover" viewBox="258 122 687 1034" aria-hidden="true" focusable="false">
       <image :href="hoverCat" width="1254" height="1254" />
+    </svg>
+    <svg class="back-to-top__click" viewBox="258 122 687 1034" aria-hidden="true" focusable="false">
+      <image :href="clickCat" width="1254" height="1254" />
     </svg>
   </button>
 </template>
@@ -53,7 +69,8 @@ function scrollToTop() {
   transition: opacity 150ms ease;
 }
 
-.back-to-top__hover {
+.back-to-top__hover,
+.back-to-top__click {
   opacity: 0;
 }
 
@@ -62,13 +79,11 @@ function scrollToTop() {
   outline-offset: 2px;
 }
 
-.back-to-top:focus-visible .back-to-top__normal,
-.back-to-top:active .back-to-top__normal {
+.back-to-top:focus-visible .back-to-top__normal {
   opacity: 0;
 }
 
-.back-to-top:focus-visible .back-to-top__hover,
-.back-to-top:active .back-to-top__hover {
+.back-to-top:focus-visible .back-to-top__hover {
   opacity: 1;
 }
 
@@ -80,6 +95,15 @@ function scrollToTop() {
   .back-to-top:hover .back-to-top__hover {
     opacity: 1;
   }
+}
+
+.back-to-top:is(:active, .is-clicked) .back-to-top__normal,
+.back-to-top:is(:active, .is-clicked) .back-to-top__hover {
+  opacity: 0;
+}
+
+.back-to-top:is(:active, .is-clicked) .back-to-top__click {
+  opacity: 1;
 }
 
 @media (max-width: 575px) {
