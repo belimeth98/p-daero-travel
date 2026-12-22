@@ -20,6 +20,7 @@ from trips.itineraries import DayFilterSerializer
 from trips.models import Itinerary, Trip
 from trips.versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
 
+from .distance import itinerary_point
 from .models import RouteSegment
 from .search import group_amount, route_cost, search_routes
 from .segments import active_itineraries, active_pairs, effective_status, trip_segments, update_recalculation_flag
@@ -90,6 +91,8 @@ def default_location(item, *, arriving):
     point = None
     if coordinates is not None and coordinates.latitude is not None and coordinates.longitude is not None:
         point = CoordinateDTO(latitude=coordinates.latitude, longitude=coordinates.longitude)
+    elif found := itinerary_point(item):
+        point = CoordinateDTO(latitude=found[0], longitude=found[1])
     return LocationDTO(name=item.title, location_type="PLACE", country_code=city.country_id,
                        city_name=city.name_ko, timezone=city.timezone, coordinate=point).model_dump(mode="json")
 
@@ -102,9 +105,12 @@ def trip_query(trip, start, end, overrides):
         "allowed_modes": trip.allowed_modes, "budget": trip.budget, "budget_is_hard_limit": trip.budget_is_hard_limit,
         "efficiency_km_per_l": trip.fuel_efficiency_km_per_l, "fuel_type": trip.fuel_type,
         "departure_at": earliest, "arrival_deadline": deadline,
-        "origin": default_location(start, arriving=True), "destination": default_location(end, arriving=False),
     }
     data.update(overrides)
+    # Resolve only the ends the request did not choose itself; a lookup can call the place search.
+    for field, item, arriving in (("origin", start, True), ("destination", end, False)):
+        if field not in overrides:
+            data[field] = default_location(item, arriving=arriving)
     for field, city in (("origin", endpoint_city(start, arriving=True)), ("destination", end.city)):
         if not isinstance(data[field], dict) or data[field].get("country_code") not in (None, city.country_id):
             raise serializers.ValidationError({field: "일정 도시와 같은 국가의 위치를 보내 주세요."})

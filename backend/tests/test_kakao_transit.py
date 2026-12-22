@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
@@ -91,8 +91,10 @@ class MissingItineraryLocationTests(TripRouteApiTestCase):
     def test_named_manual_places_are_not_routed_using_the_city_center(self):
         self.seoul.latitude = 37.5; self.seoul.longitude = 127
         self.seoul.save()
-        response = self.client.post(self.search_url, {
-            'from_itinerary_id': self.start.pk, 'to_itinerary_id': self.end.pk, 'expected_plan_version': 1,
-        }, format='json')
+        nothing = type('Result', (), {'ok': True, 'data': []})()
+        with patch('integrations.adapters.domestic.kakao_local.KakaoLocalAdapter.fetch', return_value=nothing):
+            response = self.client.post(self.search_url, {
+                'from_itinerary_id': self.start.pk, 'to_itinerary_id': self.end.pk, 'expected_plan_version': 1,
+            }, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('주소', str(response.data['error']['fields']))
