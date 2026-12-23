@@ -9,6 +9,7 @@ from rest_framework.test import APITestCase
 from destinations.models import City, Destination
 from trips.models import Trip, Itinerary
 from .models import Expense, VisitRecord
+from .packing import similar_keys
 
 
 class RecordsTests(APITestCase):
@@ -32,6 +33,17 @@ class RecordsTests(APITestCase):
 
     def setUp(self):
         self.client.force_authenticate(self.user)
+
+    def test_similar_packing_items_are_added_once(self):
+        labels = ["두꺼운 외투", "방한 외투", "장갑·목도리", "장갑", "목도리", "립밤·보습제", "보습제"]
+        response = self.client.post(f"/api/v1/trips/{self.trip.pk}/checklist/bulk-add/",
+                                    {"items": [{"label": label} for label in labels]}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual([row["label"] for row in response.data["items"]], ["두꺼운 외투", "장갑·목도리", "립밤·보습제"])
+
+    def test_single_item_does_not_hide_the_other_half_of_a_pair(self):
+        self.assertFalse(similar_keys("목도리") <= similar_keys("장갑"))
+        self.assertFalse(similar_keys("장갑·목도리") <= similar_keys("장갑"))
 
     def test_visit_time_is_optional(self):
         body = {k: v for k, v in self.visit.items() if k != "visited_at"}

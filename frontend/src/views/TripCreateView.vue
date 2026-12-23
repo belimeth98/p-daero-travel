@@ -51,6 +51,10 @@ const cityName = computed(
       ? `${countries.value.find(({ code }) => code === pickedCountry.value).name_ko} (도시 선택 필요)`
       : '-'),
 )
+const partyLabel = computed(() => {
+  const count = Number(party.value)
+  return Number.isInteger(count) && count >= 1 && count <= 2147483647 ? `${count}명` : '-'
+})
 const needsCity = computed(() => !editing.value && !city.value && !visits.value.length)
 function addVisit() {
   if (!city.value) return
@@ -302,7 +306,7 @@ async function submit() {
             <dt><AppIcon name="calendar" />여행 기간</dt>
             <dd>{{ days > 0 ? `${days}일` : '-' }}</dd>
             <dt><AppIcon name="users" />여행 인원</dt>
-            <dd>{{ party }}명</dd>
+            <dd>{{ partyLabel }}</dd>
             <dt><AppIcon name="wallet" />예산</dt>
             <dd>{{ budget ? `${budget} ${trip?.base_currency_code ?? ''}` : '미설정' }}</dd>
           </dl>
