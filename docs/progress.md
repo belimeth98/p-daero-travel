@@ -1777,3 +1777,14 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 
 - `docs/specifications/`에서 `docs/design/`과 내용이 같은 이미지 7개를 삭제하고 2-5 화면 설계의 링크를 `../design/`으로 바꿨다.
 - 제출하지 않는 외부 API 확인용 스크립트 폴더 `test/`(17개)를 삭제했다. 앱 테스트(`backend/tests`, `frontend/tests`)는 그대로다.
+
+## 2026-12-24 · README 배운 점과 느낀 점 정리
+
+- README의 "배운 점과 느낀 점"을 두 항목으로 나눠 다시 썼다. 내용이 겹치던 기존 3개 항목은 새 문장으로 대체하고, "테스트 통과와 사용하기 좋은 것" 항목은 남겼다.
+- 문서만 바꿔 테스트는 실행하지 않았다.
+
+## 2026-12-24 · Railway 배포
+
+- `Dockerfile`, `backend/start.sh`, `requirements-deploy.txt`를 추가했다. 배포 환경에서는 Django가 빌드한 Vue를 함께 서비스하고(WhiteNoise, gunicorn), DB와 업로드 파일은 `/data` Volume에 둔다. 관광지가 없는 DB에만 fixtures를 적재한다. 로컬 개발 설정의 동작은 같다. 모델·API 변경은 없다.
+- 주소: https://p-daero-travel-production.up.railway.app . GitHub 저장소는 명세서 PDF와 시연 영상을 이력에서 뺀 별도 복제본을 올린 것이다. 환경변수는 Railway에만 저장했다.
+- 검증: 백엔드 668건 통과(2건 건너뜀). 배포 후 첫 화면, 관광지 탐색, 도시 API, 정적 파일 200 응답과 fixtures 14,397건 적재를 확인했다. 배포본의 로그인·AI 상담·지도는 확인하지 않았다.
