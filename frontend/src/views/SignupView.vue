@@ -74,6 +74,8 @@ function validatePasswordConfirmation() {
   return !message
 }
 
+watch(() => form.password, () => { delete fieldErrors.value.password })
+
 watch(() => [form.password, form.passwordConfirm], () => {
   if (fieldErrors.value.passwordConfirm) validatePasswordConfirmation()
 })
@@ -86,9 +88,12 @@ async function submitSignup() {
   checkState.username = ''
   checkState.nickname = ''
 
-  if (!validatePasswordConfirmation()) {
+  const longEnough = form.password.length >= 8
+  if (!longEnough) fieldErrors.value.password = ['비밀번호는 8자 이상이어야 해요.']
+  const confirmed = validatePasswordConfirmation()
+  if (!longEnough || !confirmed) {
     await nextTick()
-    signupForm.value?.elements.namedItem('passwordConfirm')?.focus()
+    signupForm.value?.elements.namedItem(longEnough ? 'passwordConfirm' : 'password')?.focus()
     return
   }
 

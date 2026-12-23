@@ -360,6 +360,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   </li>
                 </ul>
                 <p v-else class="small text-secondary mb-2">‘여행 테마 선택’을 눌러 원하는 테마를 골라 주세요.</p>
+                <p v-if="conditions && selectedThemes" class="small text-secondary mb-2">대화에 나온 표현(예: 야경 → 사진·풍경)에 맞는 테마는 자동으로 선택돼요. 원하지 않으면 ×로 빼 주세요.</p>
                 <section v-if="conditions" class="consult-themes" aria-labelledby="consult-themes-title">
                   <h4 id="consult-themes-title">
                     <button type="button" class="consult-themes-toggle" :aria-expanded="themesOpen" aria-controls="consult-themes-body" @click="themesOpen = !themesOpen">

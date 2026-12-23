@@ -65,6 +65,19 @@ function moveVisit(index, offset) {
   const [visit] = visits.value.splice(index, 1)
   visits.value.splice(index + offset, 0, visit)
 }
+// Only a convenience: the traveller can still pick any city when this lookup fails.
+async function placeCity(destination) {
+  if (!destination) return null
+  try {
+    const { data } = await api.get(`destinations/${destination}/`)
+    if (!data.city_id) return null
+    const cities = await allRows(`countries/${data.country_code}/cities/`)
+    const found = cities.find(({ id }) => id === data.city_id)
+    return found ? { ...found, country_code: data.country_code } : null
+  } catch {
+    return null
+  }
+}
 let loadRequest = 0
 async function load() {
   const request = ++loadRequest
@@ -93,6 +106,14 @@ async function load() {
     departure.value = departureId ? { ...existingCity, id: departureId, name_ko: existingCity?.name_ko ?? '현재 출발 도시' } : null
     visits.value = []
     city.value = null
+    if (!editing.value) {
+      const picked = await placeCity(tripPlaceEntry(route.query).destination)
+      if (request !== loadRequest) return
+      if (picked) {
+        city.value = picked
+        pickedCountry.value = picked.country_code
+      }
+    }
   } catch (e) {
     if (request === loadRequest) {
       loadError.value = tripError(e)
@@ -232,6 +253,7 @@ async function submit() {
                 aria-label="도착일"
               />
             </div>
+            <p v-if="start && end && end < start" class="small text-danger mt-1 mb-0" role="alert">도착일은 출발일보다 빠를 수 없어요.</p>
           </div>
           <div v-if="editing" class="form-row">
             <label for="trip-status" class="field-title"><span class="icon-tile"><AppIcon name="calendar" /></span>여행 상태</label>

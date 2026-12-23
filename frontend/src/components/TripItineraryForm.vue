@@ -231,7 +231,17 @@ async function findPlaces(page = 1) {
   }
 }
 
+// A flight may land at an earlier local clock time in another time zone, so only visits are checked here.
+const orderError = computed(() => {
+  const start = Number(draft.day_index), end = Number(draft.end_day_index)
+  if (start && end && end < start) return '종료 일차가 시작 일차보다 빨라요.'
+  if (!props.flight && start === end && draft.local_start_time && draft.local_end_time
+    && draft.local_end_time < draft.local_start_time) return '종료 시각이 시작 시각보다 빨라요.'
+  return ''
+})
+
 function submit() {
+  if (orderError.value) return
   if (props.saving || props.conflict || (confirmationNeeded.value && !confirmed.value) || (duplicate.value && !duplicateConfirmed.value)) return
   if (original && !Object.keys(changes.value).length) {
     emit('close')
@@ -244,7 +254,6 @@ function submit() {
 <template>
   <form class="d-grid gap-3" :aria-busy="saving" @submit.prevent="submit">
     <h3 class="mb-0">{{ flight ? (item ? '국제선 일정 수정' : '수동 국제선 추가') : (item ? '일정 수정' : '일정 추가') }}</h3>
-    <p v-if="error" class="alert alert-danger mb-0" role="alert">{{ error }}</p>
     <button v-if="conflict" type="button" class="btn btn-outline-secondary" @click="emit('reload')">최신 정보 불러오기</button>
     <fieldset class="d-grid gap-3" :disabled="saving || conflict">
       <label class="d-grid gap-1">{{ flight ? '항공 일정 이름 (선택)' : '어디에 가거나 무엇을 하나요?' }}
@@ -363,6 +372,7 @@ function submit() {
           <input v-model="draft.local_end_time" class="form-control" type="time" step="any" />
         </label>
       </div>
+      <p v-if="orderError" class="small text-danger mb-0">{{ orderError }}</p>
       <p v-if="flight" class="small text-secondary mb-0">
         출발 시간대 {{ departureZone || '출발 도시 기준' }} · 도착 시간대 {{ arrivalZone || '도착 도시 기준' }}
       </p>
@@ -401,6 +411,7 @@ function submit() {
         <input v-model="confirmed" class="form-check-input" type="checkbox" required /> 고정 또는 방문 완료 일정의 변경을 확인했어요.
       </label>
     </fieldset>
+    <p v-if="orderError || error" class="alert alert-danger mb-0" role="alert">{{ orderError || error }}</p>
     <div class="d-flex justify-content-end flex-wrap gap-2">
       <button type="button" class="btn btn-outline-secondary" :disabled="saving" @click="emit('close')">취소</button>
       <button class="btn btn-primary" :disabled="saving || conflict || (confirmationNeeded && !confirmed) || (duplicate && !duplicateConfirmed)">

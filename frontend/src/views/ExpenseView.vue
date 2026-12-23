@@ -205,6 +205,9 @@ watch(() => route.params.id, () => {
         <span class="btn btn-outline-secondary"
           ><AppIcon name="coins" />통화 : {{ currency }}</span
         >
+        <RouterLink v-if="trip" class="btn btn-outline-secondary" :to="{ name: 'trip-edit', params: { id: trip.id } }">
+          {{ trip.budget == null ? '예산 설정' : '예산 수정' }}
+        </RouterLink>
       </header>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
       <div class="stats-grid">
