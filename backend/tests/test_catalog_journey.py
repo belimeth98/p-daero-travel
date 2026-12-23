@@ -46,7 +46,9 @@ class CatalogJourneyTests(TripApiTestCase):
                       timezone="Asia/Tokyo", note="비공개 메모")
         results = self.client.get(self.recommend).data["results"]
         self.assertEqual([(r["id"], r["score"]) for r in results], [(third.pk, 5)])
-        self.assertEqual(len(results[0]["reasons"]), 3)
+        # 선호 유형·찜한 유형·방문한 유형 이유에 더해, 찜하거나 방문한 지역 이유가 마지막에 붙는다.
+        self.assertEqual(len(results[0]["reasons"]), 4)
+        self.assertIn("지역의 장소", results[0]["reasons"][-1])
         self.assertNotIn("개인 방문명", str(results))
         self.assertNotIn("비공개 메모", str(results))
         self.login_as(self.other)

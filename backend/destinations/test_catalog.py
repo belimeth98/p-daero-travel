@@ -158,7 +158,8 @@ class DestinationApiTests(APITestCase):
         results = self.client.get("/api/v1/destinations/recommendations/").data["results"]
         self.assertEqual(results[0]["id"], self.recommend.pk)
         self.assertEqual(results[0]["score"], 4)
-        self.assertEqual(len(results[0]["reasons"]), 2)
+        self.assertEqual(len(results[0]["reasons"]), 3)
+        self.assertIn("지역의 장소", results[0]["reasons"][-1])
         self.assertEqual(next(row for row in results if row["id"] == self.nature.pk)["score"], 0)
 
     def test_other_profile_does_not_personalize_cold_start_or_create_profile(self):

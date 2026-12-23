@@ -60,6 +60,12 @@ export function tripError(error) {
 }
 
 // A visit with only a start time lasts one hour (capped at the end of the day); the server applies the same rule.
+// 일차 탭은 여행 일수만으로 정한다(14일 넘는 여행은 숫자 입력). 일정이 없는 일차도 탭은 남는다.
+export function dayTabsFor(trip) {
+  return trip && trip.duration_days >= 1 && trip.duration_days <= 14
+    ? Array.from({ length: trip.duration_days }, (_, index) => index + 1) : []
+}
+
 export function defaultEndTime(start) {
   const match = /^(\d{2}):(\d{2})/.exec(start ?? '')
   if (!match) return null

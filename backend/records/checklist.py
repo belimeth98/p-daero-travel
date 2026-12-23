@@ -12,6 +12,7 @@ from integrations.adapters.domestic.common import AdapterFailure
 from integrations.adapters.shared.chat import ChatProviderNotConfigured, GmsResponsesAdapter
 from trips.models import Trip
 from .models import ChecklistItem
+from .packing import SEASON_ITEMS, SEASON_NAMES, activity_labels, season_for, similar_key
 from .views import PrivateView
 
 
@@ -105,8 +106,14 @@ class BulkAdd(PrivateView):
         form.is_valid(raise_exception=True)
         created, duplicates = [], []
         order = next_order(trip)
+        taken = {similar_key(label) for label in trip.checklist.values_list("label", flat=True)}
         for row in form.validated_data["items"]:
             row.setdefault("sort_order", order)
+            if similar_key(row["label"]) in taken:
+                # '신분증'과 '여권 대신 신분증'처럼 뜻이 같은 항목은 중복으로 본다.
+                duplicates.append(row["label"])
+                continue
+            taken.add(similar_key(row["label"]))
             item, added = trip.checklist.get_or_create(normalized=ChecklistItem.key(row["label"]), defaults=row)
             if added:
                 created.append(item)
@@ -126,7 +133,8 @@ def ai_labels(context):
     # Opt-in only. No names, dates, user notes, coordinates or provider content.
     try:
         reply = GmsResponsesAdapter.from_environment().reply([
-            {"role": "system", "content": '여행 준비물 이름만 한국어로 10개 이하 추천하세요. '
+            {"role": "system", "content": '여행 준비물 이름만 한국어로 10개 이하 추천하세요. season은 출발 시기의 현지 계절이므로 '
+             '그 계절에 맞지 않는 준비물(예: 겨울의 수영복·선크림)은 제외하고, 뜻이 같은 항목을 두 번 쓰지 마세요. '
              '개인정보, 입국 규정, 의약품 조언은 제외하고 {"items":["이름"]} JSON만 반환하세요.'},
             {"role": "user", "content": json.dumps(context)},
         ])
@@ -153,17 +161,22 @@ class Recommendations(PrivateView):
         if abroad:
             basic.extend(["여권 유효기간 확인", "멀티 어댑터", "로밍 또는 유심 준비"])
             basic.extend(f"{code} 비자·입국 요건 확인" for code in abroad)
-        for activity in activities:
-            basic.extend({"WALK": ["걷기 편한 신발"], "WATER": ["수영복", "방수 가방"],
-                          "OUTDOOR": ["바람막이", "물병"], "WORK": ["노트북 충전기"]}[activity])
-        ai = ai_labels({"days": trip.duration_days, "countries": countries,
-                        "activities": activities}) if form.validated_data["use_ai"] else []
-        seen = set(trip.checklist.values_list("normalized", flat=True))
+        # 계절은 출발 월과 첫 방문 도시의 나라로 정한다. 출발일이 없으면 계절 항목은 넣지 않는다.
+        first = trip.cities.order_by("visit_order").values_list("city__country_id", flat=True).first()
+        season = season_for(trip.start_date.month if trip.start_date else None, first)
+        basic.extend(SEASON_ITEMS.get(season, []))
+        extra, notes = activity_labels(activities, season)
+        basic.extend(extra)
+        ai = ai_labels({"days": trip.duration_days, "countries": countries, "activities": activities,
+                        **({"season": SEASON_NAMES[season]} if season else {})}) if form.validated_data["use_ai"] else []
+        # 이미 목록에 있는 항목과 뜻이 같은 항목은 제안하지 않는다(정확히 같은 글자가 아니어도).
+        seen = {similar_key(label) for label in trip.checklist.values_list("label", flat=True)}
         items = []
         for source, labels in (("BASIC", basic), ("AI", ai)):
             for label in labels:
-                key = ChecklistItem.key(label)
+                key = similar_key(label)
                 if key not in seen:
                     items.append({"label": label, "source": source})
                     seen.add(key)
-        return Response({"items": items, "ai_available": bool(ai), "international": bool(abroad)})
+        return Response({"items": items, "ai_available": bool(ai), "international": bool(abroad),
+                         "season": SEASON_NAMES.get(season), "notes": notes})

@@ -31,6 +31,8 @@ export const proposalMessages = {
   TRAVEL_TIME_LOOKUP_FAILED: '교통편 조회에 실패했어요. 다시 확인해 주세요.',
   TRAVEL_TIME_UNVERIFIED: '일부 구간의 이동 시간을 확인하지 못했어요.',
   DAY_HINT_NOT_MET: '요청한 일차에 배치되지 않은 장소가 있어요.',
+  EARLY_END_NOT_MET: '일찍 마무리하기로 한 날에 마무리 시각을 넘기는 일정이 있어요. 시간을 고치거나 일정을 빼 주세요.',
+  FAR_APART_SAME_DAY: '하루에 서로 멀리 떨어진 장소가 함께 있어요. 이동 시간을 확인해 주세요.',
   TOTAL_COST_UNVERIFIED: '전체 비용을 확인할 수 없어 확인된 부분합만 표시해요.',
 }
 
@@ -91,4 +93,14 @@ export function scheduleSlot(day, start, end, order, endDay = day) {
   const days = day === endDay ? `${day}일차` : `${day}~${endDay}일차`
   const time = start && end ? `${start.slice(0, 5)}~${end.slice(0, 5)}` : '시간 미정'
   return `${days} · ${time} · ${order}번째`
+}
+
+// 운영 시간과 이동 시간은 어느 초안에나 확인되지 않아 같은 경고가 두 줄로 반복됐다. 한 줄로 합쳐 보여 준다.
+export function proposalNotes(codes) {
+  const unique = [...new Set(codes)]
+  const merged = unique.includes('OPENING_HOURS_UNVERIFIED') && unique.includes('TRAVEL_TIME_UNVERIFIED')
+  return unique.filter((code) => !(merged && code === 'TRAVEL_TIME_UNVERIFIED')).map((code) => (
+    merged && code === 'OPENING_HOURS_UNVERIFIED'
+      ? '관광지 운영 시간과 일부 구간의 이동 시간을 확인하지 못했어요. 가기 전에 직접 확인해 주세요.'
+      : proposalMessages[code] ?? '일부 일정 조건을 확인하지 못했어요.'))
 }

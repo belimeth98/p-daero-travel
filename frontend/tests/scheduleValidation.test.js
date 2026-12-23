@@ -22,3 +22,13 @@ test('AI 편집 목록에서 고정·방문 완료·지난 일정은 보호한�
   assert.equal(draftRows([{ ...base, start_at: null, is_fixed: true }], null)[0].movable, false)
   assert.equal(draftRows([{ ...base, start_at: null, status: 'VISITED' }], null)[0].movable, false)
 })
+
+test('저장한 일정과 시간이 겹치는 다른 일정만 찾는다', async () => {
+  const { overlappingItems } = await import('../src/api/scheduleValidation.js')
+  const at = (hour, end) => ({ start_at: `2027-01-10T0${hour}:00:00Z`, end_at: `2027-01-10T0${end}:00:00Z`, status: 'PLANNED' })
+  const saved = { id: 3, ...at(1, 3) }
+  const items = [{ id: 1, ...at(0, 2) }, { id: 2, ...at(3, 4) }, { id: 3, ...at(1, 3) },
+    { id: 4, ...at(0, 2), status: 'CANCELLED' }, { id: 5, start_at: null, end_at: null }]
+  assert.deepEqual(overlappingItems(items, saved).map(({ id }) => id), [1])
+  assert.deepEqual(overlappingItems(items, { id: 9, start_at: null, end_at: null }), [])
+})

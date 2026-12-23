@@ -3,6 +3,7 @@ import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, initializeCsrf } from '../api/client'
+import { confirmAction } from '../api/confirm'
 import { allRows } from '../api/viewHelpers'
 import { issue } from '../api/community'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -82,8 +83,8 @@ async function send(method, path, data) {
     busy.value = false
   }
 }
-function remove(item) {
-  if (window.confirm(item.label + ' 항목을 삭제할까요?')) send('delete', 'checklist/' + item.id + '/')
+async function remove(item) {
+  if (await confirmAction(item.label + ' 항목을 삭제할까요?')) send('delete', 'checklist/' + item.id + '/')
 }
 function recommend() {
   send('post', 'checklist-recommendations/', { activities: activities.value, use_ai: useAi.value })
@@ -149,6 +150,8 @@ function addSelected() {
           <button class="btn btn-primary w-100" @click="recommend">준비물 추천 받기</button>
           <div v-if="suggestions" class="mt-3">
             <p v-if="fallback" class="small">AI에 연결하지 못해 기본 추천을 표시해요.</p>
+            <p v-if="suggestions.season" class="small text-secondary mb-2">출발 시기({{ suggestions.season }})에 맞춰 추천했어요. 이미 있는 준비물과 뜻이 같은 항목은 빼요.</p>
+            <p v-for="note in suggestions.notes || []" :key="note" class="notice-panel small" role="status">{{ note }}</p>
             <p v-if="suggestions.international" class="notice-panel small">비자와 입국 요건은 출발 전 최신 공식 안내에서 확인하세요.</p>
             <p v-if="!suggestions.items.length">새로 추천할 항목이 없어요.</p>
             <template v-else>

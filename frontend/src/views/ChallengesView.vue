@@ -6,6 +6,7 @@ import { issue } from '../api/community'
 import { allRows } from '../api/viewHelpers'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
+import { confirmAction } from '../api/confirm'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,7 +80,8 @@ async function change(method, participation = false) {
   if (busy.value) return
   const ticket = version
   const row = detail.value
-  if (method === 'delete' && !window.confirm(participation ? '챌린지 참여를 취소할까요?' : '이 챌린지를 삭제할까요?')) return
+  if (method === 'delete' && !(await confirmAction(participation ? '챌린지 참여를 취소할까요?' : '이 챌린지를 삭제할까요?', participation ? '참여 취소' : '삭제'))) return
+  if (busy.value) return
   busy.value = true
   problem.value = ''
   try {
