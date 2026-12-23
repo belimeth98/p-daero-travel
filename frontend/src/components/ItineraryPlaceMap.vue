@@ -2,8 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../api/client.js'
 import { loadCityMap } from '../api/cityMap.js'
+import { loadKakaoMaps } from '../api/kakaoSdk.js'
 import AppIcon from './AppIcon.vue'
-import { placeMapLabel, placeMapLink } from '../api/placeLinks.js'
+import { kakaoPinLink, kakaoPlaceIdLink, placeMapLabel, placeMapLink } from '../api/placeLinks.js'
 
 const props = defineProps({
   destinationId: { type: [Number, String], default: null },
@@ -14,8 +15,12 @@ const props = defineProps({
   placeName: { type: String, default: '' },
   cityName: { type: String, default: '' },
   countryCode: { type: String, default: '' },
+  kakaoPlaceId: { type: String, default: null },
 })
-const configured = Boolean(import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY?.trim())
+const configured = {
+  kakao: Boolean(import.meta.env.VITE_KAKAO_JS_KEY?.trim()),
+  google: Boolean(import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY?.trim()),
+}
 const canvas = ref(null)
 const place = ref(null)
 const status = ref('loading')
@@ -27,6 +32,8 @@ const confirmationNeeded = ref(false)
 const showLocationNotice = ref(false)
 const selectedCandidate = ref(null)
 const source = ref('DB')
+const matchedById = ref(false)
+const savedPlaceLink = computed(() => kakaoPlaceIdLink(props.kakaoPlaceId))
 const position = computed(() => {
   const lat = place.value?.latitude
   const lng = place.value?.longitude
@@ -35,16 +42,22 @@ const position = computed(() => {
   return Number.isFinite(point.lat) && Math.abs(point.lat) <= 90
     && Number.isFinite(point.lng) && Math.abs(point.lng) <= 180 ? point : null
 })
-const mapLink = computed(() => place.value?.map_url || (position.value
-  ? 'https://www.google.com/maps/search/?' + new URLSearchParams({
-    api: '1', query: `${position.value.lat},${position.value.lng}`,
-  }) : ''))
 // 위치 조회나 지도 표시가 안 될 때도 사용자가 위치를 확인할 수 있는 외부 검색 링크.
 const showFallback = computed(() => ['error', 'unconfigured', 'notfound', 'missing', 'unavailable'].includes(status.value) || !!mapError.value)
 const fallbackCountry = computed(() => props.countryCode || place.value?.country_code)
-const fallbackLink = computed(() => placeMapLink(props.placeName, fallbackCountry.value, props.cityName))
+// Domestic places are drawn on Kakao Map, everything else on Google Maps.
+const provider = computed(() => fallbackCountry.value === 'KR' || source.value === 'KAKAO_LOCAL' ? 'kakao' : 'google')
+const mapLink = computed(() => {
+  if (place.value?.map_url) return place.value.map_url
+  if (!position.value) return ''
+  const { lat, lng } = position.value
+  if (provider.value === 'kakao') return kakaoPinLink(place.value.name, lat, lng)
+  return 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: `${lat},${lng}` })
+})
+const fallbackLink = computed(() => savedPlaceLink.value || placeMapLink(props.placeName, fallbackCountry.value, props.cityName))
 const fallbackLabel = computed(() => placeMapLabel(fallbackCountry.value))
-const notice = computed(() => ({
+const notice = computed(() => (status.value === 'notfound' && savedPlaceLink.value
+  ? '저장한 장소를 지도에 표시하지 못했어요. 아래 링크에서 확인해 주세요.' : {
   loading: '관광지 위치를 불러오고 있어요.',
   empty: '관광지가 연결된 일정을 선택하면 위치를 보여드려요.',
   unavailable: '이 관광지의 위치 정보를 확인할 수 없어요.',
@@ -60,9 +73,13 @@ let controller
 let map
 let marker
 let maps
+let drawnWith
 
 function clearMarker() {
-  if (marker) marker.map = null
+  if (marker) {
+    if (marker.setMap) marker.setMap(null)
+    else marker.map = null
+  }
   marker = null
 }
 
@@ -77,6 +94,23 @@ async function draw(ticket) {
   mapBusy.value = true
   mapError.value = ''
   try {
+    const wanted = provider.value
+    if (drawnWith && drawnWith !== wanted) {
+      clearMarker()
+      map = null
+      canvas.value?.replaceChildren()
+    }
+    drawnWith = wanted
+    if (wanted === 'kakao') {
+      const kakao = await loadKakaoMaps()
+      if (ticket !== revision || !canvas.value || !position.value) return
+      const center = new kakao.LatLng(position.value.lat, position.value.lng)
+      if (!map) map = new kakao.Map(canvas.value, { center, level: 3 })
+      else { map.relayout(); map.setCenter(center); map.setLevel(3) }
+      clearMarker()
+      marker = new kakao.Marker({ map, position: center, title: place.value.name })
+      return
+    }
     maps = await loadCityMap()
     const [{ Map }, { AdvancedMarkerElement }] = await Promise.all([
       maps.importLibrary('maps'), maps.importLibrary('marker'),
@@ -118,6 +152,7 @@ async function refresh() {
   showLocationNotice.value = false
   selectedCandidate.value = null
   source.value = 'DB'
+  matchedById.value = false
   mapError.value = ''
   mapBusy.value = false
   if (props.destinationId == null && (!props.tripId || !props.itineraryId)) {
@@ -132,6 +167,7 @@ async function refresh() {
     const { data } = await api.get(url, { signal: request.signal })
     if (ticket !== revision) return
     source.value = data.source || 'DB'
+    matchedById.value = data.matched_by === 'PLACE_ID'
     if (props.destinationId != null) {
       place.value = data
     } else {
@@ -154,7 +190,7 @@ async function refresh() {
 
 async function displayPlace(ticket) {
   if (!position.value) { status.value = 'missing'; return }
-  if (!configured) { status.value = 'unconfigured'; return }
+  if (!configured[provider.value]) { status.value = 'unconfigured'; return }
   status.value = 'ready'
   await nextTick()
   if (ticket === revision) await draw(ticket)
@@ -171,14 +207,14 @@ async function choosePlace(index) {
   await displayPlace(ticket)
 }
 
-watch(() => [props.destinationId, props.tripId, props.itineraryId, props.planVersion], refresh, { immediate: true })
+watch(() => [props.destinationId, props.tripId, props.itineraryId, props.planVersion, props.kakaoPlaceId], refresh, { immediate: true })
 window.addEventListener('pdaero-map-auth-error', authFailure)
 onBeforeUnmount(() => {
   revision++
   controller?.abort()
   window.removeEventListener('pdaero-map-auth-error', authFailure)
   clearMarker()
-  if (map && maps) maps.event.clearInstanceListeners(map)
+  if (map && maps && drawnWith === 'google') maps.event.clearInstanceListeners(map)
   map = null
 })
 </script>
@@ -206,8 +242,8 @@ onBeforeUnmount(() => {
         <button v-if="status === 'error' || (mapError && !authFailed)" type="button"
           class="btn btn-outline-secondary btn-sm" @click="refresh">다시 시도</button>
         <template v-if="showFallback && fallbackLink">
-          <a :href="fallbackLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">{{ fallbackLabel }}에서 위치 찾기 ↗</a>
-          <small>장소 이름이나 주소를 {{ fallbackLabel }}에서 직접 찾아 위치를 확인해 주세요.</small>
+          <a :href="fallbackLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">{{ fallbackLabel }}에서 {{ savedPlaceLink ? '저장한 장소 보기' : '위치 찾기' }} ↗</a>
+          <small v-if="!savedPlaceLink">장소 이름이나 주소를 {{ fallbackLabel }}에서 직접 찾아 위치를 확인해 주세요.</small>
         </template>
       </div>
       <p v-if="mapBusy" class="map-loading" role="status">지도를 불러오고 있어요…</p>
@@ -218,6 +254,9 @@ onBeforeUnmount(() => {
     </figcaption>
     <p v-if="source === 'GOOGLE_PLACES'" class="map-source">
       <span class="google-attribution" translate="no">Google Maps</span> · 이름으로 검색한 위치예요. 방문할 장소와 주소가 맞는지 확인해 주세요.
+    </p>
+    <p v-if="source === 'KAKAO_LOCAL' && !matchedById" class="map-source">
+      카카오맵 · 이름으로 검색한 위치예요. 방문할 장소와 주소가 맞는지 확인해 주세요.
     </p>
     <p v-if="mapLink && place.address" class="map-source">{{ place.address }}</p>
     <ul v-if="source === 'GOOGLE_PLACES' && (place?.attributions?.length || confirmationNeeded)" class="map-credits">

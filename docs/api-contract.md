@@ -484,3 +484,9 @@
 - 검색: `POST trips/{tid}/place-lookup/` `{city_id, query}` → `{source, results:[{id,name,address,map_url,attributions}]}`. 국내는 카카오, 해외는 Google이며 저장하지 않고 `no-store`로 응답한다.
 - 연결: 일정 POST·PATCH의 `external_place: {id, query}`. 서버가 공급원에 다시 확인한 뒤 저장한다(국내는 같은 검색어로 재검색, 해외는 ID 조회). 생성 때 제목이 없으면 검색어를 제목으로 쓴다. DB 관광지 연결과 함께 보낼 수 없다.
 - AI 초안: 카카오 확인에서 이름이 일치하는 결과가 하나일 때만 `manual_places[].kakao_place_id`를 담아 승인 때 일정에 저장한다. 여러 곳이면 이름만 저장한다. ID는 GMS에 보내지 않는다.
+
+## 2026-12-23 · 국내 지도는 카카오, 해외 지도는 Google
+
+- `GET trips/{tid}/itineraries/{pk}/map-place/`: 국내 일정의 좌표를 Google Places 대신 Kakao Local로 조회한다. `source`는 `KAKAO_LOCAL`이며 좌표는 저장하지 않는다. 서버 키는 `KAKAO_REST_API_KEY`다.
+
+- 국내 일정에 저장한 Kakao 장소 ID가 있으면 `map-place`는 이름 검색 결과(최대 15건) 중 ID가 같은 곳만 돌려준다(`matched_by: PLACE_ID`). 없으면 빈 결과이며 화면은 `link/map/장소ID` 링크를 보여 준다. ID가 없는 일정은 기존대로다(`matched_by: NAME`).

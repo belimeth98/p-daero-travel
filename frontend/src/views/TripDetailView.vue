@@ -201,6 +201,9 @@ const selectedPlaceSearchLink = computed(() => {
   return item && !item.google_place_id && ['VISIT', 'ACTIVITY'].includes(item.kind) && city
     ? item.kakao_place_url || placeMapLink(item.title, city.country_code, city.name_ko) : ''
 })
+// In a trip with both, the selected stop's country decides which map is shown.
+const showOverseasMap = computed(() => trip.value.cities.some(c => c.country_code !== 'KR')
+  && trip.value.cities.find(c => c.city_id === selected.value?.city_id)?.country_code !== 'KR')
 const selectedPlaceMapLabel = computed(() => placeMapLabel(cities.value.find(entry => entry.city_id === selected.value?.city_id)?.country_code))
 
 function cityName(cityId) {
@@ -695,9 +698,10 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       </section>
       <section v-else-if="selected" class="panel">
         <h2>{{ selected ? `${selected.day_index}일차` : '일정 상세' }}</h2>
-          <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
+          <OverseasCityMap v-if="showOverseasMap" :trip="trip" :day="selectedDay" />
           <ItineraryPlaceMap v-else :destination-id="selected.destination_id"
             :trip-id="trip.id" :itinerary-id="selected.id" :plan-version="trip.plan_version"
+            :kakao-place-id="selected.kakao_place_id"
             :place-name="selected.title || ''" :city-name="trip.cities.find((c) => c.city_id === selected.city_id)?.name_ko || ''"
             :country-code="trip.cities.find((c) => c.city_id === selected.city_id)?.country_code || ''" />
         <hr />
