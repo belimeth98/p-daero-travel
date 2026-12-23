@@ -110,7 +110,8 @@ export function placeInput(place) {
 const hhmm = (value) => (value ? value.slice(0, 5) : null)
 
 function ordered(rows) {
-  return rows.sort((a, b) => a.day - b.day || (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || a.order - b.order)
+  const edge = row => row.journeyBoundary === 'OUTBOUND' ? -1 : row.journeyBoundary === 'INBOUND' ? 1 : 0
+  return rows.sort((a, b) => a.day - b.day || edge(a) - edge(b) || (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || a.order - b.order)
 }
 
 function group(rows) {
@@ -126,6 +127,7 @@ function group(rows) {
 // affected row says what changes; an approved or absent draft shows the saved itinerary as it is.
 // 장소 미리보기에 필요한 값. 항공·이동 일정은 장소가 아니어서 강조하지 않는다.
 const placeFields = (item) => ({
+  ...(item.journey_boundary ? { journeyBoundary: item.journey_boundary } : {}),
   ...(item.city_id ? { cityId: item.city_id } : {}),
   ...(item.google_place_id ? { googlePlaceId: item.google_place_id } : {}),
   ...(item.destination_id ? { destinationId: item.destination_id } : {}),
@@ -188,6 +190,7 @@ export function consultPreview(proposal) {
 }
 
 const checkLabels = {
+  alternative: '같은 유형 반복이나 남은 시간을 고려해 다른 추천 후보로 남겼어요',
   copied: '상담에 나온 이름 그대로 초안에 담았어요. 위치·운영시간은 미확인이에요',
   deferred: '이번 초안의 여행 기간·장소 수에 맞춰 일부 장소는 다음 조정으로 남겼어요',
   added: '카카오맵에서 확인해 초안에 넣었어요',
@@ -202,6 +205,27 @@ const checkLabels = {
   name_confirmation: '검색된 장소의 이름 표기가 달라 확인이 필요해요',
   wrong_city: '여행 도시의 장소인지 확인하지 못했어요',
   limit: '한 번에 확인할 수 있는 장소 수를 넘었어요. 일부 추천을 제외한 뒤 다시 검색해 주세요',
+}
+
+const placeIdentity = value => String(value ?? '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]/gu, '')
+
+export function remainingRecommendations(conditions, items = [], candidate = null) {
+  const names = new Set(), ids = new Set()
+  for (const item of items.filter(item => item.status !== 'CANCELLED')) {
+    names.add(placeIdentity(item.title))
+    if (item.destination_id) ids.add(item.destination_id)
+  }
+  for (const change of candidate?.changes ?? []) {
+    if (change.action !== 'ADD') continue
+    if (change.destination_id) ids.add(change.destination_id)
+    if (change.manual_place) names.add(placeIdentity(change.manual_place.name))
+  }
+  for (const place of conditions?.places ?? []) {
+    names.add(placeIdentity(place.query))
+    if (place.destination_id) ids.add(place.destination_id)
+  }
+  return (conditions?.recommendation_candidates ?? []).filter(place =>
+    !names.has(placeIdentity(place.query)) && (!place.destination_id || !ids.has(place.destination_id)))
 }
 
 // One line per place that was not in the catalog, telling whether the live map check put it in the draft.

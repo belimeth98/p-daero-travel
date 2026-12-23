@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from collections import Counter
 from typing import Literal
 
 from django.db import transaction
@@ -31,6 +32,7 @@ from .models import AIProposal
 from .proposal_views import EditInput, ProposalSerializer
 from .place_preview import same_place, short_city
 from .place_matching import city_aliases, find_catalog_place, key as place_key
+from .place_variety import LABELS, place_kind, repeated_type_preference
 from .overseas_places import OverseasResolver, PlaceResolutionFailure
 from .condition_matching import MENU_THEMES
 from .proposals import PROPOSAL_TTL, available_places, eligible_trip, evaluate_candidate, generate_proposal
@@ -71,7 +73,10 @@ CONSULT_PROMPT = (
     "바로 추가하세요(예: 사진 찍을 곳 → 사진·풍경, 문화재 구경 → 역사·유적). 앞선 대화의 요청을 조건으로 넣어 달라고 "
     "하면 그 요청들도 같은 방식으로 추가하세요. 테마는 최대 3개이고 notes에 도시 이름은 쓰지 마세요. "
     "reply에서 구체적인 관광지·식당 같은 장소의 고유 이름은 하나씩 [[이름]]으로 감싸세요(예: [[광교호수공원]]). "
-    "도시·동네 이름, 일반 명사, 빼라고 한 장소는 감싸지 말고, conditions에는 대괄호를 쓰지 마세요."
+    "도시·동네 이름, 일반 명사, 빼라고 한 장소는 감싸지 말고, conditions에는 대괄호를 쓰지 마세요. "
+    "취향은 추천 우선순위입니다. 해변을 좋아한다고 해변만 나열하지 말고 전망대·산책·식사 등 여러 유형을 함께 추천하세요. "
+    "특정 유형만 원한다고 명확하게 요청한 경우는 예외입니다. places에는 사용자가 실제로 방문을 요청한 장소만 넣고, "
+    "당신이 제안한 추천 후보는 방문 요청으로 자동 등록하지 마세요."
 )
 
 
@@ -114,6 +119,7 @@ class ConsultPlace(ProposalSchema):
 class Conditions(ProposalSchema):
     pace: Pace | None = None
     walk_less: bool = False
+    allow_similar_places: bool = False
     places: list[ConsultPlace] = Field(default_factory=list, max_length=MAX_PLACES)
     notes: list[str] = Field(default_factory=list, max_length=MAX_NOTES)
     early_end_days: list[Day] = Field(default_factory=list, max_length=31)
@@ -172,7 +178,7 @@ def normalize(trip, user, conditions, previous=None):
             ids.add(place.destination_id)
     early = sorted({day for day in conditions.early_end_days if 1 <= day <= trip.duration_days})
     return Conditions(pace=conditions.pace, walk_less=conditions.walk_less, places=places, notes=conditions.notes,
-                      early_end_days=early)
+                      early_end_days=early, allow_similar_places=conditions.allow_similar_places)
 
 
 def stored_conditions(session):
@@ -204,6 +210,8 @@ def represent(session, trip, user):
     return {
         "session_id": session.pk, "trip_id": trip.pk, "revision": session.conditions_revision,
         "pace": conditions.pace, "walk_less": conditions.walk_less, "places": rows, "notes": conditions.notes,
+        "allow_similar_places": conditions.allow_similar_places,
+        "recommendation_candidates": recommendation_pool(trip, session),
         "early_end_days": conditions.early_end_days, "early_end_by": EARLY_END_BY,
         "last_proposal_id": proposal_id,
         "plan_version": trip.plan_version,
@@ -263,6 +271,7 @@ def consult_turn(session, content, purpose="GENERATE"):
     early = (set(output.conditions.early_end_days) | set(early_add)) - set(early_drop)
     conditions = normalize(trip, session.user, Conditions.model_validate({
         **output.conditions.model_dump(), "early_end_days": sorted(day for day in early if day >= 1),
+        "allow_similar_places": repeated_type_preference(content, previous.allow_similar_places),
     }), previous)
     if security_cancelled(content):
         conditions.notes = [note for note in conditions.notes if not security_topic(note)]
@@ -338,6 +347,7 @@ class ConditionsInput(serializers.Serializer):
     expected_revision = serializers.IntegerField(min_value=0)
     pace = serializers.ChoiceField(choices=["RELAXED", "BALANCED", "ACTIVE"], allow_null=True, required=False)
     walk_less = serializers.BooleanField(required=False)
+    allow_similar_places = serializers.BooleanField(required=False)
     places = serializers.ListField(child=serializers.DictField(), max_length=MAX_PLACES, required=False)
     notes = serializers.ListField(child=serializers.CharField(max_length=40), max_length=MAX_NOTES, required=False)
     early_end_days = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=31, required=False)
@@ -373,7 +383,7 @@ class ConditionsView(ConsultView):
         if data['expected_revision'] != session.conditions_revision:
             raise ConditionsConflict()
         merged = previous.model_dump()
-        merged.update({key: data[key] for key in ("pace", "walk_less", "places", "notes", "early_end_days") if key in data})
+        merged.update({key: data[key] for key in ("pace", "walk_less", "places", "notes", "early_end_days", "allow_similar_places") if key in data})
         try:
             requested = Conditions.model_validate(merged)
         except SchemaError:
@@ -567,7 +577,18 @@ def recommended_names(session):
     return result
 
 
-def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), verify=False):
+def recommendation_pool(trip, session):
+    rows = list(available_places(trip))
+    pool = []
+    for name in recommended_names(session):
+        match = find_catalog_place(rows, name)
+        kind = place_kind(match.name if match else name, match.category_code if match else '')
+        pool.append({'query': name, 'destination_id': match.pk if match else None,
+                     'place_type': kind, 'type_label': LABELS.get(kind, '기타')})
+    return pool
+
+
+def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), verify=False, allow_similar=False):
     """Carry chat names into the draft; optional verification may attach map references."""
     rows = available_places(trip)
     saved = list(trip.itineraries.exclude(status='CANCELLED').values_list('destination_id', 'title'))
@@ -578,6 +599,13 @@ def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), v
     if unknown_skips:
         raise serializers.ValidationError({'conditions': '현재 상담에서 추천한 장소만 제외할 수 있어요.'})
     checks, missing = [], []
+    # Explicit requests and saved visits take priority over optional suggestions.
+    kinds = Counter(place_kind(title) for identifier, title in saved)
+    for place in rows.filter(pk__in=set(constraints.required_destination_ids) - scheduled):
+        kinds[place_kind(place.name, place.category_code)] += 1
+    for place in constraints.manual_places:
+        if place_key(place.name) not in scheduled_names:
+            kinds[place_kind(place.name)] += 1
     limit = min(MAX_RECOMMENDED if verify else 12, PER_DAY[constraints.pace] * trip.duration_days)
     considered = 0
     for name in names:
@@ -586,6 +614,8 @@ def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), v
             checks.append({**base, 'status': 'excluded'})
             continue
         match = find_catalog_place(rows, name)
+        kind = place_kind(match.name if match else name, match.category_code if match else '')
+        base.update(place_type=kind, type_label=LABELS.get(kind, '기타'))
         # Already saved/requested places stay visible but consume no new-place capacity.
         if place_key(name) in scheduled_names or (match is not None and match.pk in scheduled):
             checks.append({**base, 'status': 'exists'})
@@ -596,10 +626,14 @@ def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), v
         if any(place_key(place.name) == place_key(name) for place in constraints.manual_places):
             checks.append({**base, 'status': 'exists'})
             continue
+        if not allow_similar and kind and kinds[kind] >= trip.duration_days:
+            checks.append({**base, 'status': 'alternative', 'reason': 'variety'})
+            continue
         if considered >= limit or len(constraints.manual_places) + len(constraints.required_destination_ids) + len(missing) >= 12:
             checks.append({**base, 'status': 'limit' if verify else 'deferred'})
             continue
         considered += 1
+        kinds[kind] += 1
         if match is not None:
             constraints.required_destination_ids.append(match.pk)
             checks.append({**base, 'status': 'catalog'})
@@ -640,8 +674,15 @@ class DraftView(ConsultView):
         resolver = OverseasResolver(data['confirmed_places'])
         checks = check_unresolved(trip, constraints, unresolved, resolver=resolver,
                                   copy_names=chat_names if not verify_names else ())
-        checks.extend(add_recommendations(trip, session, constraints, resolver=resolver, skip=data['skip_recommended_places'], verify=verify_names))
-        failed = [check for check in checks if check['status'] not in ('added', 'exists', 'catalog', 'excluded', 'copied', 'deferred')]
+        hard_ids = set(constraints.required_destination_ids)
+        hard_names = {place_key(place.name) for place in constraints.manual_places}
+        checks.extend(add_recommendations(trip, session, constraints, resolver=resolver, skip=data['skip_recommended_places'],
+                                         verify=verify_names, allow_similar=conditions.allow_similar_places))
+        recommendation_types = {('D', place.pk): place_kind(place.name, place.category_code)
+                                for place in available_places(trip).filter(pk__in=set(constraints.required_destination_ids) - hard_ids)}
+        recommendation_types.update({('M', place_key(place.name)): place_kind(place.name)
+                                     for place in constraints.manual_places if place_key(place.name) not in hard_names})
+        failed = [check for check in checks if check['status'] not in ('added', 'exists', 'catalog', 'excluded', 'copied', 'deferred', 'alternative')]
         if failed:
             raise PlaceResolutionFailure(failed)
         try:
@@ -673,7 +714,18 @@ class DraftView(ConsultView):
         proposal = generate_proposal(trip, request_type, reason, constraints, data["expected_plan_version"],
                                      on_created=attach, place_filter=place_filter,
                                      interest_filters=selected_theme_filters(conditions.notes), external_checked=True,
-                                     recommended_only=bool(chat_names) and not verify_names)
+                                     recommended_only=bool(chat_names) and not verify_names,
+                                     recommendation_types=recommendation_types, allow_similar=conditions.allow_similar_places)
+        if not verify_names:
+            saved_ids = set(trip.itineraries.exclude(status='CANCELLED').values_list('destination_id', flat=True))
+            added_ids = {change.get('destination_id') for candidate in proposal.candidates for change in candidate['changes']}
+            added_names = {place_key(change['manual_place']['name']) for candidate in proposal.candidates
+                           for change in candidate['changes'] if change.get('manual_place')}
+            for check in checks:
+                if check.get('origin') == 'recommendation' and check['status'] in ('copied', 'catalog'):
+                    match = find_catalog_place(available_places(trip), check['query'])
+                    if (match and match.pk not in added_ids and match.pk not in saved_ids) or (not match and place_key(check['query']) not in added_names):
+                        check.update(status='alternative', reason='schedule')
         session.refresh_from_db()
         return Response({"proposal": self.get_serializer(proposal).data, "place_checks": checks,
                          "conditions": represent(session, trip, request.user)}, status=status.HTTP_201_CREATED)
@@ -722,7 +774,7 @@ class ArrangeView(ConsultView):
                          "issues": [], "warnings": list(dict.fromkeys(candidate.warnings))}],
             expires_at=timezone.now() + PROPOSAL_TTL, status=AIProposal.Status.VALIDATED,
         )
-        approved = approve_proposal(trip, proposal, "1", data["expected_plan_version"])
+        approved = approve_proposal(trip, proposal, "1", data["expected_plan_version"], include_journey_boundaries=False)
         ChatSession.objects.filter(pk=session.pk).update(last_proposal=approved, updated_at=timezone.now())
         session.refresh_from_db()
         trip.refresh_from_db()

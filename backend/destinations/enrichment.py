@@ -3,6 +3,7 @@ import hashlib
 import html
 import json
 import math
+import os
 import re
 import time
 from collections import Counter, defaultdict
@@ -137,9 +138,14 @@ def distance_km(a,b):
     x=math.sin((lat2-lat1)/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin((lon2-lon1)/2)**2
     return 6371*2*math.asin(min(1,math.sqrt(x)))
 
+def wd_user_agent():
+    # Wikimedia asks for a contact in the User-Agent; the address stays out of Git.
+    contact=os.environ.get('TEAM_EMAIL','').strip() or 'educational travel project'
+    return f'PdaeroEducationalCatalog/1.0 ({contact})'
+
 def wd_request(params):
     request=Request('https://www.wikidata.org/w/api.php?'+urlencode({**params,'format':'json'}),
-                    headers={'User-Agent':'PdaeroEducationalCatalog/1.0 (educational travel project)'})
+                    headers={'User-Agent':wd_user_agent()})
     try:
         with build_opener(NoRedirect()).open(request,timeout=25) as response:
             result=json.load(response)

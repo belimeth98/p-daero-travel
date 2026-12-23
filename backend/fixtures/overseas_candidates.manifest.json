@@ -1,0 +1,30 @@
+{
+  "source": "https://query.wikidata.org/",
+  "license": "CC0",
+  "collected_at": "2026-12-23T04:53:38.368152+00:00",
+  "sha256": "e37b42b0c4080b8b62e051df61731e47f46d157054533a0ac7bee5c7f85949c0",
+  "cities": {
+    "jp-tokyo": 30,
+    "us-new-york": 30,
+    "au-sydney": 30,
+    "it-rome": 30,
+    "ch-zurich": 30,
+    "sg-singapore": 30,
+    "tw-taipei": 30,
+    "vn-hanoi": 30,
+    "jp-kyoto": 30,
+    "jp-osaka": 30,
+    "jp-fukuoka": 30,
+    "us-los-angeles": 30,
+    "it-florence": 30,
+    "vn-da-nang": 9
+  },
+  "limit_per_city": 30,
+  "min_sitelinks": 3,
+  "excluded_fields": [
+    "photos",
+    "description",
+    "website_url",
+    "raw_response"
+  ]
+}

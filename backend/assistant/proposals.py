@@ -348,7 +348,7 @@ def translate_changes(model_candidate, place_refs, item_refs, manual_refs=None):
     return changes
 
 
-def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=(), external_checked=False, recommended_only=False):
+def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=(), external_checked=False, recommended_only=False, recommendation_types=None, allow_similar=False):
     if version != trip.plan_version:
         raise PlanConflict()
     check_request(trip, request_type, constraints)
@@ -362,7 +362,17 @@ def generate_proposal(trip, request_type, reason, constraints, version, *, on_cr
     context.update(request_type=request_type, request_reason=reason)
     calendar_changes = None
     if recommended_only:
-        calendar_changes = arrange_chat_places(trip, constraints, items, context, place_refs, manual_refs, evaluate_candidate)
+        calendar_changes = arrange_chat_places(trip, constraints, items, context, place_refs, manual_refs, evaluate_candidate,
+                                               recommendation_types=recommendation_types, allow_similar=allow_similar)
+        # Optional suggestions that cannot fit remain candidates, never required-place errors.
+        from .place_matching import key
+        optional = recommendation_types or {}
+        added = {('D', change['destination_id']) if change.get('destination_id') else
+                 ('M', key(change['manual_place']['name'])) for change in calendar_changes}
+        constraints.required_destination_ids = [identifier for identifier in constraints.required_destination_ids
+                                                if ('D', identifier) not in optional or ('D', identifier) in added]
+        constraints.manual_places = [place for place in constraints.manual_places
+                                     if ('M', key(place.name)) not in optional or ('M', key(place.name)) in added]
         output = ModelOutput(candidates=[])
     elif not context["places"] and not any(item["editable"] for item in context["items"]):
         # No eligible places or editable items: return the existing empty-draft
