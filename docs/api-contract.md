@@ -527,3 +527,11 @@
 - 생성·후보 검증·승인은 UTC 현지 도착+도착 여유 이후, 현지 출발-출발 여유 이전을 관광 가능 시간으로 사용한다. 날짜 변경·밤을 넘긴 도착도 같은 기준이다. 체류 시간 안이지만 공항 여유를 침범하면 INSUFFICIENT_AIRPORT_BUFFER로 안내한다.
 - 승인 시 제안에 저장한 값을 사용하고, 저장 일정 검증/직접 일정 정리는 가장 최근 승인된 계획의 값을 사용한다. 아직 반영하지 않은 상담 설정 변경은 기존 승인 일정에 소급 적용하지 않는다. 기능 추가 이전에 승인한 제안에 필드가 없으면 여유값 0으로 과거 검증 기준을 보존한다. 새 초안의 기본값은 120/180이다.
 - UI의 여행 속도·이동·방문 시간 아래에서 공항 이동·수속 여유 시간을 조정한다. 값은 실제 수속·도로 조회 결과가 아닌 편집 가능한 계획값이며 초안 재생성·반영 후 저장 일정에 적용된다. 외부 API 호출은 추가하지 않았다.
+
+## 해외 장소 소개글·사진 (2026-12-23)
+
+- 관광지 응답에 `description_attribution`, `description_license`, `description_license_url`을 추가했다. 위키백과 소개글은 세 값이 모두 있고, TourAPI 소개글은 attribution만 있다. 소개글이 없으면 null이다.
+- 상담 장소 미리보기 응답에도 위 세 필드와 `description_source_url`을 추가했다.
+- `image_license_code`는 기존 Type1·Type3 외에 CC0, Public domain, CC BY x.x, CC BY-SA x.x를 가질 수 있다. Commons 사진의 `image_source_url`은 파일 설명 페이지라 `image_url`과 다르다.
+- `DestinationContent.provider`에 WIKIMEDIA(source_external_id는 QID)를 허용한다. 컬럼 변경과 마이그레이션은 없다.
+- WIKIMEDIA 콘텐츠는 저장·표시만 허용하며 AI 전송과 계산에는 쓰지 않는다. 설계 당시 정책(Commons 사진·Wikipedia 글 기본 미저장)과 다르며, 파일별 라이선스를 확인하는 조건으로 예외를 둔다.

@@ -888,3 +888,28 @@ class KakaoPlaceCheckTests(TripConsultTests):
         response = self.consult("해운대는 빼줘")
         self.assertEqual(response.data["assistant_message"]["content"], "해운대는 뺄게요.")
         self.assertEqual(self.condition_places(response), [])
+
+    def test_a_sight_in_another_city_is_not_scheduled_and_the_reply_says_so(self):
+        from destinations.models import City
+        other = City.objects.exclude(pk__in=Trip.objects.get(pk=self.tid).cities.values('city_id')).first()
+        Destination.objects.create(provider='TOURAPI', external_id='synthetic-far-temple', city=other,
+                                   name='합성 먼절 [유네스코 세계유산]', category_code='ATTRACTION')
+        self.provider.reply.return_value = consult_reply(
+            "[[합성 먼절]]도 넣을게요.", places=[{"query": "해운대"}, {"query": "합성 먼절"}])
+        response = self.consult("해운대랑 합성 먼절 가고 싶어")
+        self.assertEqual(self.condition_places(response), ["해운대"])
+        self.assertEqual(response.data["conditions"]["recommendation_candidates"], [])
+        self.assertIn("합성 먼절(" + other.name_ko + ")", response.data["assistant_message"]["content"])
+
+    def test_unconfirmed_places_are_held_until_the_user_asks_again(self):
+        self.provider.reply.return_value = consult_reply(
+            "[[가상 수중도시]]는 확인하기 어려워요.", places=[{"query": "해운대"}],
+            unconfirmed_places=["가상 수중도시"])
+        response = self.consult("가상 수중도시도 넣어줘")
+        self.assertEqual(self.condition_places(response), ["해운대"])
+        self.assertEqual(response.data["conditions"]["recommendation_candidates"], [])
+        # 사용자가 말하지 않았는데 모델이 다시 넣으면 받지 않는다.
+        self.provider.reply.return_value = consult_reply(
+            "네.", places=[{"query": "해운대"}, {"query": "가상 수중도시"}])
+        self.assertEqual(self.condition_places(self.consult("바다가 좋아")), ["해운대"])
+        self.assertEqual(self.condition_places(self.consult("가상 수중도시 정말 넣어줘")), ["해운대", "가상 수중도시"])

@@ -35,7 +35,7 @@ class RecordsTests(APITestCase):
         self.client.force_authenticate(self.user)
 
     def test_similar_packing_items_are_added_once(self):
-        labels = ["두꺼운 외투", "방한 외투", "장갑·목도리", "장갑", "목도리", "립밤·보습제", "보습제"]
+        labels = ["두꺼운 외투", "방한 외투", "얇은 겉옷", "가벼운 겉옷", "장갑·목도리", "장갑", "목도리", "립밤·보습제", "보습제"]
         response = self.client.post(f"/api/v1/trips/{self.trip.pk}/checklist/bulk-add/",
                                     {"items": [{"label": label} for label in labels]}, format="json")
         self.assertEqual(response.status_code, 201)
