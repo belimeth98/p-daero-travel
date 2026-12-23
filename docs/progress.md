@@ -1788,3 +1788,8 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `Dockerfile`, `backend/start.sh`, `requirements-deploy.txt`를 추가했다. 배포 환경에서는 Django가 빌드한 Vue를 함께 서비스하고(WhiteNoise, gunicorn), DB와 업로드 파일은 `/data` Volume에 둔다. 관광지가 없는 DB에만 fixtures를 적재한다. 로컬 개발 설정의 동작은 같다. 모델·API 변경은 없다.
 - 주소: https://p-daero-travel-production.up.railway.app . GitHub 저장소는 명세서 PDF와 시연 영상을 이력에서 뺀 별도 복제본을 올린 것이다. 환경변수는 Railway에만 저장했다.
 - 검증: 백엔드 668건 통과(2건 건너뜀). 배포 후 첫 화면, 관광지 탐색, 도시 API, 정적 파일 200 응답과 fixtures 14,397건 적재를 확인했다. 배포본의 로그인·AI 상담·지도는 확인하지 않았다.
+
+## 2026-12-24 · 파비콘 이미지 교체
+
+- 사용자가 준 P 로고 이미지를 모서리가 둥근 흰 사각형으로 다듬어 `frontend/public/favicon.png`(180×180)와 `favicon.ico`(16·32·48)를 만들었다. 앞서 만든 64×64 파비콘을 대체한다.
+- 프론트 빌드에 포함되는 것을 확인했다.
