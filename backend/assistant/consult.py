@@ -223,7 +223,10 @@ def outside_trip(trip, user, names):
     if not names:
         return {}
     city_ids = set(trip.cities.values_list("city_id", flat=True))
-    rows = list(catalog_queryset(user).select_related("city"))
+    # Only the columns name matching reads: building every full catalog row dominated draft requests.
+    rows = list(catalog_queryset().select_related(None).select_related("city").only(
+        "name", "name_local", "category_code", "city__country_id", "city__city_key",
+        "city__name_ko", "city__name_local"))
     found = {}
     for name in names:
         if resolve_destination(trip, user, name) is None:

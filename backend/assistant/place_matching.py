@@ -2,23 +2,37 @@
 import re
 import unicodedata
 from collections import defaultdict
+from functools import lru_cache
+
+# Matching one name against the whole catalog repeats the same pure string work for every row.
+CACHE_SIZE = 65536
 
 
 def key(value):
-    text = unicodedata.normalize('NFKD', str(value or '')).casefold()
+    return _key(str(value or ''))
+
+
+@lru_cache(maxsize=CACHE_SIZE)
+def _key(value):
+    text = unicodedata.normalize('NFKD', value).casefold()
     return ''.join(char for char in text if char.isalnum() and not unicodedata.combining(char))
 
 
 def city_aliases(city):
-    slug = re.sub(r'^' + re.escape(city.country_id) + r'[-_:]', '', city.city_key, flags=re.IGNORECASE)
-    values = [city.name_ko, city.name_local, re.sub(r'[-_]+', ' ', slug), city.name_ko.split()[-1]]
+    return _city_aliases(city.country_id, city.city_key, city.name_ko, city.name_local)
+
+
+@lru_cache(maxsize=CACHE_SIZE)
+def _city_aliases(country_id, city_key, name_ko, name_local):
+    slug = re.sub(r'^' + re.escape(country_id) + r'[-_:]', '', city_key, flags=re.IGNORECASE)
+    values = [name_ko, name_local, re.sub(r'[-_]+', ' ', slug), name_ko.split()[-1]]
     aliases = set()
     for value in values:
         if not value:
             continue
         aliases.add(key(value))
         aliases.add(key(re.sub(r'(?:특별자치시|특별시|광역시|시|군|구)$', '', value)))
-    return {value for value in aliases if len(value) >= 2}
+    return frozenset(value for value in aliases if len(value) >= 2)
 
 
 def same_name(name, query, city):
