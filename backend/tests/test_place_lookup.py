@@ -72,5 +72,7 @@ class KakaoConfirmationTests(TripApiTestCase):
     def test_id_is_returned_only_when_one_result_is_the_named_place(self):
         self.assertEqual(self.confirm(("1", "합성해변"), ("2", "합성해변 주차장")), "1")
         self.assertEqual(self.confirm(("3", "합성해변해수욕장")), "3")
-        self.assertIs(self.confirm(("3", "합성해변 카페"), ("4", "합성해변 주차장")), True)
+        self.assertEqual(self.confirm(("3", "합성해변 카페"), ("4", "합성해변 주차장")), "3")
+        self.assertIs(self.confirm(("4", "합성해변 주차장")), True)
+        self.assertIs(self.confirm(("3", "합성해변 카페"), ("5", "합성해변 식당")), True)
         self.assertIs(self.confirm(("5", "다른 곳")), False)

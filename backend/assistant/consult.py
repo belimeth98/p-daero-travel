@@ -578,11 +578,16 @@ def compact(text):
     return "".join(text.split()).lower()
 
 
+# Kakao lists these as places of their own, under the name of the place they belong to.
+FACILITY_SUFFIXES = ('주차장', '화장실', '출입구', '입구', '출구', 'atm')
+
+
 def kakao_confirms(city, query):
     """Live Kakao Local existence check: None on failure, False if not found, else True.
 
-    When exactly one result is the named place, its ID is returned instead of True. Nothing else
-    from the response is stored or forwarded.
+    When exactly one result is the named place, its ID is returned instead of True. A parking lot or
+    other attached facility is never picked unless the name asks for it. Nothing else from the
+    response is stored or forwarded.
     """
     result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(f"{city.name_ko} {query}", size=10))
     if not result.ok:
@@ -591,7 +596,8 @@ def kakao_confirms(city, query):
     matches = [(compact(row.name), getattr(row, 'external_id', None)) for row in result.data]
     matches = [(name, pk) for name, pk in matches if len(name) >= 2 and (wanted in name or name in wanted)]
     exact = [pk for name, pk in matches if name == wanted]
-    chosen = exact if exact else [pk for _, pk in matches]
+    chosen = exact if exact else [pk for name, pk in matches
+                                  if not any(name.endswith(word) and word not in wanted for word in FACILITY_SUFFIXES)]
     return (chosen[0] if len(chosen) == 1 and chosen[0] else True) if matches else False
 
 
