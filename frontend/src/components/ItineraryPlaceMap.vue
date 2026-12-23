@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../api/client.js'
 import { loadCityMap } from '../api/cityMap.js'
 import AppIcon from './AppIcon.vue'
-import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
+import { placeMapLabel, placeMapLink } from '../api/placeLinks.js'
 
 const props = defineProps({
   destinationId: { type: [Number, String], default: null },
@@ -13,6 +13,7 @@ const props = defineProps({
   // 지도를 그릴 수 없을 때 이름으로 직접 찾아볼 수 있도록 하는 대안 링크용 값
   placeName: { type: String, default: '' },
   cityName: { type: String, default: '' },
+  countryCode: { type: String, default: '' },
 })
 const configured = Boolean(import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY?.trim())
 const canvas = ref(null)
@@ -40,7 +41,9 @@ const mapLink = computed(() => place.value?.map_url || (position.value
   }) : ''))
 // 위치 조회나 지도 표시가 안 될 때도 사용자가 위치를 확인할 수 있는 외부 검색 링크.
 const showFallback = computed(() => ['error', 'unconfigured', 'notfound', 'missing', 'unavailable'].includes(status.value) || !!mapError.value)
-const fallbackLink = computed(() => kakaoPlaceSearchLink(place.value?.name || props.placeName, props.cityName))
+const fallbackCountry = computed(() => props.countryCode || place.value?.country_code)
+const fallbackLink = computed(() => placeMapLink(props.placeName, fallbackCountry.value, props.cityName))
+const fallbackLabel = computed(() => placeMapLabel(fallbackCountry.value))
 const notice = computed(() => ({
   loading: '관광지 위치를 불러오고 있어요.',
   empty: '관광지가 연결된 일정을 선택하면 위치를 보여드려요.',
@@ -203,8 +206,8 @@ onBeforeUnmount(() => {
         <button v-if="status === 'error' || (mapError && !authFailed)" type="button"
           class="btn btn-outline-secondary btn-sm" @click="refresh">다시 시도</button>
         <template v-if="showFallback && fallbackLink">
-          <a :href="fallbackLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">카카오맵에서 위치 찾기 ↗</a>
-          <small>장소 이름이나 주소를 카카오맵에서 직접 찾아 위치를 확인해 주세요.</small>
+          <a :href="fallbackLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">{{ fallbackLabel }}에서 위치 찾기 ↗</a>
+          <small>장소 이름이나 주소를 {{ fallbackLabel }}에서 직접 찾아 위치를 확인해 주세요.</small>
         </template>
       </div>
       <p v-if="mapBusy" class="map-loading" role="status">지도를 불러오고 있어요…</p>

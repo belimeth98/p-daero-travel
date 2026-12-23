@@ -36,6 +36,9 @@ test('장소 확인 실패만 재검색·추천 제외 대상으로 노출한다
   assert.deepEqual(placeResolutionIssues({}), [])
   assert.deepEqual(placeResolutionIssues({ response: { data: { error: { code: 'UPSTREAM_ERROR', fields: { place_checks: checks } } } } }), [])
   assert.match(placeCheckNotes([{ query: '상담 장소', status: 'added', provider: 'GOOGLE_PLACES' }])[0], /Google Maps/)
+  assert.match(placeCheckNotes([{ query: '상담 장소', status: 'copied' }])[0], /이름 그대로 초안/)
+  assert.match(placeCheckNotes([{ query: '상담 장소', status: 'copied' }])[0], /미확인/)
+  assert.match(placeCheckNotes([{ query: '상담 장소', status: 'copied', city_provisional: true, city_name: '시드니' }])[0], /시드니\(임시\)/)
 })
 
 test('사용자가 제외한 상담 추천만 초안 요청에 명시적으로 보낸다', async context => {

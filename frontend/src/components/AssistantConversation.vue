@@ -13,6 +13,8 @@ const props = defineProps({
   sessionId: { type: Number, required: true },
   consult: Boolean,
   purpose: { type: String, default: 'GENERATE' },
+  countryCode: { type: String, default: '' },
+  cityName: { type: String, default: '' },
   disabled: Boolean,
   placeholder: { type: String, default: '' },
   feedback: { type: String, default: '' },
@@ -125,7 +127,7 @@ watch(() => props.feedback, scrollToLatest)
           <div class="chat-bubble">
             <p v-if="!consult" class="fw-semibold small mb-1">{{ message.role === 'USER' ? '나' : '여행 AI' }}</p>
             <p v-else class="visually-hidden">{{ message.role === 'USER' ? '나' : '여행 AI' }}</p>
-            <p v-if="consult && message.role !== 'USER'" class="chat-text mb-0"><template v-for="(part, index) in splitMentions(message.content)" :key="index"><PlaceMention v-if="part.place" :session-id="sessionId" :name="part.value" /><template v-else>{{ part.value }}</template></template></p>
+            <p v-if="consult && message.role !== 'USER'" class="chat-text mb-0"><template v-for="(part, index) in splitMentions(message.content)" :key="index"><PlaceMention v-if="part.place" :session-id="sessionId" :name="part.value" :country-code="countryCode" :city-name="cityName" /><template v-else>{{ part.value }}</template></template></p>
             <p v-else class="chat-text mb-0">{{ message.content }}</p>
           </div>
         </li>
