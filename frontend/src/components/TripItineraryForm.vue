@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { api } from '../api/client.js'
 import { defaultEndTime, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
 import { allRows, rows } from '../api/viewHelpers.js'
+import { flightEnds } from '../api/flightBooking.js'
 
 const props = defineProps({
   trip: { type: Object, required: true },
@@ -14,6 +15,7 @@ const props = defineProps({
   initialDay: { type: Number, default: 1 },
   initialCityId: { type: Number, default: null },
   initialTitle: { type: String, default: '' },
+  flightPrefill: { type: Object, default: null },
   saving: Boolean,
   error: String,
   conflict: Boolean,
@@ -49,6 +51,40 @@ const flightFields = reactive({
   arrival_airport: original?.arrival_airport ?? '',
   flight_number: original?.flight_number ?? '',
 })
+// A new flight can start from a searched or pasted booking; the user still reviews and saves it.
+const prefill = !original && props.flight ? props.flightPrefill : null
+if (prefill) {
+  draft.visit = prefill.visit ?? draft.visit
+  draft.sort_order = nextOrder(prefill.dayIndex)
+  Object.assign(draft, {
+    day_index: prefill.dayIndex, end_day_index: prefill.endDayIndex,
+    local_start_time: prefill.startTime, local_end_time: prefill.endTime,
+  })
+  Object.assign(flightFields, {
+    arrival_city_id: prefill.arrivalCityId ?? '', departure_airport: prefill.departureAirport,
+    arrival_airport: prefill.arrivalAirport, flight_number: prefill.flightNumber,
+  })
+}
+// A prefilled flight picks airports instead of cities: Korea on one side, the trip's cities on the other.
+const ends = prefill ? flightEnds(props.trip) : null
+const airportSides = computed(() => ends && [
+  { field: 'departure_airport', label: '출발', korean: prefill.outbound },
+  { field: 'arrival_airport', label: '도착', korean: !prefill.outbound },
+].map((side) => {
+  const options = side.korean ? ends.korean : ends.overseas
+  const current = flightFields[side.field]
+  return {
+    ...side,
+    // A booked airport outside the trip's cities stays selectable.
+    options: !current || options.some(({ code }) => code === current) ? options : [...options, { code: current, label: current }],
+  }
+}))
+function pickAirport(side) {
+  const city = !side.korean && ends.overseas.find(({ code }) => code === flightFields[side.field])
+  if (!city) return
+  if (side.field === 'departure_airport') draft.visit = city.tripCityId
+  else flightFields.arrival_city_id = city.cityId
+}
 const impliedEnd = computed(() => !props.flight && draft.local_start_time && !draft.local_end_time
   && Number(draft.end_day_index) === Number(draft.day_index) ? defaultEndTime(draft.local_start_time) : null)
 const confirmed = ref(false)
@@ -290,7 +326,15 @@ function submit() {
           같은 관광지를 일정에 다시 추가할게요.
         </label>
       </section>
-      <label v-if="flight || trip.cities.length > 1 || advanced" class="d-grid gap-1">{{ flight ? '출발 도시' : '일정 도시' }}
+      <template v-if="airportSides">
+        <label v-for="side in airportSides" :key="side.field" class="d-grid gap-1">{{ side.label }} {{ side.korean ? '(한국 공항)' : '(여행 도시)' }}
+          <select v-model="flightFields[side.field]" class="form-select" required @change="pickAirport(side)">
+            <option value="">공항 선택</option>
+            <option v-for="option in side.options" :key="option.code" :value="option.code">{{ option.label }}</option>
+          </select>
+        </label>
+      </template>
+      <label v-if="!airportSides && (flight || trip.cities.length > 1 || advanced)" class="d-grid gap-1">{{ flight ? '출발 도시' : '일정 도시' }}
         <select v-model="draft.visit" class="form-select">
           <option v-if="item && item.trip_city_id == null" value="">기존 일정 도시</option>
           <option v-if="flight && standAloneDeparture" value="departure">여행 출발 도시</option>
@@ -299,7 +343,7 @@ function submit() {
           </option>
         </select>
       </label>
-      <template v-if="flight">
+      <template v-if="flight && !airportSides">
         <label class="d-grid gap-1">도착 도시
           <select v-model="flightFields.arrival_city_id" class="form-select" required>
             <option value="">도착 도시 선택</option>
@@ -315,6 +359,8 @@ function submit() {
             <input v-model.trim="flightFields.arrival_airport" class="form-control" maxlength="150" required />
           </label>
         </div>
+      </template>
+      <template v-if="flight">
         <label class="d-grid gap-1">항공편명 (선택)
           <input v-model.trim="flightFields.flight_number" class="form-control" maxlength="20" />
         </label>

@@ -4,6 +4,8 @@ import TripExtras from '../components/TripExtras.vue'
 import BetaBadge from '../components/BetaBadge.vue'
 import TripConsult from '../components/TripConsult.vue'
 import FlightSearchPanel from '../components/FlightSearchPanel.vue'
+import FlightAdjust from '../components/FlightAdjust.vue'
+import { flightPrefill } from '../api/flightBooking.js'
 import TripPackingGuide from '../components/TripPackingGuide.vue'
 import TripDestinationPicker from '../components/TripDestinationPicker.vue'
 import ExternalPlaceRegistrationForm from '../components/ExternalPlaceRegistrationForm.vue'
@@ -23,7 +25,7 @@ import { placeMapLabel, placeMapLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { overlappingItems } from '../api/scheduleValidation.js'
-import { dayTabsFor, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
+import { dayTabsFor, flightArrival, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
 import { useAuthStore } from '../stores/auth.js'
 const props = defineProps({ manualPage: Boolean })
@@ -106,9 +108,14 @@ function closeFlightSearch() {
   flightDialog.value?.close()
   flightSearchOpen.value = false
 }
-function addSearchedFlight() {
+// Pasted booking text stays in memory only, so the second leg can be entered after the first.
+const bookingText = ref(''), flightValues = ref(null), flightValuesId = ref(0)
+watch(() => route.params.id, () => { bookingText.value = '' })
+function addSearchedFlight(leg) {
   closeFlightSearch()
   openSchedule(null, null, true)
+  flightValues.value = flightPrefill(trip.value, leg)
+  flightValuesId.value += 1
 }
 const scheduleCityId = ref(null)
 const externalSelection = ref(null), externalDialog = ref(null), externalError = ref(''), externalConflict = ref(false)
@@ -245,6 +252,7 @@ async function openSchedule(item = null, place = null, flight = false, fixed = f
   scheduleError.value = ''
   removingItem.value = null
   draftItem.value = item
+  flightValues.value = null
   selectedPlace.value = place
   editingFlight.value = flight
   editingFixed.value = fixed
@@ -585,6 +593,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>
+      <FlightAdjust v-if="!manual && phase === 'before'" :key="`${trip.id}-adjust`" :trip="trip" :items="items" :disabled="writingPlan || deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" />
       <TripConsult v-if="!manual && phase === 'before'" :key="`${trip.id}-consult`" :trip="trip" :items="items" :disabled="deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" @transport="openTransport()" @packing="openPacking" @session-expired="requireLogin" />
       <section v-if="!manual && phase === 'during'" class="panel mb-4" aria-labelledby="today-title">
         <h2 id="today-title">오늘 여행에 집중해요</h2>
@@ -676,6 +685,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <p v-if="routesNeedRecalculation" class="small text-secondary">미선택 또는 재조회가 필요한 이동 구간이 있어요.</p>
         <p v-if="validationError" class="alert alert-danger" role="alert">{{ validationError }}</p>
         <p v-if="overlapNotice" class="alert alert-warning" role="alert">{{ overlapNotice }}</p>
+        <FlightAdjust v-if="manual" :key="`${trip.id}-adjust`" :trip="trip" :items="items" :disabled="writingPlan || deleting || tripConflict || scheduleConflict" @busy="writingPlan = $event" @changed="load" />
         <ScheduleValidationReport v-if="scheduleReport" :report="scheduleReport" :items="items" />
         <p v-if="!visibleDays.length" class="text-secondary py-4 text-center">표시할 일정이 없어요.</p>
         <div v-for="day in visibleDays" :key="day" class="day-group">
@@ -692,7 +702,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               item.local_start_time?.slice(0, 5) || '미정'
             }}</span
             ><AppIcon :name="item.kind === 'FLIGHT' ? 'plane' : 'pin'" :size="20" />
-            <span><strong>{{ itineraryTitle(item) }}</strong><small class="d-block text-secondary">{{ cityName(item.city_id) }} · {{ itineraryStatuses[item.status] }}{{ item.is_fixed ? ' · 고정' : '' }}</small></span>
+            <span><strong>{{ itineraryTitle(item) }}</strong><small v-if="item.kind === 'FLIGHT'" class="d-block">{{ flightArrival(item) }}</small><small class="d-block text-secondary">{{ cityName(item.city_id) }} · {{ itineraryStatuses[item.status] }}{{ item.is_fixed ? ' · 고정' : '' }}</small></span>
           </button>
           <p v-if="!filteredItems.some((item) => item.day_index === day)" class="text-secondary mt-3 mb-0">등록된 일정이 없어요.</p>
         </div>
@@ -700,9 +710,9 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
       <section v-if="manual && editingSchedule" ref="schedulePanel" class="panel" tabindex="-1">
         <p v-if="incomingManual" class="small text-secondary" role="status">검색한 장소 이름을 옮겼어요. 방문 도시와 일차를 확인한 뒤 저장해 주세요.</p>
         <TripItineraryForm
-          :key="`${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? selectedPlace?.id ?? 'new'}`"
+          :key="`${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? selectedPlace?.id ?? 'new'}-${flightValuesId}`"
           :trip="trip" :items="items" :item="draftItem"
-          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId" :initial-title="initialScheduleTitle"
+          :destination="selectedPlace" :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId" :initial-title="initialScheduleTitle" :flight-prefill="flightValues"
           :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
           @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
         />
@@ -808,7 +818,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <h2 id="flight-dialog-title" class="h4 mb-0">항공편 검색</h2>
         <button type="button" class="btn btn-outline-secondary btn-sm" @click="closeFlightSearch">닫기</button>
       </div>
-      <FlightSearchPanel :trip="trip" :disabled="writingPlan || deleting || scheduleConflict || tripConflict" @add="addSearchedFlight" />
+      <FlightSearchPanel v-model:booking="bookingText" :trip="trip" :disabled="writingPlan || deleting || scheduleConflict || tripConflict" @add="addSearchedFlight" />
     </dialog>
     <dialog v-if="trip && !manual && packingOpen" ref="packingDialog" class="panel appointment-dialog" aria-labelledby="packing-dialog-title" @cancel.prevent="!writingPlan && closePacking()" @click.self="!writingPlan && closePacking()">
       <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
@@ -828,9 +838,9 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
     <dialog v-if="trip && !manual && editingSchedule" ref="scheduleDialog" class="panel appointment-dialog" aria-labelledby="appointment-dialog-title" @cancel.prevent="!writingPlan && closeSchedule()">
       <h2 id="appointment-dialog-title" class="visually-hidden">{{ editingFlight ? '확정 항공편 등록' : editingFixed ? '약속 직접 등록' : '일정 직접 등록' }}</h2>
       <TripItineraryForm
-        :key="`modal-${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? 'new'}`"
+        :key="`modal-${editingFlight ? 'flight' : 'schedule'}-${draftItem?.id ?? 'new'}-${flightValuesId}`"
         :trip="trip" :items="items" :item="draftItem" :destination="selectedPlace"
-        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId" :initial-title="initialScheduleTitle"
+        :flight="editingFlight" :fixed="editingFixed" :initial-day="selectedDay || 1" :initial-city-id="scheduleCityId" :initial-title="initialScheduleTitle" :flight-prefill="flightValues"
         :saving="writingPlan" :error="scheduleError" :conflict="scheduleConflict || tripConflict"
         @save="(data) => changeItinerary(draftItem ? 'patch' : 'post', draftItem, data)" @close="closeSchedule" @reload="load"
       />

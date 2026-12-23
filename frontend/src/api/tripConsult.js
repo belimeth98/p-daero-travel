@@ -1,7 +1,7 @@
 import { api } from './client.js'
 import { chatError, newChatSession } from './assistant.js'
 import { proposalError } from './tripProposals.js'
-import { defaultEndTime, writeTrip } from './trips.js'
+import { defaultEndTime, flightArrival, writeTrip } from './trips.js'
 
 const sessionUrl = (id) => `ai/sessions/${id}/`
 
@@ -140,6 +140,7 @@ export function scheduleView(items, candidate, names = {}, changedIds = []) {
     key: `item-${item.id}`, day: item.day_index, order: item.sort_order, time: hhmm(item.local_start_time),
     title: item.title || `일정 ${item.id}`, change: changedIds.includes(item.id) ? 'SAVED' : null,
     ...placeFields(item),
+    ...(item.kind === 'FLIGHT' ? { arrival: flightArrival(item) } : {}),
   }]))
   const added = []
   for (const [index, change] of (candidate?.changes ?? []).entries()) {

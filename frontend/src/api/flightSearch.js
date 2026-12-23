@@ -22,6 +22,12 @@ const cityAirports = {
   다낭: [['DAD', '다낭']],
 }
 
+/** The city an airport serves, preferring one of the given visit cities (KIX serves Osaka and Kyoto). */
+export function airportCity(code, cities = []) {
+  const serves = (name) => cityAirports[name]?.some(([known]) => known === code)
+  return cities.find((city) => serves(city.name_ko))?.name_ko ?? Object.keys(cityAirports).find(serves) ?? ''
+}
+
 export function overseasCities(trip) {
   return [...(trip.cities ?? [])]
     .filter((city) => city.country_code && city.country_code !== 'KR')

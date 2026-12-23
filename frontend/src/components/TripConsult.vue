@@ -495,6 +495,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   <template v-else>{{ row.title }}</template>
                   <span v-if="row.change" class="visually-hidden"> — </span><em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-else-if="candidate" class="consult-existing">기존</small>
+                  <small v-if="row.arrival" class="d-block text-secondary">{{ row.arrival }}</small>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
                   <small v-if="row.googlePlaceId" class="d-block text-secondary">Google Maps 장소 연결 · 운영시간 미확인</small>
