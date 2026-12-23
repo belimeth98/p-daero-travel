@@ -438,6 +438,18 @@ function applySegmentSelection({ tripId, version, segment }) {
   scheduleReport.value = null
 }
 
+async function reloadItineraries(current) {
+  const version = current.plan_version
+  try {
+    const rows = await allRows(`trips/${current.id}/itineraries/`)
+    if (trip.value !== current || current.plan_version !== version) return
+    items.value = rows
+    selected.value = rows.find((row) => row.id === (selected.value?.itinerary_id ?? selected.value?.id)) ?? selected.value
+  } catch {
+    // The saved entry is already shown; the order is refreshed on the next load.
+  }
+}
+
 async function changeItinerary(method, item, data) {
   if (!trip.value || writingPlan.value || deleting.value || scheduleConflict.value || tripConflict.value) return
   const current = trip.value
@@ -476,6 +488,8 @@ async function changeItinerary(method, item, data) {
     }
     closeSchedule()
     removingItem.value = null
+    // The server keeps a day in clock order, so other entries may have moved too.
+    if (method !== 'delete') await reloadItineraries(current)
   } catch (e) {
     if (trip.value !== current) return
     scheduleError.value = tripError(e)

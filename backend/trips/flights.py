@@ -86,7 +86,7 @@ class FlightCollectionView(ItineraryView):
         with change_plan(trip, expected_version(request), recalculate=True):
             serializer = self.get_serializer(data=request.data, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
-            serializer.save(trip=trip)
+            self.keep_clock_order(trip, serializer.save(trip=trip))
             invalidate_segments(trip)
             return self.respond_to_change(serializer, trip, response_status=status.HTTP_201_CREATED)
 
@@ -109,7 +109,7 @@ class FlightDetailView(ItineraryView):
             item = self.get_flight_itinerary(trip, pk)
             serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
-            serializer.save()
+            self.keep_clock_order(trip, serializer.save())
             invalidate_segments(trip, itinerary_id=item.pk)
             return self.respond_to_change(serializer, trip)
 

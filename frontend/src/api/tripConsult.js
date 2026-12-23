@@ -83,6 +83,7 @@ export function conditionChips(conditions) {
   if (conditions.pace) chips.push({ key: 'pace', label: paceChipLabels[conditions.pace], kind: 'pace' })
   const early = conditions.early_end_by ? `${conditions.early_end_by}까지 마무리` : '일찍 마무리'
   for (const day of conditions.early_end_days ?? []) chips.push({ key: `early-${day}`, label: `${day}일차 ${early}`, kind: 'early', day })
+  for (const meal of conditions.meals ?? []) chips.push({ key: `meal-${meal}`, label: `${mealLabels[meal]} 식사`, kind: 'meal', meal })
   conditions.places.forEach((place, index) => {
     const parts = [place.day_index ? `${place.day_index}일차` : '', place.name || place.query, mealLabels[place.meal] || '']
     chips.push({ key: `place-${index}`, label: parts.filter(Boolean).join(' '), kind: 'place', index, unresolved: !place.destination_id })
@@ -99,6 +100,7 @@ export function withoutChip(conditions, chip) {
   if (chip.kind === 'walk') return { walk_less: false }
   if (chip.kind === 'pace') return { pace: null }
   if (chip.kind === 'early') return { early_end_days: (conditions.early_end_days ?? []).filter((day) => day !== chip.day) }
+  if (chip.kind === 'meal') return { meals: conditions.meals.filter((meal) => meal !== chip.meal) }
   if (chip.kind === 'place') return { places: conditions.places.filter((_, index) => index !== chip.index).map(placeInput) }
   return { notes: conditions.notes.filter((_, index) => index !== chip.index) }
 }

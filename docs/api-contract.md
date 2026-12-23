@@ -415,6 +415,8 @@
 
 - 상담 조건에 `early_end_days`(일차 정수 배열, 최대 31)를 추가했다. 조건 응답은 `early_end_days`와 `early_end_by`("15:00")를 반환하고 `PATCH ai/sessions/{id}/conditions/`는 `early_end_days`를 받는다. 여행 기간을 벗어난 일차는 제외한다.
 - 초안 제약(`constraints`)에도 `early_end_days`가 있다.
+- 상담 조건에 `meals`(`BREAKFAST`/`LUNCH`/`DINNER` 배열, 최대 3)를 추가했다. 조건 응답이 반환하고 `PATCH ai/sessions/{id}/conditions/`가 받는다. 초안 제약(`constraints`)에도 `meals`가 있으며, 요청한 끼니에 음식점을 넣지 못한 날이 있으면 후보에 `BREAKFAST_NOT_INCLUDED`·`LUNCH_NOT_INCLUDED`·`DINNER_NOT_INCLUDED` 경고를 붙인다. 경고는 승인을 막지 않는다. DB 마이그레이션은 없다.
+- 일정 생성·시각(일차) 변경, 항공편 저장, 초안 승인 뒤에는 서버가 그날의 시각 있는 일정 `sort_order`를 시간순으로 다시 배정한다. 시각 없는 일정·취소 일정·출입국 표시는 자리를 지킨다. 다른 일정의 `sort_order`가 바뀔 수 있어 화면은 목록을 다시 읽는다.
 - 초안 후보의 경고 코드에 `EARLY_END_NOT_MET`(해당 일차의 일정이 15:00을 넘김)과 `FAR_APART_SAME_DAY`(같은 날 새 장소 간 직선거리 15km 초과, 걷기 적게는 8km 초과)를 추가했다. 경고는 승인을 막지 않는다.
 
 ### 추천과 준비물

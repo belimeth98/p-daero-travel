@@ -11,6 +11,7 @@ from destinations.models import Destination
 from integrations.policies import DataUse
 from transport.segments import invalidate_segments
 
+from .day_order import order_day
 from .models import Itinerary, TripCity
 from .journey_boundaries import journey_boundary
 from .scheduling import TIMING_FIELDS, day_date, default_end_time, resolve_times
@@ -153,6 +154,10 @@ class ItineraryView(OwnedTripView):
     def get_itinerary(self, trip, pk):
         return get_object_or_404(trip.itineraries.select_related("trip", "flight"), pk=pk)
 
+    def keep_clock_order(self, trip, item):
+        order_day(trip, item.day_index)
+        item.refresh_from_db(fields=["sort_order"])
+
     def respond_to_change(self, serializer, trip, *, response_status=status.HTTP_200_OK):
         return Response({**serializer.data, "plan_version": trip.plan_version}, status=response_status)
 
@@ -196,7 +201,7 @@ class ItineraryCollectionView(ItineraryView):
         with change_plan(trip, expected_version(request), recalculate=True):
             serializer = self.get_serializer(data=data, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
-            serializer.save(trip=trip, **reference)
+            self.keep_clock_order(trip, serializer.save(trip=trip, **reference))
             invalidate_segments(trip)
             return self.respond_to_change(serializer, trip, response_status=status.HTTP_201_CREATED)
 
@@ -237,6 +242,9 @@ class ItineraryDetailView(ItineraryView):
             if any(getattr(item, field) != value for field, value in reference.items()):
                 changed, visit_only = changed | set(reference), False
             serializer.save(**reference)
+            # A position the user set by hand stays; a new time or day moves the entry.
+            if changed & set(TIMING_FIELDS):
+                self.keep_clock_order(trip, item)
             if changed:
                 invalidate_segments(trip, itinerary_id=item.pk, keep_fares=visit_only)
                 trip.routes_need_recalculation = True
