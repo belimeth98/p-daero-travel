@@ -29,6 +29,11 @@ export function privateLoginTarget(route) {
 }
 
 export async function requireAccount(route, auth) {
+  if (route.path === '/signup') {
+    // If the session cannot be checked, the form stays usable.
+    if (!auth.account) await auth.restoreSession().catch(() => {})
+    return auth.account ? { name: 'home' } : true
+  }
   if (!requiresAccount(route)) return true
   if (!auth.account) {
     try {

@@ -27,8 +27,9 @@ const modes = computed(() => [
 const position = p => ({ lat: Number(p.latitude), lng: Number(p.longitude) })
 const coords = p => p.latitude + ',' + p.longitude
 const cityLink = p => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(
-  p.latitude == null || p.longitude == null ? p.name + ' ' + p.country_code : coords(p),
-)
+  p.google_place_id ? p.name : p.latitude == null || p.longitude == null ? p.name + ' ' + p.country_code : coords(p),
+) + (p.google_place_id ? '&query_place_id=' + encodeURIComponent(p.google_place_id) : '')
+const credits = computed(() => [...new Set(stops.value.flatMap(p => p.attributions || []))])
 const directions = computed(() => {
   if (!pair.value || !mode.value) return ''
   const travelmode = modes.value.find(m => m[0] === mode.value)?.[2]
@@ -86,6 +87,12 @@ async function open() {
   busy.value = opened.value = true
   message.value = ''
   try {
+    // Saved Google places get their position only now, when the map is asked for.
+    const response = await api.get('trips/' + props.trip.id + '/map/', {
+      params: { places: 1, ...(props.day ? { day_index: props.day } : {}) },
+    })
+    if (id !== request) return
+    data.value = response.data
     maps = await loadCityMap()
     const [{ Map }, { AdvancedMarkerElement }] = await Promise.all([
       maps.importLibrary('maps'), maps.importLibrary('marker'),
@@ -157,6 +164,8 @@ onBeforeUnmount(() => {
     <button v-if="configured && points.length && !opened" class="btn btn-outline-secondary" @click="open">Google 지도 표시</button>
     <p v-if="busy || routing" role="status">불러오는 중…</p>
     <p v-if="message" class="small" role="alert">{{ message }}</p>
+    <p v-if="data?.unresolved" class="small" role="status">저장한 장소 {{ data.unresolved }}곳은 위치를 불러오지 못해 지도에서 뺐어요.</p>
+    <p v-if="credits.length" class="small text-secondary mb-0">장소 정보: {{ credits.join(', ') }}</p>
     <ol v-if="stops.length" class="mb-1">
       <li v-for="place in stops" :key="place.id">
         <a :href="cityLink(place)" rel="noopener noreferrer" target="_blank">{{ place.name }} ↗</a>

@@ -23,6 +23,7 @@ class ManualPlace(ProposalSchema):
     day_index: Day | None = None
     meal: Literal["BREAKFAST", "LUNCH", "DINNER"] | None = None
     google_place_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,255}$')] | None = None
+    kakao_place_id: Annotated[str, Field(pattern=r'^\d{1,32}$')] | None = None
     location_confirmed: bool = False
 
     @model_serializer(mode='wrap')
@@ -30,6 +31,8 @@ class ManualPlace(ProposalSchema):
         values = handler(self)
         if not self.google_place_id:
             values.pop('google_place_id', None)
+        if not self.kakao_place_id:
+            values.pop('kakao_place_id', None)
         if not self.location_confirmed:
             values.pop('location_confirmed', None)
         return values

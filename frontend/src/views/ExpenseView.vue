@@ -126,6 +126,13 @@ watch([original, date, currency], () => {
   reference.value = null
   checking.value = false
 })
+const moneyInput = ref(null)
+function explainAmount({ target }) {
+  target.setCustomValidity(target.validity.patternMismatch
+    ? '0 이상의 금액을 숫자로 입력해 주세요. (소수점 넷째 자리까지)' : '')
+}
+// A custom message keeps the field invalid, so drop it as soon as the value changes.
+watch(money, () => moneyInput.value?.setCustomValidity(''), { flush: 'sync' })
 function edit(row = null) {
   editing.value = row?.id ?? null
   original.value = row?.currency_code || currency.value
@@ -198,6 +205,9 @@ watch(() => route.params.id, () => {
         <span class="btn btn-outline-secondary"
           ><AppIcon name="coins" />통화 : {{ currency }}</span
         >
+        <RouterLink v-if="trip" class="btn btn-outline-secondary" :to="{ name: 'trip-edit', params: { id: trip.id } }">
+          {{ trip.budget == null ? '예산 설정' : '예산 수정' }}
+        </RouterLink>
       </header>
       <ApiNotice :loading="loading" :error="error" @retry="load" />
       <div class="stats-grid">
@@ -397,7 +407,9 @@ watch(() => route.params.id, () => {
                 <option v-for="c in codes" :key="c.code" :value="c.code">{{ c.code }} · {{ c.name }}</option>
               </select></label>
             <label>금액 ({{ original }})<input
+                ref="moneyInput"
                 v-model="money"
+                @invalid="explainAmount"
                 type="text"
                 inputmode="decimal"
                 pattern="[0-9]+([.][0-9]{1,4})?"

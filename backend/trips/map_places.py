@@ -1,4 +1,4 @@
-"""Resolve saved itinerary names for a request-only Google map display."""
+"""Resolve a saved domestic itinerary to a catalog or Kakao place for a request-only map display."""
 import os
 import re
 
@@ -8,22 +8,12 @@ from rest_framework.response import Response
 from assistant.chat import redact_private_text
 from destinations.catalog import catalog_queryset, public_place
 from destinations.standards import fingerprint
-from integrations.adapters.overseas.places import GooglePlacesAdapter, PlaceQuery
-from integrations.place_previews import preview, search_error
-from integrations.policies import DataUse, ProviderPolicy
+from integrations.adapters.domestic.kakao_local import KAKAO_LOCAL_POLICY, KakaoLocalAdapter, LocalSearchQuery
+from integrations.place_previews import search_error
+from integrations.policies import DataUse
 
-from .external_places import PrivateExternalPlaceView, lookup_error
+from .external_places import PrivateExternalPlaceView
 from .versioning import PlanConflict
-
-
-# Map display is separate from generic Places search, registration and AI export.
-MAP_PLACE_POLICY = ProviderPolicy(display_fields=frozenset({
-    "name", "address", "coordinate", "provider", "map_url", "attributions",
-}))
-
-
-class GoogleItineraryMapAdapter(GooglePlacesAdapter):
-    countries = frozenset({"KR"})
 
 
 def name_key(text):
@@ -51,6 +41,13 @@ def city_matches(city, location):
     return bool(wanted) and wanted.issubset(actual)
 
 
+def lookup_error(result):
+    code = result.error.code
+    status = {"AUTH_ERROR": 503, "RATE_LIMITED": 429, "UPSTREAM_TIMEOUT": 504}.get(code, 502)
+    return search_error("KAKAO_LOCAL", status, code, "카카오 장소 위치를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+                        "KAKAO_REST_API_KEY" if code == "AUTH_ERROR" else None)
+
+
 class ItineraryMapPlaceView(PrivateExternalPlaceView):
     http_method_names = ["get", "head", "options"]
 
@@ -67,46 +64,45 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
         catalog = catalog_queryset(request.user).filter(city_id=city.pk)
         if item.destination_id:
             matches = list(catalog.filter(pk=item.destination_id))
+        elif item.kakao_place_id:
+            matches = []  # The saved place decides; a same-named catalog row may be somewhere else.
         else:
             matches = [p for p in catalog.exclude(latitude=None).exclude(longitude=None)
                        if name_key(p.name) == name_key(item.title)]
         if matches:
             rows = [public_place(place) for place in matches]
             return Response({"source": "DB", "results": rows, "auto_select": 0 if len(rows) == 1 else None})
-        if item.destination_id or item.google_place_id:
+        # A name alone never picks a place: it may not be on the map at all.
+        if item.destination_id or item.google_place_id or not item.kakao_place_id:
             return Response(empty)
 
         query = f"{city.name_ko} {redact_private_text(item.title.strip())}"
         if len(item.title.strip()) < 2 or len(query) > 200:
             return Response(empty)
-        if not MAP_PLACE_POLICY.allows("coordinate", DataUse.DISPLAY):
-            return search_error("GOOGLE_PLACES", 503, "MAP_DISPLAY_DISABLED", "지금은 장소 위치를 표시할 수 없어요.")
-        before = (trip.plan_version, item.title, item.city_id, item.destination_id, item.google_place_id, item.status)
-        result = GoogleItineraryMapAdapter(os.environ.get("GOOGLE_MAPS_SERVER_KEY")).fetch(
-            PlaceQuery("KR", text=query, limit=5),
-        )
+        if not KAKAO_LOCAL_POLICY.allows("coordinate", DataUse.DISPLAY):
+            return search_error("KAKAO_LOCAL", 503, "MAP_DISPLAY_DISABLED", "지금은 장소 위치를 표시할 수 없어요.")
+        before = (trip.plan_version, item.title, item.city_id, item.destination_id, item.google_place_id,
+                  item.kakao_place_id, item.status)
+        # Kakao has no lookup by ID, so search by name and keep only the saved place.
+        result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(query, size=15))
         latest_trip = self.get_trip()
         latest = get_object_or_404(latest_trip.itineraries, pk=pk)
         if before != (latest_trip.plan_version, latest.title, latest.city_id,
-                       latest.destination_id, latest.google_place_id, latest.status):
+                       latest.destination_id, latest.google_place_id, latest.kakao_place_id, latest.status):
             raise PlanConflict()
         if not result.ok:
             return lookup_error(result)
         rows = []
-        for place in result.data:
-            location = place.location
-            if location.coordinate is None:
+        for location in result.data:
+            if location.coordinate is None or location.external_id != item.kakao_place_id:
                 continue
-            row = preview(place, "GOOGLE_PLACES", MAP_PLACE_POLICY)
-            # The map-only policy has no persistence permissions. Never return registration actions.
-            rows.append({key: row[key] for key in ("name", "address", "map_url", "attributions")
-                         if key in row} | {
+            url = f"https://place.map.kakao.com/{location.external_id}"
+            rows.append({
+                "name": location.name, "address": location.address, "map_url": url, "attributions": [],
                 "latitude": location.coordinate.latitude, "longitude": location.coordinate.longitude,
-                "attribution": "Google Maps", "source_url": row.get("map_url", ""),
-                "name_matches": name_key(location.name) == name_key(item.title),
-                "city_matches": city_matches(city, location),
+                "attribution": "카카오맵", "source_url": url,
             })
-        automatic = len(rows) == 1 and rows[0]["name_matches"] and rows[0]["city_matches"]
-        return Response({"source": "GOOGLE_PLACES", "results": rows,
-                         "auto_select": 0 if automatic else None,
+        rows = rows[:1]
+        return Response({"source": "KAKAO_LOCAL", "results": rows,
+                         "auto_select": 0 if rows else None,
                          "fetched_at": result.fetched_at.isoformat()})

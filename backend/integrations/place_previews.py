@@ -27,7 +27,7 @@ def preview(place, provider, policy):
         values["attributions"] = [row.model_dump() for row in place.attributions]
     registration = provider == "GOOGLE_PLACES" and policy.allows("external_id", DataUse.PERSIST)
     reference = {"google_place_id": place.external_id} if registration else {
-        "registration_unavailable_reason": "현재 데이터 정책상 카카오 장소 ID와 상세 정보는 저장할 수 없어요."
+        "registration_unavailable_reason": "카카오 장소는 직접 일정 작성의 장소 검색에서 연결해 주세요."
     }
     return {"source": provider, "selectable": registration, **reference, **{
         key: value for key, value in values.items() if policy.allows(key, DataUse.DISPLAY)

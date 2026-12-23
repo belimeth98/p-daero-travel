@@ -12,6 +12,7 @@ from integrations.place_previews import preview, search_error
 from integrations.policies import DataUse
 from transport.segments import invalidate_segments
 
+from . import place_lookup
 from .itineraries import ItinerarySerializer
 from .versioning import OwnedTripView, PlanConflict, PlanVersionSerializer, change_plan
 
@@ -76,6 +77,25 @@ class PrivateExternalPlaceView(OwnedTripView):
         response = super().finalize_response(*args, **kwargs)
         add_never_cache_headers(response)
         return response
+
+
+class PlaceLookupInput(serializers.Serializer):
+    city_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    query = serializers.CharField(min_length=2, max_length=120)
+
+
+class PlaceLookupView(PrivateExternalPlaceView):
+    """Live results for the manual itinerary form; nothing is stored."""
+    def post(self, request, tid):
+        trip = self.get_trip()
+        form = PlaceLookupInput(data=request.data)
+        form.is_valid(raise_exception=True)
+        city = place_lookup.lookup_city(trip, form.validated_data["city_id"])
+        provider, result = place_lookup.search(city, form.validated_data["query"])
+        failed = place_lookup.failure(provider, result)
+        if failed is not None:
+            return failed
+        return Response({"source": provider, "results": place_lookup.projections(provider, result)})
 
 
 class ExternalPlaceItineraryView(PrivateExternalPlaceView):
