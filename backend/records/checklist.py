@@ -12,7 +12,7 @@ from integrations.adapters.domestic.common import AdapterFailure
 from integrations.adapters.shared.chat import ChatProviderNotConfigured, GmsResponsesAdapter
 from trips.models import Trip
 from .models import ChecklistItem
-from .packing import SEASON_ITEMS, SEASON_NAMES, activity_labels, season_for, similar_key
+from .packing import SEASON_ITEMS, SEASON_NAMES, activity_labels, season_for, similar_keys
 from .views import PrivateView
 
 
@@ -106,14 +106,14 @@ class BulkAdd(PrivateView):
         form.is_valid(raise_exception=True)
         created, duplicates = [], []
         order = next_order(trip)
-        taken = {similar_key(label) for label in trip.checklist.values_list("label", flat=True)}
+        taken = set().union(*(similar_keys(label) for label in trip.checklist.values_list("label", flat=True)))
         for row in form.validated_data["items"]:
             row.setdefault("sort_order", order)
-            if similar_key(row["label"]) in taken:
+            if similar_keys(row["label"]) <= taken:
                 # '신분증'과 '여권 대신 신분증'처럼 뜻이 같은 항목은 중복으로 본다.
                 duplicates.append(row["label"])
                 continue
-            taken.add(similar_key(row["label"]))
+            taken |= similar_keys(row["label"])
             item, added = trip.checklist.get_or_create(normalized=ChecklistItem.key(row["label"]), defaults=row)
             if added:
                 created.append(item)
@@ -170,13 +170,13 @@ class Recommendations(PrivateView):
         ai = ai_labels({"days": trip.duration_days, "countries": countries, "activities": activities,
                         **({"season": SEASON_NAMES[season]} if season else {})}) if form.validated_data["use_ai"] else []
         # 이미 목록에 있는 항목과 뜻이 같은 항목은 제안하지 않는다(정확히 같은 글자가 아니어도).
-        seen = {similar_key(label) for label in trip.checklist.values_list("label", flat=True)}
+        seen = set().union(*(similar_keys(label) for label in trip.checklist.values_list("label", flat=True)))
         items = []
         for source, labels in (("BASIC", basic), ("AI", ai)):
             for label in labels:
-                key = similar_key(label)
-                if key not in seen:
+                keys = similar_keys(label)
+                if not keys <= seen:
                     items.append({"label": label, "source": source})
-                    seen.add(key)
+                    seen |= keys
         return Response({"items": items, "ai_available": bool(ai), "international": bool(abroad),
                          "season": SEASON_NAMES.get(season), "notes": notes})

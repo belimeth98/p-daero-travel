@@ -1,11 +1,23 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import normalCat from '../assets/illustrations/top-button-normal.png'
 import hoverCat from '../assets/illustrations/top-button-hover.png'
 import clickCat from '../assets/illustrations/top-button-click.png'
+import peekCat from '../assets/illustrations/top-button-peek.webp'
 
 const isClicked = ref(false)
 let clickTimer
+
+const SHOW_AFTER = 300
+const isVisible = ref(false)
+function updateVisibility() {
+  isVisible.value = window.scrollY >= SHOW_AFTER
+}
+onMounted(() => {
+  updateVisibility()
+  window.addEventListener('scroll', updateVisibility, { passive: true })
+})
+onBeforeUnmount(() => window.removeEventListener('scroll', updateVisibility))
 
 onBeforeUnmount(() => window.clearTimeout(clickTimer))
 
@@ -21,10 +33,21 @@ function scrollToTop() {
 </script>
 
 <template>
+  <!-- Decoration only: it peeks in until the top button takes its place. -->
+  <img
+    class="peek-cat"
+    :class="{ 'is-hidden': isVisible }"
+    :src="peekCat"
+    width="336"
+    height="317"
+    alt=""
+    aria-hidden="true"
+    draggable="false"
+  />
   <button
     type="button"
     class="back-to-top"
-    :class="{ 'is-clicked': isClicked }"
+    :class="{ 'is-clicked': isClicked, 'is-visible': isVisible }"
     aria-label="맨 위로 이동"
     title="맨 위로 이동"
     @click="scrollToTop"
@@ -43,13 +66,29 @@ function scrollToTop() {
 </template>
 
 <style scoped>
+.peek-cat {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: 0;
+  z-index: 40;
+  width: 64px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 200ms ease;
+}
+
+.peek-cat.is-hidden {
+  opacity: 0;
+}
+
 .back-to-top {
   position: fixed;
-  right: calc(30px + env(safe-area-inset-right, 0px));
-  bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
-  width: 120px;
-  height: 120px;
+  width: 112px;
+  height: 112px;
   display: grid;
   padding: 0;
   border: 0;
@@ -57,6 +96,16 @@ function scrollToTop() {
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* visibility keeps the hidden button out of clicks and keyboard focus. */
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
+}
+
+.back-to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms ease;
 }
 
 .back-to-top svg {
@@ -107,13 +156,23 @@ function scrollToTop() {
 }
 
 @media (max-width: 575px) {
+  .peek-cat {
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    width: 48px;
+  }
+
   .back-to-top {
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     width: 88px;
     height: 88px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .peek-cat,
+  .back-to-top,
+  .back-to-top.is-visible,
   .back-to-top svg {
     transition: none;
   }

@@ -54,6 +54,14 @@ test('공개 화면과 복원된 로그인 상태에는 추가 인증 요청을 
   assert.equal(calls, 0)
 })
 
+test('로그인한 회원은 가입 화면 대신 홈으로 보낸다', async () => {
+  assert.deepEqual(await requireAccount({ path: '/signup' }, { account: { id: 1 } }), { name: 'home' })
+  assert.equal(await requireAccount({ path: '/signup' }, { account: null, restoreSession: async () => {} }), true)
+  assert.equal(await requireAccount({ path: '/signup' }, {
+    account: null, restoreSession: async () => { throw new Error('Network error') },
+  }), true)
+})
+
 test('세션 확인 실패 시 보호 화면 진입을 막고 로그인 화면에서 실패를 알린다', async () => {
   const result = await requireAccount({ path: '/mypage/security', query: {} }, {
     account: null, restoreSession: async () => { throw new Error('Network error') },

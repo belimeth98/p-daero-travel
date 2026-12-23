@@ -148,7 +148,8 @@ export function scheduleView(items, candidate, names = {}, changedIds = []) {
       added.push({
         key: `add-${index}`, day: change.day_index, order: change.sort_order, time: hhmm(change.start), change: 'ADD',
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
-        unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id,
+        unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id && !change.manual_place?.kakao_place_id,
+        kakaoPlaceId: change.manual_place?.kakao_place_id ?? null,
         cityId: change.manual_place?.city_id ?? null,
         googlePlaceId: change.manual_place?.google_place_id ?? null, destinationId: change.destination_id ?? null,
       })
@@ -271,7 +272,8 @@ export function draftRows(items, candidate, names = {}) {
       added.push({
         key: `add-${index}`, source: { index }, ...values, original: values, change: 'ADD', movable: true, removed: false,
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
-        unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id,
+        unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id && !change.manual_place?.kakao_place_id,
+        kakaoPlaceId: change.manual_place?.kakao_place_id ?? null,
         googlePlaceId: change.manual_place?.google_place_id ?? null,
         cityId: change.manual_place?.city_id ?? null, destinationId: change.destination_id ?? null,
       })

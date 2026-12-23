@@ -19,6 +19,7 @@ import {
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalNotes } from '../api/tripProposals.js'
 
 function draftPlaceLink(row) {
+  if (row.kakaoPlaceId) return `https://place.map.kakao.com/${row.kakaoPlaceId}`
   if (row.googlePlaceId && rowCountry(row) !== 'KR') return googlePlaceLink(row.title, row.googlePlaceId)
   return placeMapLink(row.title, rowCountry(row), rowCityName(row))
 }
@@ -359,6 +360,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   </li>
                 </ul>
                 <p v-else class="small text-secondary mb-2">‘여행 테마 선택’을 눌러 원하는 테마를 골라 주세요.</p>
+                <p v-if="conditions && selectedThemes" class="small text-secondary mb-2">대화에 나온 표현(예: 야경 → 사진·풍경)에 맞는 테마는 자동으로 선택돼요. 원하지 않으면 ×로 빼 주세요.</p>
                 <section v-if="conditions" class="consult-themes" aria-labelledby="consult-themes-title">
                   <h4 id="consult-themes-title">
                     <button type="button" class="consult-themes-toggle" :aria-expanded="themesOpen" aria-controls="consult-themes-body" @click="themesOpen = !themesOpen">
@@ -490,7 +492,7 @@ watch(() => props.trip.id, load, { immediate: true })
                 <button v-if="editing && row.movable && !row.removed" type="button" class="consult-time consult-time-btn" :aria-expanded="editingKey === row.key" :aria-label="`${row.title} 시간과 일차 바꾸기`" :disabled="locked" @click="toggleTime(row)">{{ row.time || '시간 미정' }}</button>
                 <time v-else class="consult-time">{{ row.time || '시간 미정' }}</time>
                 <span class="consult-title">
-                  <a v-if="row.googlePlaceId" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer">{{ row.title }}</a>
+                  <a v-if="row.googlePlaceId || row.kakaoPlaceId" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer">{{ row.title }}</a>
                   <PlaceMention v-else-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" :country-code="rowCountry(row)" :city-name="rowCityName(row)" />
                   <template v-else>{{ row.title }}</template>
                   <span v-if="row.change" class="visually-hidden"> — </span><em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
@@ -499,6 +501,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
                   <small v-if="row.googlePlaceId" class="d-block text-secondary">Google Maps 장소 연결 · 운영시간 미확인</small>
+                  <small v-if="row.kakaoPlaceId" class="d-block text-secondary">카카오맵 장소 연결 · 운영시간 미확인</small>
                   <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">{{ placeMapLabel(rowCountry(row)) }}에서 장소 확인 ↗</a>
                 </span>
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">

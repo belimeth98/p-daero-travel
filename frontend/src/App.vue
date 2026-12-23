@@ -85,15 +85,20 @@ async function placeUnderline() {
   }
   const box = active.getBoundingClientRect()
   const menu = headerMenu.value.getBoundingClientRect()
-  underline.value = { opacity: 1, width: `${box.width - 24}px`, transform: `translateX(${box.left - menu.left + 12}px)` }
+  underline.value = { ...(underline.value.width ? {} : { transition: 'none' }), opacity: 1, width: `${box.width - 24}px`, transform: `translateX(${box.left - menu.left + 12}px)` }
 }
 watch(() => route.fullPath, placeUnderline)
+const menuSize = new ResizeObserver(placeUnderline)
 onMounted(() => {
   placeUnderline()
   document.fonts?.ready.then(placeUnderline)
   window.addEventListener('resize', placeUnderline)
+  menuSize.observe(headerMenu.value)
 })
-onBeforeUnmount(() => window.removeEventListener('resize', placeUnderline))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', placeUnderline)
+  menuSize.disconnect()
+})
 </script>
 <template>
   <SceneFilters />

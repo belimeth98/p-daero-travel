@@ -1,10 +1,11 @@
 <script setup>
 import SceneBanner from '../components/scenes/SceneBanner.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ApiNotice from '../components/ApiNotice.vue'
+import { api } from '../api/client.js'
 import { allRows, serviceMessage } from '../api/viewHelpers'
 import { tripError, tripPlaceEntry, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -26,8 +27,22 @@ const tabs = [
 ]
 const query = computed(() => search.value.trim().toLocaleLowerCase('ko-KR'))
 const destinationQuery = computed(() => tripPlaceEntry(route.query))
+const placeCountry = ref('')
+watch(() => destinationQuery.value.destination, async (destination) => {
+  placeCountry.value = ''
+  if (!destination) return
+  try {
+    const { data } = await api.get(`destinations/${destination}/`)
+    if (destinationQuery.value.destination === destination) placeCountry.value = data.country_code ?? ''
+  } catch {
+    // Every trip stays selectable; the trip page reports an unavailable place.
+  }
+}, { immediate: true })
+const selectable = computed(() => placeCountry.value
+  ? trips.value.filter((t) => t.cities.some((visit) => visit.country_code === placeCountry.value))
+  : trips.value)
 const filtered = computed(() =>
-  trips.value.filter(
+  selectable.value.filter(
     (t) =>
       (status.value === 'ALL' || t.status === status.value) &&
       [t.title, ...t.cities.map((visit) => visit.name_ko)].some((name) =>
@@ -111,7 +126,7 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
         </div>
         <SceneBanner variant="trips" />
       </header>
-      <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.</p>
+      <p v-if="destinationQuery.destination" class="notice-panel">이 관광지를 추가할 여행을 선택해 주세요.<template v-if="selectable.length < trips.length"> 다른 나라 여행은 목록에서 뺐어요.</template></p>
       <p v-if="destinationQuery.place_entry === 'manual'" class="notice-panel" role="status">
         <span><strong v-if="destinationQuery.place_title">{{ destinationQuery.place_title }}</strong>{{ destinationQuery.place_title ? ' 장소를' : '장소를' }} 직접 입력할 여행을 선택해 주세요. 저장 전에는 일정이 바뀌지 않아요.</span>
       </p>
@@ -128,7 +143,7 @@ const routeProgress = (trip) => ({ COMPLETED: '100%', IN_PROGRESS: '50%' })[trip
         >
           {{ label }}
           {{
-            trips.filter((t) => value === 'ALL' || t.status === value).length
+            selectable.filter((t) => value === 'ALL' || t.status === value).length
           }}
         </button>
       </div>
