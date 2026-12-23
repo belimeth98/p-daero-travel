@@ -7,6 +7,7 @@ import BrandLogo from './components/BrandLogo.vue'
 import BackToTop from './components/BackToTop.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import IntroLoader from './components/IntroLoader.vue'
+import MemberAvatar from './components/MemberAvatar.vue'
 import SceneFilters from './components/scenes/SceneFilters.vue'
 import { useAuthStore } from './stores/auth.js'
 const auth = useAuthStore()
@@ -154,7 +155,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', placeUnderline))
           ><AppIcon name="search" :size="27" /></RouterLink
         ><span class="header-divider"></span
         ><template v-if="auth.account"
-          ><span class="account-name">{{ auth.account.nickname }}님</span
+          ><MemberAvatar :src="auth.account.avatar_url" :size="32" /><span class="account-name">{{ auth.account.nickname }}님</span
           ><button
             class="btn btn-outline-secondary"
             :disabled="signingOut"

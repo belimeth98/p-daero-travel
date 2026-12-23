@@ -1,4 +1,5 @@
 <script setup>
+import { modeLabels, unifiedMode } from '../api/transport.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ApiNotice from './ApiNotice.vue'
@@ -32,8 +33,7 @@ const groups = [
     name: 'preferred_modes',
     label: '선호하는 교통수단',
     options: {
-      WALK: '도보', CAR: '자동차', RAIL: '철도', BUS: '버스', SUBWAY: '지하철',
-      TRAM: '트램', TRANSIT: '대중교통', TAXI: '택시', FLIGHT: '항공', OTHER: '기타',
+      ...modeLabels,
     },
   },
 ]
@@ -68,6 +68,11 @@ const changes = computed(() => {
 })
 const hasChanges = computed(() => Object.keys(changes.value).length > 0)
 
+// Show a saved rail, bus, subway or tram preference as 대중교통.
+function unifyModes(data) {
+  return { ...data, preferred_modes: [...new Set(data.preferred_modes.map(unifiedMode))] }
+}
+
 function resetDraft() {
   for (const { name } of editable) {
     const value = profile.value[name]
@@ -89,7 +94,7 @@ async function load() {
     ])
     currencies.value = currencyList
     countries.value = countryList
-    profile.value = data
+    profile.value = unifyModes(data)
     resetDraft()
   } catch (error) {
     if (error.response?.status === 401) emit('session-expired')
@@ -108,7 +113,7 @@ async function save() {
   saved.value = ''
   try {
     const { data } = await updateTravelProfile(changes.value)
-    profile.value = data
+    profile.value = unifyModes(data)
     resetDraft()
     saved.value = '여행 설정을 저장했어요.'
   } catch (error) {

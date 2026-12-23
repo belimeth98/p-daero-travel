@@ -2,6 +2,7 @@
 import { nextTick, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { checkNickname, checkUsername } from '../api/accounts.js'
 import { useAuthStore } from '../stores/auth.js'
 
 const fields = [
@@ -21,6 +22,45 @@ const fieldErrors = ref({})
 const errorMessage = ref('')
 const createdAccount = ref(null)
 const pending = ref(false)
+
+// Fields that can be checked for duplicates before signing up.
+const duplicateChecks = {
+  username: { request: checkUsername, label: '아이디', available: '사용할 수 있는 아이디예요.', taken: '이미 사용 중인 아이디예요.' },
+  nickname: { request: checkNickname, label: '닉네임', available: '사용할 수 있는 닉네임이에요.', taken: '이미 사용 중인 닉네임이에요.' },
+}
+const checkState = reactive({ username: '', nickname: '' }) // '', 'checking', 'available'
+
+// A result belongs to the text that was checked.
+for (const name of Object.keys(duplicateChecks)) {
+  watch(() => form[name], () => {
+    checkState[name] = ''
+    delete fieldErrors.value[name]
+  })
+}
+
+async function checkDuplicate(name) {
+  const { request, label, taken } = duplicateChecks[name]
+  const value = form[name].trim()
+  delete fieldErrors.value[name]
+  if (!value) return
+
+  checkState[name] = 'checking'
+  const stale = () => form[name].trim() !== value
+  try {
+    const { data } = await request(value)
+    if (stale()) return
+    checkState[name] = data.available ? 'available' : ''
+    if (!data.available) fieldErrors.value[name] = [taken]
+  } catch (error) {
+    if (stale()) return
+    checkState[name] = ''
+    const status = error.response?.status
+    fieldErrors.value[name] = error.response?.data?.error?.fields?.[name]
+      ?? [status === 429
+        ? '확인 요청이 많아요. 잠시 후 다시 시도해 주세요.'
+        : `${label} 중복 확인을 하지 못했어요. 잠시 후 다시 시도해 주세요.`]
+  }
+}
 
 function validatePasswordConfirmation() {
   const message = !form.passwordConfirm
@@ -43,6 +83,8 @@ async function submitSignup() {
 
   fieldErrors.value = {}
   errorMessage.value = ''
+  checkState.username = ''
+  checkState.nickname = ''
 
   if (!validatePasswordConfirmation()) {
     await nextTick()
@@ -94,6 +136,7 @@ async function submitSignup() {
             {{ field.label }}
             <span v-if="field.optional" class="auth-hint">선택</span>
           </label>
+          <div :class="{ 'd-flex gap-2': duplicateChecks[field.name] }">
           <input
             :id="field.name"
             v-model="form[field.name]"
@@ -112,13 +155,27 @@ async function submitSignup() {
               fieldErrors[field.name] ? field.name + '-error' : '',
             ].filter(Boolean).join(' ') || undefined"
           />
+          <button
+            v-if="duplicateChecks[field.name]"
+            type="button"
+            class="btn btn-guide-outline flex-shrink-0"
+            :aria-label="`${field.label} 중복확인`"
+            :disabled="pending || Boolean(createdAccount) || checkState[field.name] === 'checking' || !form[field.name].trim()"
+            @click="checkDuplicate(field.name)"
+          >
+            {{ checkState[field.name] === 'checking' ? '확인 중…' : '중복확인' }}
+          </button>
+          </div>
+          <p v-if="duplicateChecks[field.name]" class="text-success small mt-1 mb-0" role="status">
+            {{ checkState[field.name] === 'available' ? duplicateChecks[field.name].available : '' }}
+          </p>
           <p v-if="field.name === 'password'" id="password-hint" class="auth-hint mt-1 mb-0">
             8자 이상을 입력해 주세요.
           </p>
           <ul
             v-if="fieldErrors[field.name]"
             :id="field.name + '-error'"
-            class="invalid-feedback list-unstyled mb-0"
+            class="invalid-feedback d-block list-unstyled mb-0"
           >
             <li v-for="message in fieldErrors[field.name]" :key="message">{{ message }}</li>
           </ul>

@@ -9,7 +9,7 @@ export function requiresAccount(route) {
 export function privateLoginReturn(input) {
   const path = input.next
   if (typeof path !== 'string') return null
-  if (/^\/trips(?:\/new|\/\d+(?:\/(?:edit|manage|visits|analysis|ai-proposals|checklist|share))?)?$/.test(path)) {
+  if (/^\/trips(?:\/new|\/\d+(?:\/(?:edit|manage|visits|expenses|analysis|ai-proposals|checklist|share))?)?$/.test(path)) {
     return { path, query: { ...tripDestinationQuery(input.destination), ...tripPhaseQuery(input.phase) } }
   }
   if (/^\/(?:mypage(?:\/(?:security|travel-settings))?|profile)$/.test(path)) {

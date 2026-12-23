@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 
 from django.core.files.base import ContentFile
 from django.urls import reverse
@@ -12,10 +13,18 @@ MAX_POST_IMAGES = 10
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
+def public_avatar_url(user):
+    return f"/api/v1/users/{user.pk}/avatar/?v={Path(user.avatar.name).stem}" if user.avatar else None
+
+
 class AuthoredSerializer(serializers.ModelSerializer):
     author_id = serializers.IntegerField(read_only=True)
     author_nickname = serializers.CharField(source="author.nickname", read_only=True)
+    author_avatar_url = serializers.SerializerMethodField()
     is_author = serializers.SerializerMethodField()
+
+    def get_author_avatar_url(self, obj):
+        return public_avatar_url(obj.author)
 
     def get_is_author(self, obj):
         return self.context["request"].user.pk == obj.author_id
@@ -83,7 +92,7 @@ class PostSerializer(AuthoredSerializer):
     class Meta:
         model = Post
         fields = ("id", "board_type", "title", "body", "visibility", "destination_id", "course_id",
-                  "author_id", "author_nickname", "is_author", "comment_count", "like_count", "liked", "images",
+                  "author_id", "author_nickname", "author_avatar_url", "is_author", "comment_count", "like_count", "liked", "images",
                   "created_at", "updated_at")
 
     def to_representation(self, instance):
@@ -117,7 +126,7 @@ class PostSerializer(AuthoredSerializer):
 class CommentSerializer(AuthoredSerializer):
     class Meta:
         model = Comment
-        fields = ("id", "body", "author_id", "author_nickname", "is_author", "created_at", "updated_at")
+        fields = ("id", "body", "author_id", "author_nickname", "author_avatar_url", "is_author", "created_at", "updated_at")
 
 
 class PostQuery(serializers.Serializer):

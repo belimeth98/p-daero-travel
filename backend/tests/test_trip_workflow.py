@@ -3,6 +3,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock, patch
 
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -18,6 +19,8 @@ from .transport_fixtures import route_option, successful, transport_stub
 from .test_trips import TripApiTestCase
 
 
+# These tests move the clock by days after logging in; login expiry is tested in test_session_expiry.
+@override_settings(SESSION_COOKIE_AGE=60 * 60 * 24 * 365)
 class TripWorkflowTests(TripApiTestCase):
     def setUp(self):
         super().setUp()

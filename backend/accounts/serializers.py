@@ -20,6 +20,31 @@ from .models import TravelProfile
 
 User = get_user_model()
 USERNAME_TAKEN = "이미 사용 중인 아이디예요."
+NICKNAME_TAKEN = "이미 사용 중인 닉네임이에요."
+
+
+def ensure_nickname_free(nickname, user=None):
+    """Case-insensitive, and deactivated accounts keep their name. Accounts that already share one keep it."""
+    others = User.objects.filter(nickname__iexact=nickname)
+    if user is not None:
+        if nickname == user.nickname:
+            return nickname
+        others = others.exclude(pk=user.pk)
+    if others.exists():
+        raise serializers.ValidationError(NICKNAME_TAKEN, code="unique")
+    return nickname
+
+
+def ensure_username_free(value):
+    username = User.normalize_username(value)
+    try:
+        User._meta.get_field("username").run_validators(username)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(exc.messages) from exc
+
+    if User.objects.filter(username=username).exists():
+        raise serializers.ValidationError(USERNAME_TAKEN, code="unique")
+    return username
 
 
 class SignupSerializer(serializers.ModelSerializer):
@@ -35,15 +60,10 @@ class SignupSerializer(serializers.ModelSerializer):
         }
 
     def validate_username(self, value):
-        username = User.normalize_username(value)
-        try:
-            User._meta.get_field("username").run_validators(username)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages) from exc
+        return ensure_username_free(value)
 
-        if User.objects.filter(username=username).exists():
-            raise serializers.ValidationError(USERNAME_TAKEN, code="unique")
-        return username
+    def validate_nickname(self, value):
+        return ensure_nickname_free(value)
 
     def validate(self, attrs):
         user = User(username=attrs["username"], nickname=attrs["nickname"], email=attrs.get("email", ""))
@@ -62,6 +82,26 @@ class SignupSerializer(serializers.ModelSerializer):
             if User.objects.filter(username=validated_data["username"]).exists():
                 raise serializers.ValidationError({"username": [USERNAME_TAKEN]}, code="unique") from exc
             raise
+
+
+class NicknameCheckSerializer(serializers.Serializer):
+    nickname = serializers.CharField(max_length=User._meta.get_field("nickname").max_length)
+
+
+class UsernameCheckSerializer(serializers.Serializer):
+    username = serializers.CharField()
+
+    def validate_username(self, value):
+        """A taken name is an answer, not an input error; a malformed one is still rejected."""
+        try:
+            ensure_username_free(value)
+        except serializers.ValidationError as exc:
+            if exc.get_codes() != ["unique"]:
+                raise
+            self.available = False
+        else:
+            self.available = True
+        return value
 
 
 class LoginSerializer(serializers.Serializer):
@@ -97,6 +137,9 @@ class MyAccountSerializer(RejectDisallowedFieldsMixin, serializers.ModelSerializ
             return None
         version = Path(user.avatar.name).stem
         return f"{reverse('accounts:avatar')}?v={version}"
+
+    def validate_nickname(self, value):
+        return ensure_nickname_free(value, self.instance)
 
     def update(self, instance, validated_data):
         for field, value in validated_data.items():

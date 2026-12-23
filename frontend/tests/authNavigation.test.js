@@ -34,7 +34,7 @@ test('마이페이지 내 활동과 찜 목록의 페이지 조건으로 로그�
     { name: 'login', query: { next: '/mypage', tab: 'followers', page: '2' } })
   assert.deepEqual(privateLoginTarget({ path: '/favorites', query: { page: '3', user_id: '2' } }),
     { name: 'login', query: { next: '/favorites', page: '3' } })
-  for (const path of ['/trips/5/checklist', '/trips/5/share', '/mypage/security', '/profile']) {
+  for (const path of ['/trips/5/expenses', '/trips/5/checklist', '/trips/5/share', '/mypage/security', '/profile']) {
     assert.equal(privateLoginReturn({ next: path }).path, path)
   }
 })

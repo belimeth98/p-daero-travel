@@ -1,6 +1,4 @@
 """Public profile projection, member-only relationship lists and idempotent actions."""
-from pathlib import Path
-
 from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef
 from django.http import FileResponse
@@ -14,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Follow, Post, PostLike
+from .serializers import public_avatar_url
 from .views import CommunityView
 
 User = get_user_model()
@@ -21,10 +20,6 @@ User = get_user_model()
 
 def member(pk):
     return get_object_or_404(User, pk=pk, is_active=True)
-
-
-def public_avatar_url(user):
-    return f"/api/v1/users/{user.pk}/avatar/?v={Path(user.avatar.name).stem}" if user.avatar else None
 
 
 class Profile(CommunityView, generics.GenericAPIView):

@@ -1,4 +1,6 @@
 <script setup>
+import { confirmAction } from '../api/confirm.js'
+import defaultAvatar from '../assets/default-avatar.webp'
 import SceneBanner from '../components/scenes/SceneBanner.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -22,7 +24,8 @@ const loadError = ref('')
 const counts = ref(null)
 
 const avatarUrl = computed(() => auth.account?.avatar_url)
-const avatarAction = computed(() => avatarUrl.value ? '프로필 사진 변경' : '프로필 사진 등록')
+// A photo is not replaced in place: it is deleted first, then a new one is registered.
+const avatarAction = computed(() => avatarUrl.value ? '프로필 사진 삭제' : '프로필 사진 등록')
 
 async function requireLogin() {
   if (route.name !== 'profile') return
@@ -88,6 +91,41 @@ async function submitAvatar(event) {
   }
 }
 
+async function removeAvatar() {
+  if (savingAvatar.value || !await confirmAction('프로필 사진을 삭제할까요?')) return
+
+  avatarError.value = ''
+  avatarMessage.value = ''
+  savingAvatar.value = true
+  try {
+    await auth.removeAvatar()
+    unavailableAvatarUrl.value = ''
+    avatarMessage.value = '프로필 사진을 삭제했어요.'
+  } catch (error) {
+    const status = error.response?.status
+
+    if (status === 401 && !auth.account) {
+      await requireLogin()
+      return
+    }
+
+    if (status === 409) {
+      await auth.restoreSession().catch(() => {})
+      if (!auth.account) {
+        await requireLogin()
+        return
+      }
+      avatarError.value = '다른 곳에서 프로필 사진이 변경됐어요. 다시 시도해 주세요.'
+    } else {
+      avatarError.value = error.response?.data?.error?.code === 'CSRF_FAILED'
+        ? '사진 삭제 요청이 만료됐어요. 다시 시도해 주세요.'
+        : '프로필 사진을 삭제하지 못했어요. 다시 시도해 주세요.'
+    }
+  } finally {
+    savingAvatar.value = false
+  }
+}
+
 onMounted(loadProfile)
 </script>
 
@@ -117,19 +155,20 @@ onMounted(loadProfile)
                 alt="프로필 사진"
                 @error="unavailableAvatarUrl = $event.currentTarget.getAttribute('src')"
               />
-              <span v-else class="profile-icon profile-icon-person" aria-hidden="true"></span>
+              <img v-else :src="defaultAvatar" alt="" />
             </span>
             <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden @change="submitAvatar" />
             <button
               class="profile-avatar-button"
+              :class="{ 'is-delete': avatarUrl }"
               type="button"
               :aria-label="avatarAction"
               :title="avatarAction"
-              aria-describedby="profile-avatar-formats"
+              :aria-describedby="avatarUrl ? undefined : 'profile-avatar-formats'"
               :disabled="savingAvatar"
-              @click="avatarInput?.click()"
+              @click="avatarUrl ? removeAvatar() : avatarInput?.click()"
             >
-              <AppIcon name="camera" :size="22" />
+              <AppIcon :name="avatarUrl ? 'trash' : 'camera'" :size="22" />
             </button>
             <span id="profile-avatar-formats" class="visually-hidden">JPEG, PNG 또는 WebP 정지 이미지, 최대 5 MiB</span>
           </div>
@@ -139,7 +178,7 @@ onMounted(loadProfile)
             <p v-if="counts" class="mb-0 mt-1">팔로워 {{ counts.follower_count }}명 · 팔로잉 {{ counts.following_count }}명</p>
             <p v-if="avatarError" class="small text-danger mt-2" role="alert">{{ avatarError }}</p>
             <p v-else-if="savingAvatar || avatarMessage" class="small mt-2" role="status">
-              {{ savingAvatar ? '프로필 사진을 저장하고 있어요…' : avatarMessage }}
+              {{ savingAvatar ? '프로필 사진을 처리하고 있어요…' : avatarMessage }}
             </p>
           </div>
           <RouterLink class="btn btn-guide-outline profile-edit" :to="{ name: 'account-security' }">

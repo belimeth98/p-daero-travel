@@ -1,11 +1,12 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AccountDeactivationDialog from '../components/AccountDeactivationDialog.vue'
 import MyPageLayout from '../components/MyPageLayout.vue'
 
 import { useAuthStore } from '../stores/auth.js'
+import { checkNickname } from '../api/accounts.js'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -44,10 +45,41 @@ const changes = computed(() => {
 })
 const hasChanges = computed(() => Object.keys(changes.value).length > 0)
 
+const nicknameCheck = ref('') // '', 'checking', 'available'
+const nicknameChanged = computed(() => !!draft.nickname.trim() && draft.nickname.trim() !== auth.account?.nickname)
+
+// A result belongs to the text that was checked.
+watch(() => draft.nickname, () => {
+  nicknameCheck.value = ''
+  delete fieldErrors.value.nickname
+})
+
+async function checkDuplicate() {
+  if (!nicknameChanged.value || nicknameCheck.value === 'checking') return
+  const value = draft.nickname.trim()
+  const stale = () => draft.nickname.trim() !== value
+  delete fieldErrors.value.nickname
+  nicknameCheck.value = 'checking'
+  try {
+    const { data } = await checkNickname(value)
+    if (stale()) return
+    nicknameCheck.value = data.available ? 'available' : ''
+    if (!data.available) fieldErrors.value.nickname = ['이미 사용 중인 닉네임이에요.']
+  } catch (error) {
+    if (stale()) return
+    nicknameCheck.value = ''
+    fieldErrors.value.nickname = error.response?.data?.error?.fields?.nickname
+      ?? [error.response?.status === 429
+        ? '확인 요청이 많아요. 잠시 후 다시 시도해 주세요.'
+        : '닉네임 중복 확인을 하지 못했어요. 잠시 후 다시 시도해 주세요.']
+  }
+}
+
 function resetDraft() {
   draft.nickname = auth.account.nickname
   draft.email = auth.account.email
   editingEmail.value = false
+  nicknameCheck.value = ''
   fieldErrors.value = {}
   saveError.value = ''
   saveMessage.value = ''
@@ -130,6 +162,7 @@ async function submitChanges() {
   if (saving.value || !hasChanges.value) return
 
   saving.value = true
+  nicknameCheck.value = ''
   fieldErrors.value = {}
   saveError.value = ''
   saveMessage.value = ''
@@ -157,7 +190,6 @@ async function submitChanges() {
 }
 
 onMounted(loadProfile)
-onMounted(loadProfile)
 </script>
 
 <template>
@@ -183,6 +215,7 @@ onMounted(loadProfile)
           <div class="profile-field">
             <label for="profile-nickname">닉네임</label>
             <div>
+              <div class="d-flex gap-2">
               <input
                 id="profile-nickname"
                 ref="nicknameInput"
@@ -197,8 +230,21 @@ onMounted(loadProfile)
                 :aria-invalid="fieldErrors.nickname ? 'true' : undefined"
                 :aria-describedby="fieldErrors.nickname ? 'profile-nickname-error' : undefined"
               />
-              <p v-if="fieldErrors.nickname" id="profile-nickname-error" class="invalid-feedback">
+              <button
+                class="btn btn-guide-outline btn-sm flex-shrink-0"
+                type="button"
+                aria-label="닉네임 중복확인"
+                :disabled="saving || nicknameCheck === 'checking' || !nicknameChanged"
+                @click="checkDuplicate"
+              >
+                {{ nicknameCheck === 'checking' ? '확인 중…' : '중복확인' }}
+              </button>
+              </div>
+              <p v-if="fieldErrors.nickname" id="profile-nickname-error" class="invalid-feedback d-block" role="alert">
                 {{ fieldErrors.nickname[0] }}
+              </p>
+              <p v-else-if="nicknameCheck === 'available'" class="small text-success mb-0 mt-1" role="status">
+                사용할 수 있는 닉네임이에요.
               </p>
             </div>
           </div>

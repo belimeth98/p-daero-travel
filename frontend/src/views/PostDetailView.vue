@@ -14,6 +14,7 @@ import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
 import PostCarousel from '../components/PostCarousel.vue'
+import MemberAvatar from '../components/MemberAvatar.vue'
 import { confirmAction } from '../api/confirm'
 
 const route = useRoute()
@@ -153,7 +154,7 @@ function startEditing(comment) {
         <header class="mt-4">
           <h1>{{ item.title }}</h1>
           <p class="text-secondary">
-            <RouterLink :to="'/users/' + item.author_id">{{ item.author_nickname }}</RouterLink>
+            <MemberAvatar :src="item.author_avatar_url" :size="32" class="me-2 align-middle" /><RouterLink class="fw-bold" :to="'/users/' + item.author_id">{{ item.author_nickname }}</RouterLink>
             · {{ dateLabel(item.created_at) }}
           </p>
         </header>
@@ -217,7 +218,7 @@ function startEditing(comment) {
           class="reply"
         >
           <header class="d-flex gap-2 align-items-center flex-wrap">
-            <RouterLink :to="'/users/' + comment.author_id">{{ comment.author_nickname }}</RouterLink><small
+            <MemberAvatar :src="comment.author_avatar_url" :size="28" /><RouterLink class="fw-bold" :to="'/users/' + comment.author_id">{{ comment.author_nickname }}</RouterLink><small
               class="text-secondary"
               >{{ dateLabel(comment.created_at) }}</small
             >
