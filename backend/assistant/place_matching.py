@@ -1,6 +1,7 @@
 """Local name matching without choosing the first ambiguous substring."""
 import re
 import unicodedata
+from collections import defaultdict
 
 
 def key(value):
@@ -27,6 +28,26 @@ def same_name(name, query, city):
     return left == right or any(left == alias + right or alias + left == right for alias in city_aliases(city))
 
 
+def distinct_places(places, taken=()):
+    """Drop another catalog row of a sight: same city, address and name (city prefix aside).
+
+    Catalog sources can list one sight twice. Rows without an address are kept.
+    """
+    seen = defaultdict(list)
+    for place in taken:
+        seen[place.city_id, key(place.address)].append(place)
+    result = []
+    for place in places:
+        address = key(place.address)
+        if address:
+            rows = seen[place.city_id, address]
+            if any(same_name(place.name, other.name, place.city) for other in rows):
+                continue
+            rows.append(place)
+        result.append(place)
+    return result
+
+
 def place_elsewhere(rows, query, city_ids):
     """The one sight of this exact name, when it stands in a city outside the trip; otherwise None."""
     def named(place):
@@ -51,6 +72,7 @@ def find_catalog_place(rows, query, *, retained=None, partial=False):
             return previous
     exact = [place for place in places if any(same_name(name, query, place.city)
              for name in (place.name, place.name_local) if name)]
+    exact = distinct_places(exact)
     if exact:
         identities = {(place.city_id, key(place.name)) for place in exact}
         if len(identities) == 1:

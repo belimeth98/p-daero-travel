@@ -32,7 +32,7 @@ from .approval import EditsRejected, approve_proposal
 from .models import AIProposal
 from .proposal_views import EditInput, ProposalSerializer
 from .place_preview import same_place, short_city
-from .place_matching import city_aliases, find_catalog_place, key as place_key, place_elsewhere
+from .place_matching import city_aliases, distinct_places, find_catalog_place, key as place_key, place_elsewhere
 from .place_variety import LABELS, place_kind, repeated_type_preference
 from .overseas_places import OverseasResolver, PlaceResolutionFailure
 from .condition_matching import MENU_THEMES
@@ -732,6 +732,11 @@ def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), v
             continue
         if match is not None and match.pk in constraints.required_destination_ids:
             checks.append({**base, 'status': 'catalog'})
+            continue
+        # Another catalog row of a sight already saved or requested is not a second place.
+        if match is not None and not distinct_places(
+                [match], [row for row in rows if row.pk in scheduled or row.pk in constraints.required_destination_ids]):
+            checks.append({**base, 'status': 'exists'})
             continue
         # "해운대" already requested and resolved to "해운대해수욕장" is not a second place.
         if (match is None and place_key(name) in requested) or any(

@@ -1740,3 +1740,10 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 정책 차이: [API 데이터 이용 및 저장 정책](https://app.notion.com/p/432d8af2d4a2801a8578cfbe2b274ca2)은 Commons 사진과 Wikipedia 글을 기본 미저장으로 둔다. 파일·문서별 라이선스를 확인하는 조건으로 저장하도록 구현했으며, Notion 문서 갱신과 팀 공유가 남아 있다.
 - 공통 영향: DestinationContent 검증, 관광지 응답 필드, 상담 미리보기 응답이 바뀌었다. 마이그레이션은 없다. 기존 DB는 `loaddata fixtures/wikimedia_content.json`이 필요하다.
 - `sync_destination_content`의 내보내기는 TourAPI 콘텐츠만 담도록 고쳤다.
+
+## 2026-12-23 · AI 초안의 같은 장소 중복 수정 (TC-046)
+
+- 관광지 데이터에 같은 장소가 두 행(TourAPI "부산 송도해수욕장", 표준데이터 "송도해수욕장")으로 있어 초안에 둘 다 들어갔다. 도시·주소가 같고 이름이 도시명 접두어만 다르면 하나로 본다(`assistant/place_matching.py`의 `distinct_places`).
+- 초안 후보, 상담 추천 장소 추가, 상담 장소명 찾기에 적용했다. 모델·마이그레이션·DTO·API 계약과 DB 데이터는 바꾸지 않았다.
+- 백엔드 662건 통과(2건 건너뜀). 로컬 DB의 부산 후보에서 두 행 중 하나만 남는 것을 확인했다. 실제 AI 호출과 화면 재확인은 하지 않았다.
+- 브랜치 `feature/ai-draft-duplicate-place`.
