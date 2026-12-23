@@ -1741,6 +1741,13 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 공통 영향: DestinationContent 검증, 관광지 응답 필드, 상담 미리보기 응답이 바뀌었다. 마이그레이션은 없다. 기존 DB는 `loaddata fixtures/wikimedia_content.json`이 필요하다.
 - `sync_destination_content`의 내보내기는 TourAPI 콘텐츠만 담도록 고쳤다.
 
+## 2026-12-23 · 4차 전체 QA 테스트
+
+- `a65c627`(당시 `origin/master`와 동일)을 로컬 서버 웹 화면에서 테스트하고 [Notion 4차 전체 테스트 기록](https://app.notion.com/p/43fd8af2d4a281919e24c19efab5fdfb)에 남겼다. 테스트 중에는 코드·설정을 바꾸지 않았다.
+- 새 항목 TC-046~062: P1 1건(AI 초안의 같은 해수욕장 중복), P2 2건, P3 13건. 기존 TC-022(시간순 정렬)는 남아 있다.
+- 개발자 검증: Django check·마이그레이션 누락 없음, 백엔드 657건 통과(2건 건너뜀), 프론트 117건 통과, 빌드 성공.
+- 미테스트: 외부 API 지연·강제 실패, 지출 삭제 완료, 외부 지도·항공 검색 새 탭 결과, 실제 휴대 기기.
+
 ## 2026-12-23 · AI 초안의 같은 장소 중복 수정 (TC-046)
 
 - 관광지 데이터에 같은 장소가 두 행(TourAPI "부산 송도해수욕장", 표준데이터 "송도해수욕장")으로 있어 초안에 둘 다 들어갔다. 도시·주소가 같고 이름이 도시명 접두어만 다르면 하나로 본다(`assistant/place_matching.py`의 `distinct_places`).
