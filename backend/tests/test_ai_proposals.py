@@ -90,6 +90,27 @@ class ProposalGenerationTests(ProposalApiTestCase):
         provider.assert_called_once()
         self.assertTrue(response.data['candidates'])
 
+    def test_replan_drops_hours_already_gone_and_keeps_the_rest(self):
+        start = Trip.objects.get(pk=self.tid).start_date
+        response = self.propose([{"changes": [self.add(), self.add(sort_order=2, start="16:00", end="17:00")]}],
+                                request_type="REPLAN", constraints={"not_before": f"{start}T15:00:00+09:00"})
+        self.assertEqual(response.data["status"], "VALIDATED", response.data)
+        self.assertEqual([change["start"] for change in response.data["candidates"][0]["changes"]], ["16:00:00"])
+
+    def test_replan_with_only_past_hours_stays_rejected_with_the_reason(self):
+        start = Trip.objects.get(pk=self.tid).start_date
+        response = self.propose(request_type="REPLAN", constraints={"not_before": f"{start}T15:00:00+09:00"})
+        self.assertEqual(response.data["status"], "REJECTED", response.data)
+        self.assertEqual(response.data["candidates"][0]["issues"], ["BEFORE_ALLOWED_TIME"])
+
+    def test_replan_tells_the_model_the_earliest_local_start(self):
+        start = Trip.objects.get(pk=self.tid).start_date
+        with patch("assistant.proposals.request_reply", return_value='{"candidates":[]}') as provider:
+            self.client.post(self.url, {"request_type": "REPLAN", "expected_plan_version": 1,
+                                        "constraints": {"not_before": f"{start}T06:00:00Z"}}, format="json")
+        sent = json.loads(provider.call_args.args[0][1]["content"])
+        self.assertEqual(sent["earliest_start"], {"day_index": 1, "time": "15:00"})
+
     def test_invalid_ai_order_is_still_a_format_error_not_an_empty_draft(self):
         with patch('assistant.proposals.request_reply', return_value=json.dumps({'candidates': [
             {'changes': [self.add(sort_order=0)]}

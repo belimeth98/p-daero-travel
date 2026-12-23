@@ -34,7 +34,7 @@ P대로는 계획 짜기가 어렵고, 여행 중에 일정이 자주 바뀌는 
 | 기능 | 상태 | 비고 |
 | --- | --- | --- |
 | 회원가입·로그인·프로필·탈퇴 | 구현 | 세션+CSRF, 2시간 미사용 시 만료, 닉네임 중복 차단 |
-| 관광지 탐색·상세·찜·주변 장소 | 구현 | 국내 161개 도시·군, 해외 14개 도시, 장소 8,451곳 |
+| 관광지 탐색·상세·찜·주변 장소 | 구현 | 국내 161개 도시·군, 해외 14개 도시, 장소 8,525곳 |
 | 맞춤 추천 | 구현 | [D 참고](#d-추천-알고리즘) |
 | 여행·일정 관리, 일정 검증 | 구현 | 시간 겹침·이동시간·고정 일정 검사 |
 | AI 상담 → 일정 초안 → 승인·재조정 | 구현 | GMS 사용 |
@@ -198,7 +198,7 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json fixtures/wikimedia_content.json
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json fixtures/must_visit_100.json fixtures/wikimedia_content.json
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
@@ -215,12 +215,13 @@ npm.cmd run dev
 ### 데이터 출처와 이용 정책
 
 - 국내: 한국관광공사 TourAPI(공공누리 1·3유형 사진), 전국관광지·박물관미술관 표준데이터
+- 한국관광 100선 보강: 2025~2026 선정 100개 항목 중 빠져 있던 74곳 추가 ([보강 기록](docs/catalog-must-visit-100.md))
 - 해외: Wikidata(CC0), 한국어 위키백과(CC BY-SA 4.0), Wikimedia Commons(파일별 CC0·퍼블릭 도메인·CC BY·CC BY-SA)
 - 외부 데이터는 저장 허용이 확인된 필드만 저장합니다(기본 거부). 원본 응답과 API 키는 DB·로그·Git에 남기지 않습니다.
 
 ### 검증
 
-백엔드 테스트 654건 통과(2건 건너뜀), 프론트엔드 테스트 117건 통과, Vite 빌드 성공(2026-12-23). 일반 테스트는 합성 데이터를 사용합니다. 자세한 범위와 미확인 항목은 [검증 기록](docs/validation.md)에 있습니다.
+백엔드 테스트 657건 통과(2건 건너뜀), 프론트엔드 테스트 117건 통과, Vite 빌드 성공(2026-12-23). 일반 테스트는 합성 데이터를 사용합니다. 자세한 범위와 미확인 항목은 [검증 기록](docs/validation.md)에 있습니다.
 
 ### 어려웠던 점과 해결
 

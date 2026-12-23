@@ -45,6 +45,7 @@ SYSTEM_PROMPT = (
     'Example of one change: {"action":"ADD","ref":"D1","day_index":1,"sort_order":1,"start":"09:00","end":"10:00"}. '
     "Give each added visit the visit_minutes of its place (end = start + visit_minutes) instead of a flat hour. "
     "Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
+    "When earliest_start is given, nothing on that day_index may start before that local time; use later days instead. "
     "Fill each planned day up to target_additions_per_day new places when enough places are supplied, never above max_additions_per_day; "
     "do not leave a day with only two places while others are free. Start days between 09:00 and 10:00, vary the start times "
     "between days, leave 20-30 minutes between consecutive places and schedule places whose category is FOOD at a meal time. "
@@ -108,6 +109,20 @@ def check_request(trip, request_type, constraints):
         constraints.required_destination_ids
     ):
         raise serializers.ValidationError({"constraints": "여행 도시의 이용 가능한 관광지를 선택해 주세요."})
+
+
+def earliest_start(trip, constraints):
+    """The same cutoff as not_before, as the local day and clock time the model schedules in."""
+    if constraints.not_before is None:
+        return {}
+    city = trip.cities.select_related("city").first()
+    if city is None:
+        return {}
+    local = max(constraints.not_before, timezone.now()).astimezone(ZoneInfo(city.city.timezone))
+    day = (local.date() - trip.start_date).days + 1
+    if not 1 <= day <= trip.duration_days:
+        return {}
+    return {"earliest_start": {"day_index": day, "time": local.strftime("%H:%M")}}
 
 
 def generation_context(trip, constraints, items, *, place_filter=None, interest_filters=(), recommended_only=False):
@@ -188,6 +203,7 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
                **({"early_end_days": constraints.early_end_days, "early_end_by": EARLY_END_TIME.strftime("%H:%M")}
                   if constraints.early_end_days else {}),
                "not_before": constraints.not_before.isoformat() if constraints.not_before else None,
+               **earliest_start(trip, constraints),
                "minimize_walking": constraints.minimize_walking,
                "places": place_data, "items": item_data}
     return context, place_refs, item_refs
@@ -406,6 +422,15 @@ def generate_proposal(trip, request_type, reason, constraints, version, *, on_cr
         alternatives = [calendar_changes] if calendar_changes is not None else [
             translate_changes(model_candidate, place_refs, item_refs, manual_refs) for model_candidate in output.candidates]
         for changes in alternatives:
+            if request_type == AIProposal.RequestType.REPLAN and calendar_changes is None:
+                # A replan keeps the usable part of a draft when the model also filled hours already gone.
+                late = [change for change in changes
+                        if "BEFORE_ALLOWED_TIME" not in evaluate_candidate(trip, constraints, [change]).issues]
+                if changes and not late:
+                    rows.append({"key": str(len(rows) + 1), "changes": [], "selectable": False,
+                                 "issues": ["BEFORE_ALLOWED_TIME"], "warnings": []})
+                    continue
+                changes = late
             if not changes:
                 empty_issue = ('CHAT_NO_NEW_PLACES' if not evaluate_candidate(trip, constraints, []).issues
                                else 'CHAT_SCHEDULE_UNAVAILABLE') if calendar_changes is not None else 'UNKNOWN_REFERENCE'
