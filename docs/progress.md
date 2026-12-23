@@ -1711,3 +1711,11 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - `docs/api-contract.md`, `docs/validation.md`에 남아 있던 단독 충돌 구분선과 `backend/tests/test_itinerary_map_places.py`의 파일 끝 빈 줄을 정리했다. 기능 코드는 변경하지 않았다.
 - Django 시스템 검사·미생성 마이그레이션 검사 통과. 백엔드 643건 실행(실패 0, 건너뜀 2), 프론트엔드 116건 통과, Vite 275모듈 빌드 성공(500kB 초과 청크 경고). 합성 데이터와 임시 테스트 DB로 검증했다.
 - 충돌 해결 파일만 스테이징했다. 실제 사용자 DB 마이그레이션·외부 API 실호출·병합 커밋·push는 수행하지 않았다.
+
+## 2026-12-23 · 해외 장소 소개글·사진 추가
+
+- `sync_wikimedia_content` 명령, `destinations/wikimedia.py`, `fixtures/wikimedia_content.json`과 manifest를 추가했다. 상세·목록·장소 미리보기에 출처와 라이선스를 표시한다.
+- 대상 423곳 중 소개글 332곳, 사진 401곳을 저장했다. 한국어 문서가 없는 곳의 영어 소개글 번역은 하지 않았다.
+- 정책 차이: [API 데이터 이용 및 저장 정책](https://app.notion.com/p/432d8af2d4a2801a8578cfbe2b274ca2)은 Commons 사진과 Wikipedia 글을 기본 미저장으로 둔다. 파일·문서별 라이선스를 확인하는 조건으로 저장하도록 구현했으며, Notion 문서 갱신과 팀 공유가 남아 있다.
+- 공통 영향: DestinationContent 검증, 관광지 응답 필드, 상담 미리보기 응답이 바뀌었다. 마이그레이션은 없다. 기존 DB는 `loaddata fixtures/wikimedia_content.json`이 필요하다.
+- `sync_destination_content`의 내보내기는 TourAPI 콘텐츠만 담도록 고쳤다.

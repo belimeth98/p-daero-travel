@@ -73,7 +73,8 @@ watch(() => route.params.id, load, { immediate: true })
         <h2 class="h5">어떤 곳인가요?</h2>
         <p class="mt-3 destination-description">{{ place.description || '소개 준비 중이에요. 자료가 확인되면 이곳에서 안내해 드릴게요.' }}</p>
         <p v-if="place.description" class="small text-secondary">
-          <a :href="place.description_source_url" target="_blank" rel="noopener noreferrer">소개 자료 · 한국관광공사 TourAPI</a>
+          <a :href="place.description_source_url" target="_blank" rel="noopener noreferrer">소개 자료 · {{ place.description_attribution }}</a>
+          <span v-if="place.description_license"> · <a :href="place.description_license_url" target="_blank" rel="noopener noreferrer">{{ place.description_license }}</a></span>
           <span v-if="place.description_checked_at"> · 조회일 {{ new Date(place.description_checked_at).toLocaleDateString('ko-KR') }}</span>
         </p>
       </section>

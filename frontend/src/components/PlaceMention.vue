@@ -76,6 +76,7 @@ onBeforeUnmount(() => close())
   <template v-else-if="data.found">
     <DestinationImage :place="data" />
     <p class="pop-text">{{ data.description || '등록된 설명이 없어요.' }}</p>
+    <small v-if="data.description && data.description_license" class="pop-source"><a :href="data.description_source_url" target="_blank" rel="noopener noreferrer">{{ data.description_attribution }}</a> · <a :href="data.description_license_url" target="_blank" rel="noopener noreferrer">{{ data.description_license }}</a></small>
     <RouterLink v-if="data.destination_id" :to="{ name: 'destination-detail', params: { id: data.destination_id } }" @click="close()">자세히 보기</RouterLink>
     <small v-else class="pop-source">설명 제공 · 한국관광공사 TourAPI</small>
   </template>

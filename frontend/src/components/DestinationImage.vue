@@ -5,9 +5,11 @@ import { illustrationKey } from '../api/illustration.js'
 
 const props = defineProps({ place: { type: Object, required: true }, variant: { type: String, default: 'card' } })
 const failed = ref(false)
-const approved = computed(() => props.place.image_url && ['Type1', 'Type3'].includes(props.place.image_license_code))
+// 공공누리 1·3유형(TourAPI)과 저작자 표시로 쓸 수 있는 Commons 라이선스만 표시한다.
+const approved = computed(() => props.place.image_url && /^(Type[13]|CC0|Public domain|CC BY(-SA)? [1-4]\.\d)$/.test(props.place.image_license_code ?? ''))
 const showImage = computed(() => approved.value && !failed.value)
-const unchanged = computed(() => props.place.image_license_code === 'Type3')
+// 변경금지(Type3)와 Commons 사진은 자르지 않고 전체를 보여 준다.
+const unchanged = computed(() => /^(Type3|CC|Public)/.test(props.place.image_license_code ?? ''))
 // 사진이 없는 장소에는 성격별·나라별 일러스트를 넣는다. 실제 장소 사진이 아니라고 표시한다.
 const drawings = import.meta.glob('../assets/illustrations/*.svg', { eager: true, query: '?url', import: 'default' })
 const illustration = computed(() => drawings[`../assets/illustrations/${illustrationKey(props.place)}.svg`])

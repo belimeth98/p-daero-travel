@@ -24,7 +24,7 @@ python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json fixtures/wikimedia_content.json
 .\.venv\Scripts\python.exe manage.py check_destination_data --minimum 500
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
@@ -329,3 +329,19 @@ AI 초안 승인과 상담 화면의 직접 순서·시간 수정은 저장 전�
 ## 글쓰기 카테고리
 
 여행 후기·자유 게시판 목록에서 **글쓰기**를 누르면 그 게시판으로 고정됩니다. 전체 글 등 게시판을 고르지 않은 목록에서는 자유 게시판이 먼저 선택되고 바꿀 수 있습니다. 관광지 연결 항목은 여행 후기에서만 보입니다.
+
+## 해외 장소 소개글·사진 (2026-12-23)
+
+Wikidata로 가져온 장소 423곳에 한국어 위키백과 첫 문단(332곳)과 Wikimedia Commons 사진(401곳)을 연결했습니다. 사진은 CC0·퍼블릭 도메인·CC BY·CC BY-SA만 사용하고, 작가 정보가 없으면 제외합니다. 화면에는 작가·라이선스·원본 링크를, 소개글에는 문서 링크와 CC BY-SA 4.0을 표시합니다. 한국어 문서가 없는 곳은 소개글을 비워 둡니다. 사진 파일은 저장하지 않고 주소만 저장하며, AI에 전송하지 않습니다.
+
+기존 환경은 `backend`에서 아래 명령으로 불러옵니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/wikimedia_content.json
+```
+
+다시 수집하려면 아래 명령을 실행합니다. 삭제되었거나 라이선스가 맞지 않게 된 항목은 지우며, 중간에 실패하면 아무것도 바꾸지 않습니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py sync_wikimedia_content
+```
