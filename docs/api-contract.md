@@ -404,3 +404,10 @@
 - 기존 초안 요청·응답 필드는 유지한다. 추천 원천을 가장 최근 답변에서 같은 상담의 전체 AI 답변으로 변경했다. 처음 언급한 순서로 누적하며 공백·대소문자·유니코드 차이는 같은 이름으로 보고 중복 추가하지 않는다. 다른 상담 및 사용자 메시지의 장소 표시는 섞지 않는다.
 - 저장된 일정과 명시 조건에 이미 있는 장소는 새 추천 수용 한도를 소비하지 않는다. 기존 상담 장소도 skip_recommended_places로 명시적 제외할 수 있다. 새 상담은 별도의 추천 목록이다.
 - 기본 복사 모드는 기존 여행 기간·속도별 한도와 최대 12개 후보 한도를 유지하며 초과는 deferred로 알린다. 명시 조건과 카탈로그·수동 장소의 합계도 한도에 포함한다. 실제 일정은 기존 승인 API를 통해서만 바뀐다. 별도 위치 확인 모드의 6개 한도는 유지한다.
+
+
+## 2026-12-23 · 해외 구간 교통편의 Google Maps 길찾기
+
+- 교통편 정하기 화면은 양쪽 일정의 방문 도시 country_code로 지도 제공자를 선택한다. 두 일정이 모두 KR이면 기존 KakaoMapFrame과 segment-places 조회를 유지하며, 해외를 포함한 구간은 저장된 장소명·도시·국가와 선택적 google_place_id로 Google Maps Directions URL을 만든다.
+- 해외 구간에서는 segment-places 및 Kakao 조회를 하지 않는다. Google Maps 길찾기를 새 탭에서 열며 대중교통을 초기 이동 방식으로 사용한다. Google Directions API 호출/키 추가/외부 응답 저장은 없다. 교통편 직접 저장 API·버전 검증은 그대로다.
+- URL은 고정 https://www.google.com/maps/dir/ 주소와 api=1, origin, destination, travelmode=transit, 검증된 origin_place_id/destination_place_id로 생성한다. [Google Maps URLs 공식 문서](https://developers.google.com/maps/documentation/urls/get-started#directions)를 따른다.
