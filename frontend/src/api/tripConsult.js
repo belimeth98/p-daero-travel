@@ -127,6 +127,7 @@ function group(rows) {
 // affected row says what changes; an approved or absent draft shows the saved itinerary as it is.
 // 장소 미리보기에 필요한 값. 항공·이동 일정은 장소가 아니어서 강조하지 않는다.
 const placeFields = (item) => ({
+  ...(item.kind === 'FLIGHT' ? { isFlight: true } : {}),
   ...(item.journey_boundary ? { journeyBoundary: item.journey_boundary } : {}),
   ...(item.city_id ? { cityId: item.city_id } : {}),
   ...(item.google_place_id ? { googlePlaceId: item.google_place_id } : {}),
@@ -297,7 +298,10 @@ const sortRows = (rows) => [...rows].sort((a, b) => a.day - b.day || a.order - b
 
 export function groupRows(rows, names = {}) {
   const days = new Map()
-  for (const row of sortRows(rows)) {
+  const flightDays = new Set(rows.filter(row => row.isFlight).map(row => row.day))
+  const ordered = [...rows].sort((a, b) => a.day - b.day || (flightDays.has(a.day)
+    ? (a.start ?? '99:99').localeCompare(b.start ?? '99:99') : 0) || a.order - b.order)
+  for (const row of ordered) {
     if (!days.has(row.day)) days.set(row.day, [])
     days.get(row.day).push({ ...row, time: row.start, title: (row.destinationId && names[row.destinationId]) || row.title })
   }
@@ -394,6 +398,9 @@ export function editError(error) {
 }
 
 const editMessages = {
+  INSUFFICIENT_AIRPORT_BUFFER: '공항 이동·수속 여유 시간이 부족해요. 관광 시간이나 공항 여유 시간 설정을 바꿔 주세요.',
+  OUTSIDE_FLIGHT_STAY: '항공편의 현지 도착 전이나 출발 후에는 관광 일정을 넣을 수 없어요.',
+  FLIGHT_TIME_REQUIRED: '항공편이 있는 날은 관광 시작·종료 시각을 정해 주세요.',
   TIME_OVERLAP: '다른 일정과 시간이 겹쳐요.',
   INVALID_ITINERARY_TIME_OR_LOCATION: '시간이 올바르지 않아요.',
   DUPLICATE_SLOT: '같은 일차의 순서가 겹쳐요.',

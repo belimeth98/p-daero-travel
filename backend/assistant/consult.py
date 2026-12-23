@@ -19,6 +19,7 @@ from destinations.catalog import catalog_queryset
 from integrations.adapters.domestic.kakao_local import KakaoLocalAdapter, LocalSearchQuery
 from integrations.adapters.overseas.places import COUNTRIES
 from trips.versioning import PlanConflict, PlanVersionSerializer
+from trips.airport_buffers import ARRIVAL_BUFFER_MINUTES, DEPARTURE_BUFFER_MINUTES, MAX_BUFFER_MINUTES, saved_airport_buffers
 
 from .chat import HISTORY_MESSAGE_LIMIT, ChatChanged, redact_private_text, request_reply, save_turn
 from .condition_rules import (EARLY_END_BY, SECURITY_NOTE, early_end_days_in, has_travel_conditions, is_smalltalk,
@@ -117,6 +118,8 @@ class ConsultPlace(ProposalSchema):
 
 
 class Conditions(ProposalSchema):
+    arrival_buffer_minutes: int = Field(default=ARRIVAL_BUFFER_MINUTES, strict=True, ge=0, le=MAX_BUFFER_MINUTES)
+    departure_buffer_minutes: int = Field(default=DEPARTURE_BUFFER_MINUTES, strict=True, ge=0, le=MAX_BUFFER_MINUTES)
     pace: Pace | None = None
     walk_less: bool = False
     allow_similar_places: bool = False
@@ -178,7 +181,9 @@ def normalize(trip, user, conditions, previous=None):
             ids.add(place.destination_id)
     early = sorted({day for day in conditions.early_end_days if 1 <= day <= trip.duration_days})
     return Conditions(pace=conditions.pace, walk_less=conditions.walk_less, places=places, notes=conditions.notes,
-                      early_end_days=early, allow_similar_places=conditions.allow_similar_places)
+                      early_end_days=early, allow_similar_places=conditions.allow_similar_places,
+                      arrival_buffer_minutes=conditions.arrival_buffer_minutes,
+                      departure_buffer_minutes=conditions.departure_buffer_minutes)
 
 
 def stored_conditions(session):
@@ -211,6 +216,8 @@ def represent(session, trip, user):
         "session_id": session.pk, "trip_id": trip.pk, "revision": session.conditions_revision,
         "pace": conditions.pace, "walk_less": conditions.walk_less, "places": rows, "notes": conditions.notes,
         "allow_similar_places": conditions.allow_similar_places,
+        "arrival_buffer_minutes": conditions.arrival_buffer_minutes,
+        "departure_buffer_minutes": conditions.departure_buffer_minutes,
         "recommendation_candidates": recommendation_pool(trip, session),
         "early_end_days": conditions.early_end_days, "early_end_by": EARLY_END_BY,
         "last_proposal_id": proposal_id,
@@ -272,6 +279,8 @@ def consult_turn(session, content, purpose="GENERATE"):
     conditions = normalize(trip, session.user, Conditions.model_validate({
         **output.conditions.model_dump(), "early_end_days": sorted(day for day in early if day >= 1),
         "allow_similar_places": repeated_type_preference(content, previous.allow_similar_places),
+        "arrival_buffer_minutes": previous.arrival_buffer_minutes,
+        "departure_buffer_minutes": previous.departure_buffer_minutes,
     }), previous)
     if security_cancelled(content):
         conditions.notes = [note for note in conditions.notes if not security_topic(note)]
@@ -344,6 +353,8 @@ class ConsultMessageView(ConsultView):
 
 
 class ConditionsInput(serializers.Serializer):
+    arrival_buffer_minutes = serializers.IntegerField(min_value=0, max_value=MAX_BUFFER_MINUTES, required=False)
+    departure_buffer_minutes = serializers.IntegerField(min_value=0, max_value=MAX_BUFFER_MINUTES, required=False)
     expected_revision = serializers.IntegerField(min_value=0)
     pace = serializers.ChoiceField(choices=["RELAXED", "BALANCED", "ACTIVE"], allow_null=True, required=False)
     walk_less = serializers.BooleanField(required=False)
@@ -383,7 +394,8 @@ class ConditionsView(ConsultView):
         if data['expected_revision'] != session.conditions_revision:
             raise ConditionsConflict()
         merged = previous.model_dump()
-        merged.update({key: data[key] for key in ("pace", "walk_less", "places", "notes", "early_end_days", "allow_similar_places") if key in data})
+        merged.update({key: data[key] for key in ("pace", "walk_less", "places", "notes", "early_end_days", "allow_similar_places",
+                                                  "arrival_buffer_minutes", "departure_buffer_minutes") if key in data})
         try:
             requested = Conditions.model_validate(merged)
         except SchemaError:
@@ -451,7 +463,9 @@ def build_constraints(trip, conditions):
     pace = conditions.pace or ("RELAXED" if conditions.walk_less else "BALANCED")
     early = [day for day in conditions.early_end_days if day <= trip.duration_days]
     return Constraints(required_destination_ids=ids, day_hints=hints, pace=pace,
-                       minimize_walking=conditions.walk_less, early_end_days=early), unresolved
+                       minimize_walking=conditions.walk_less, early_end_days=early,
+                       arrival_buffer_minutes=conditions.arrival_buffer_minutes,
+                       departure_buffer_minutes=conditions.departure_buffer_minutes), unresolved
 
 
 def compact(text):
@@ -763,7 +777,7 @@ class ArrangeView(ConsultView):
             "end": edit["end"].isoformat() if edit["end"] else None,
             "start_offset_minutes": None, "end_offset_minutes": None,
         } for edit in data["edits"]]
-        constraints = Constraints()
+        constraints = Constraints(**saved_airport_buffers(trip))
         candidate = evaluate_candidate(trip, constraints, changes)
         if candidate.issues:
             raise EditsRejected({"edits": sorted(set(candidate.issues))})

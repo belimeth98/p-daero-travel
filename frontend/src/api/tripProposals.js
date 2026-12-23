@@ -11,6 +11,9 @@ export const proposalStatuses = {
   VALIDATED: '승인 대기', REJECTED: '승인 가능한 후보 없음', EXPIRED: '만료', APPROVED: '반영 완료', CANCELLED: '취소됨',
 }
 export const proposalMessages = {
+  INSUFFICIENT_AIRPORT_BUFFER: '공항 이동·수속 여유 시간이 부족해요. 관광 시간이나 공항 여유 시간 설정을 바꿔 주세요.',
+  OUTSIDE_FLIGHT_STAY: '항공편의 현지 도착 전이나 출발 후에는 관광할 수 없어요. 일차와 시간을 바꿔 주세요.',
+  FLIGHT_TIME_REQUIRED: '항공편이 있는 날은 관광 시작·종료 시각을 정해 주세요.',
   UNVERIFIED_PLACE: 'AI 제안 장소의 위치와 운영 여부는 지도 등에서 직접 확인해 주세요.',
   REQUIRED_MANUAL_PLACE_MISSING: '선택한 AI 장소 후보가 일정에서 빠져 있어요.',
   CHAT_SCHEDULE_UNAVAILABLE: '남은 여행 기간에 장소를 배치할 수 없어요. 날짜나 기존 일정을 확인해 주세요.',

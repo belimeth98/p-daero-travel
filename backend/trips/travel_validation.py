@@ -12,6 +12,8 @@ from transport.domestic import DomesticTransport, eligible_providers
 from transport.segments import effective_status, mode_allowed, trip_segments
 
 from .models import Itinerary
+from .flight_windows import flight_window_issue
+from .airport_buffers import buffer_values, saved_airport_buffers
 from .journey_boundaries import journey_boundary
 from .scheduling import validate_schedule
 
@@ -44,12 +46,15 @@ def selected_duration(segment, start, end, original, now, allowed_modes):
     return {'duration': segment.duration_sec, 'missed_departure': False, 'provider': segment.provider}
 
 
-def validate_trip_schedule(trip, items=None, *, focus_ids=None, transport=None, now=None):
+def validate_trip_schedule(trip, items=None, *, focus_ids=None, transport=None, now=None, airport_buffers=None):
     now = now or timezone.now()
     original = {item.pk: item for item in trip.itineraries.select_related('city').all()}
     items = list(original.values()) if items is None else list(items)
     selected = items if focus_ids is None else [item for item in items if item.pk in focus_ids]
     report = validate_schedule(selected)
+    airport_buffers = saved_airport_buffers(trip) if airport_buffers is None else buffer_values(airport_buffers)
+    report['conflicts'].extend({'code': issue, 'itinerary_ids': [item.pk]}
+                               for item in selected if (issue := flight_window_issue(items, item, **airport_buffers)))
     report['warnings'] = [row for row in report['warnings'] if row['code'] != 'TRAVEL_TIME_UNVERIFIED']
     report.update(travel=[], plan_version=trip.plan_version)
     active = sorted((item for item in items if item.status != Itinerary.Status.CANCELLED and not journey_boundary(item)),
