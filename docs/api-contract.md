@@ -477,3 +477,10 @@
 - 교통편 정하기 화면은 양쪽 일정의 방문 도시 country_code로 지도 제공자를 선택한다. 두 일정이 모두 KR이면 기존 KakaoMapFrame과 segment-places 조회를 유지하며, 해외를 포함한 구간은 저장된 장소명·도시·국가와 선택적 google_place_id로 Google Maps Directions URL을 만든다.
 - 해외 구간에서는 segment-places 및 Kakao 조회를 하지 않는다. Google Maps 길찾기를 새 탭에서 열며 대중교통을 초기 이동 방식으로 사용한다. Google Directions API 호출/키 추가/외부 응답 저장은 없다. 교통편 직접 저장 API·버전 검증은 그대로다.
 - URL은 고정 https://www.google.com/maps/dir/ 주소와 api=1, origin, destination, travelmode=transit, 검증된 origin_place_id/destination_place_id로 생성한다. [Google Maps URLs 공식 문서](https://developers.google.com/maps/documentation/urls/get-started#directions)를 따른다.
+
+## 2026-12-23 · 카카오 장소 ID·URL 저장과 직접 일정의 외부 검색
+
+- 저장: `itinerary.kakao_place_id`, `kakao_place_url`(trips.0006). 카카오 장소명·주소·좌표는 저장하지 않는다. URL은 ID로 만든 `https://place.map.kakao.com/{id}`다. 일정 응답에 두 필드를 읽기 전용으로 추가했다.
+- 검색: `POST trips/{tid}/place-lookup/` `{city_id, query}` → `{source, results:[{id,name,address,map_url,attributions}]}`. 국내는 카카오, 해외는 Google이며 저장하지 않고 `no-store`로 응답한다.
+- 연결: 일정 POST·PATCH의 `external_place: {id, query}`. 서버가 공급원에 다시 확인한 뒤 저장한다(국내는 같은 검색어로 재검색, 해외는 ID 조회). 생성 때 제목이 없으면 검색어를 제목으로 쓴다. DB 관광지 연결과 함께 보낼 수 없다.
+- AI 초안: 카카오 확인에서 이름이 일치하는 결과가 하나일 때만 `manual_places[].kakao_place_id`를 담아 승인 때 일정에 저장한다. 여러 곳이면 이름만 저장한다. ID는 GMS에 보내지 않는다.

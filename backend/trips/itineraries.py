@@ -14,7 +14,9 @@ from transport.segments import invalidate_segments
 from .models import Itinerary, TripCity
 from .scheduling import TIMING_FIELDS, day_date, default_end_time, resolve_times
 from .serializers import enabled_cities
-from .versioning import MAX_VERSION, OwnedTripView, change_plan, expected_version
+from . import place_lookup
+from .place_lookup import lookup_city
+from .versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
 
 
 class ItinerarySerializer(serializers.ModelSerializer):
@@ -26,6 +28,8 @@ class ItinerarySerializer(serializers.ModelSerializer):
         source="destination", queryset=Destination.objects.none(), required=False, allow_null=True,
     )
     google_place_id = serializers.CharField(read_only=True, allow_null=True)
+    kakao_place_id = serializers.CharField(read_only=True, allow_null=True)
+    kakao_place_url = serializers.CharField(read_only=True, allow_null=True)
     flight_id = serializers.IntegerField(source="flight.pk", read_only=True, allow_null=True)
     title = serializers.CharField(max_length=200, required=False)
     end_day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
@@ -42,7 +46,8 @@ class ItinerarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Itinerary
         fields = [
-            "id", "city_id", "trip_city_id", "destination_id", "google_place_id", "flight_id", "title", "kind", "day_index",
+            "id", "city_id", "trip_city_id", "destination_id", "google_place_id",
+            "kakao_place_id", "kakao_place_url", "flight_id", "title", "kind", "day_index",
             "end_day_index", "sort_order",
             "start_date", "end_date", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
             "start_utc_offset_minutes", "end_utc_offset_minutes", "start_at", "end_at", "is_fixed", "status",
@@ -65,9 +70,10 @@ class ItinerarySerializer(serializers.ModelSerializer):
         return fields
 
     def validate(self, attrs):
-        if "google_place_id" in self.initial_data:
-            raise serializers.ValidationError({"google_place_id": "외부 장소 전용 등록 경로를 사용해 주세요."})
-        if self.instance and self.instance.google_place_id:
+        for name in ("google_place_id", "kakao_place_id", "kakao_place_url"):
+            if name in self.initial_data:
+                raise serializers.ValidationError({name: "장소 검색 결과는 external_place로 연결해 주세요."})
+        if self.instance and (self.instance.google_place_id or self.instance.kakao_place_id):
             if attrs.get("destination") is not None or ("city" in attrs and attrs["city"].pk != self.instance.city_id):
                 raise serializers.ValidationError("외부 장소가 연결된 일정의 도시·관광지는 바꿀 수 없어요. 새 일정을 등록해 주세요.")
         if attrs.get("kind") == Itinerary.Kind.FLIGHT:
@@ -145,6 +151,27 @@ class ItineraryView(OwnedTripView):
     def respond_to_change(self, serializer, trip, *, response_status=status.HTTP_200_OK):
         return Response({**serializer.data, "plan_version": trip.plan_version}, status=response_status)
 
+    def external_place(self, request, trip, current=None):
+        """Returns (serializer data, place fields to store, error response)."""
+        if "external_place" not in request.data:
+            return request.data, {}, None
+        if trip.plan_version != expected_version(request):
+            raise PlanConflict()
+        form = ExternalPlaceInput(data=request.data["external_place"])
+        form.is_valid(raise_exception=True)
+        data = {key: value for key, value in request.data.items() if key != "external_place"}
+        data.setdefault("title", current.title if current else form.validated_data["query"])
+        serializer = self.get_serializer(current, data=data, partial=current is not None,
+                                         context={"trip": trip, "check_slot": False})
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        if values.get("destination", current.destination if current else None) is not None:
+            raise serializers.ValidationError({"external_place": "DB 관광지 연결과 함께 저장할 수 없어요."})
+        city = values.get("city") or (current.city if current else None)
+        reference, failed = place_lookup.resolve(
+            lookup_city(trip, city.pk if city else None), form.validated_data["id"], form.validated_data["query"])
+        return data, reference, failed
+
 
 class ItineraryCollectionView(ItineraryView):
     def get(self, request, tid):
@@ -158,12 +185,20 @@ class ItineraryCollectionView(ItineraryView):
 
     def post(self, request, tid):
         trip = self.get_trip()
+        data, reference, failed = self.external_place(request, trip)
+        if failed is not None:
+            return failed
         with change_plan(trip, expected_version(request), recalculate=True):
-            serializer = self.get_serializer(data=request.data, context={"trip": trip})
+            serializer = self.get_serializer(data=data, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
-            serializer.save(trip=trip)
+            serializer.save(trip=trip, **reference)
             invalidate_segments(trip)
             return self.respond_to_change(serializer, trip, response_status=status.HTTP_201_CREATED)
+
+
+class ExternalPlaceInput(serializers.Serializer):
+    id = serializers.RegexField(r"^[A-Za-z0-9_-]{1,255}$")
+    query = serializers.CharField(min_length=2, max_length=120)
 
 
 def require_deletion_confirmation(request, item):
@@ -178,11 +213,15 @@ class ItineraryDetailView(ItineraryView):
 
     def patch(self, request, tid, pk):
         trip = self.get_trip()
+        current = self.get_itinerary(trip, pk) if "external_place" in request.data else None
+        data, reference, failed = self.external_place(request, trip, current)
+        if failed is not None:
+            return failed
         with change_plan(trip, expected_version(request)):
             item = self.get_itinerary(trip, pk)
             if item.kind == Itinerary.Kind.FLIGHT:
                 raise serializers.ValidationError({"kind": "항공 일정은 flights API에서 수정해 주세요."})
-            serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
+            serializer = self.get_serializer(item, data=data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
             route_fields = {*TIMING_FIELDS, "city", "trip_city", "destination", "kind", "is_fixed", "status", "sort_order"}
             changed = {field for field, value in serializer.validated_data.items()
@@ -190,7 +229,9 @@ class ItineraryDetailView(ItineraryView):
             # Marking a stop visited (or undoing it) does not unspend the fare paid to get there.
             visit_only = changed == {"status"} and {item.status, serializer.validated_data["status"]} <= {
                 Itinerary.Status.PLANNED, Itinerary.Status.VISITED}
-            serializer.save()
+            if any(getattr(item, field) != value for field, value in reference.items()):
+                changed, visit_only = changed | set(reference), False
+            serializer.save(**reference)
             if changed:
                 invalidate_segments(trip, itinerary_id=item.pk, keep_fares=visit_only)
                 trip.routes_need_recalculation = True

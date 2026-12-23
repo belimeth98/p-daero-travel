@@ -8,7 +8,9 @@ from integrations.policies import ProviderPolicy
 from .common import AdapterFailure, DomesticAdapter
 
 
+# Kakao allows keeping the place ID and place URL (for linking to Kakao Map), not names, addresses or coordinates.
 KAKAO_LOCAL_POLICY = ProviderPolicy(
+    persist_fields=frozenset({"external_id", "map_url"}),
     display_fields=frozenset({"name", "address", "coordinate", "provider", "map_url"}),
     calculation_fields=frozenset({"coordinate"}),
 )

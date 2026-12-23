@@ -98,6 +98,8 @@ class Itinerary(models.Model):
     destination = models.ForeignKey("destinations.Destination", on_delete=models.PROTECT, null=True, blank=True,
                                     related_name="itineraries")
     google_place_id = models.CharField(max_length=255, null=True, blank=True)
+    kakao_place_id = models.CharField(max_length=32, null=True, blank=True)
+    kakao_place_url = models.URLField(max_length=200, null=True, blank=True)
     title = models.CharField(max_length=200)
     kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.VISIT)
     day_index = models.PositiveIntegerField(validators=[MinValueValidator(1)])

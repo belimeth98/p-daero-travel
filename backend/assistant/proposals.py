@@ -14,6 +14,7 @@ from rest_framework.exceptions import APIException
 from community.models import CourseCopy
 from destinations.catalog import catalog_queryset
 from records.models import Expense, VisitRecord
+from trips.place_lookup import kakao_reference
 from trips.itineraries import ItinerarySerializer
 from trips.models import Itinerary, Trip
 from trips.scheduling import day_date, validate_schedule
@@ -209,6 +210,7 @@ def evaluate_candidate(trip, constraints, changes):
     places = available_places(trip).in_bulk(place_ids)
     for index, change in enumerate(changes, 1):
         external_id = None
+        kakao = {}
         action = change["action"]
         item_id = change.get("itinerary_id")
         current = items.get(item_id)
@@ -246,7 +248,8 @@ def evaluate_candidate(trip, constraints, changes):
                 fields.update(city_id=manual.city_id, title=manual.name,
                               private_note="AI 제안 장소 · 위치와 운영 여부 미확인")
                 external_id = manual.google_place_id
-                candidate.warnings.append("OPENING_HOURS_UNVERIFIED" if external_id else "UNVERIFIED_PLACE")
+                kakao = kakao_reference(manual.kakao_place_id)
+                candidate.warnings.append("OPENING_HOURS_UNVERIFIED" if external_id or kakao else "UNVERIFIED_PLACE")
             else:
                 place = places.get(change.get("destination_id"))
                 if place is None:
@@ -267,6 +270,8 @@ def evaluate_candidate(trip, constraints, changes):
         if external_id:
             values['google_place_id'] = external_id
             values['private_note'] = '상담 장소 · Google 장소 연결 · 운영 여부 미확인'
+        if kakao:
+            values.update(kakao, private_note='상담 장소 · 카카오맵 장소 연결 · 운영 여부 미확인')
         if ((values["start_at"] is not None and values["start_at"] < cutoff)
                 or (values["start_at"] is None and day_date(trip, values['day_index'])
                     <= cutoff.astimezone(ZoneInfo(values['start_timezone'])).date())):

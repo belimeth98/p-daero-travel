@@ -199,7 +199,7 @@ const selectedPlaceSearchLink = computed(() => {
   const item = selected.value
   const city = cities.value.find(entry => entry.city_id === item?.city_id)
   return item && !item.google_place_id && ['VISIT', 'ACTIVITY'].includes(item.kind) && city
-    ? placeMapLink(item.title, city.country_code, city.name_ko) : ''
+    ? item.kakao_place_url || placeMapLink(item.title, city.country_code, city.name_ko) : ''
 })
 const selectedPlaceMapLabel = computed(() => placeMapLabel(cities.value.find(entry => entry.city_id === selected.value?.city_id)?.country_code))
 

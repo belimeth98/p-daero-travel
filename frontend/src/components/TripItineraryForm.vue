@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { api } from '../api/client.js'
 import { defaultEndTime, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripError } from '../api/trips.js'
 import { allRows, rows } from '../api/viewHelpers.js'
+import ExternalPlaceSearch from './ExternalPlaceSearch.vue'
 
 const props = defineProps({
   trip: { type: Object, required: true },
@@ -56,6 +57,7 @@ const duplicateConfirmed = ref(false)
 const destinationId = ref(props.destination?.id ?? original?.destination_id ?? null)
 const places = ref([])
 const placeSearch = ref('')
+const external = ref(null)
 const searchingPlaces = ref(false)
 const searchedPlaces = ref(false)
 const placeError = ref('')
@@ -79,6 +81,7 @@ const flightCities = computed(() => {
   const country = cities.get(cityId.value)?.country_code
   return [...cities.values()].filter((city) => city.id !== cityId.value && (!country || city.country_code !== country))
 })
+const countryCode = computed(() => props.trip.cities.find(({ city_id }) => city_id === cityId.value)?.country_code ?? '')
 const departureZone = computed(() => visit.value?.timezone ?? (cityId.value === original?.city_id ? original?.start_timezone : ''))
 const arrivalZone = computed(() => flightCities.value.find(({ id }) => id === flightFields.arrival_city_id)?.timezone
   ?? (flightFields.arrival_city_id === original?.arrival_city_id ? original?.end_timezone : ''))
@@ -104,6 +107,7 @@ const changes = computed(() => {
       flight_number: optional(flightFields.flight_number.trim()),
     } : { destination_id: destinationId.value }),
     trip_city_id: typeof visitId === 'number' ? visitId : null,
+    ...(external.value && !destinationId.value ? { external_place: { id: external.value.id, query: external.value.query } } : {}),
     private_note: optional(values.private_note),
     local_start_time: optional(values.local_start_time),
     local_end_time: optional(values.local_end_time),
@@ -127,6 +131,7 @@ watch(cityId, () => {
     return
   }
   resetPlaceSearch()
+  external.value = null
   destinationId.value = null
   selectedPlace.value = null
   choosingPlace.value = false
@@ -135,6 +140,7 @@ watch(cityId, () => {
 watch(placeSearch, resetPlaceSearch)
 watch(destinationId, (id) => {
   duplicateConfirmed.value = false
+  if (id) external.value = null
   if (!id) selectedPlace.value = null
   else if (pagePlace.value) selectedPlace.value = pagePlace.value
 })
@@ -169,6 +175,11 @@ async function pickPlace(place) {
   choosingPlace.value = false
   await nextTick()
   changePlaceButton.value?.focus()
+}
+
+function pickExternal(place) {
+  external.value = place
+  if (!draft.title.trim()) draft.title = place.query
 }
 
 async function changePlace() {
@@ -285,6 +296,9 @@ function submit() {
             </button>
           </template>
         </div>
+        <p v-if="original?.google_place_id || original?.kakao_place_id" class="small text-secondary mb-0">외부 지도의 장소가 연결된 일정이에요.</p>
+        <ExternalPlaceSearch v-else-if="!destinationId && countryCode" :trip-id="trip.id" :city-id="cityId ?? null" :country-code="countryCode"
+          :query="placeSearch" :selected="external" @select="pickExternal" @clear="external = null" />
         <label v-if="duplicate" class="d-flex align-items-center gap-2">
           <input v-model="duplicateConfirmed" class="form-check-input" type="checkbox" required />
           같은 관광지를 일정에 다시 추가할게요.

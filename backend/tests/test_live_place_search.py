@@ -179,11 +179,13 @@ class LivePlaceSearchTests(TripApiTestCase):
     def test_policy_enables_only_display_and_preserves_storage_and_export_blocks(self):
         for policy in (PLACE_POLICY, KAKAO_LOCAL_POLICY):
             self.assertTrue(policy.allows("name", DataUse.DISPLAY))
-            for field in ("name", "address", "coordinate", "map_url", "attributions"):
+            # 카카오는 장소 ID와 장소 URL만 보관할 수 있다.
+            for field in ("name", "address", "coordinate", "attributions",
+                          *(["map_url"] if policy is PLACE_POLICY else [])):
                 for use in (DataUse.PERSIST, DataUse.CACHE, DataUse.AI_EXPORT):
                     self.assertFalse(policy.allows(field, use, ttl_seconds=30))
         self.assertTrue(PLACE_POLICY.allows("external_id", DataUse.PERSIST))
-        self.assertFalse(KAKAO_LOCAL_POLICY.allows("external_id", DataUse.PERSIST))
+        self.assertTrue(KAKAO_LOCAL_POLICY.allows("external_id", DataUse.PERSIST))
 
     def test_unsupported_foreign_country_returns_explicit_error_without_network(self):
         from destinations.models import City, Country
