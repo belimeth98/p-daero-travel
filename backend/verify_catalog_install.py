@@ -44,5 +44,12 @@ with TemporaryDirectory(prefix='pdaero-catalog-install-') as folder:
         assert Destination.objects.count()==expected['database_total']+366
         with connection.cursor() as cursor:
             assert not cursor.execute('PRAGMA foreign_key_check').fetchall()
+    # Well-known domestic sights the per-city cap had left out.
+    for _ in range(2):
+        call_command('loaddata',str(BASE/'fixtures/domestic_landmarks.json'),stdout=sink,verbosity=0)
+        assert Destination.objects.count()==expected['database_total']+366+570
+        assert Destination.objects.filter(city__city_key='kr-seoul',name='경복궁').exists()
+        with connection.cursor() as cursor:
+            assert not cursor.execute('PRAGMA foreign_key_check').fetchall()
     print(f"Offline catalog verified: {Destination.objects.count()} places, {City.objects.count()} cities; loaded twice.")
     connection.close()

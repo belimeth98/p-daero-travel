@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
+from trips.airport_buffers import ARRIVAL_BUFFER_MINUTES, DEPARTURE_BUFFER_MINUTES, MAX_BUFFER_MINUTES
 
 
 class ProposalSchema(BaseModel):
@@ -52,6 +53,8 @@ class DayHint(ProposalSchema):
 
 
 class Constraints(ProposalSchema):
+    arrival_buffer_minutes: int = Field(default=ARRIVAL_BUFFER_MINUTES, strict=True, ge=0, le=MAX_BUFFER_MINUTES)
+    departure_buffer_minutes: int = Field(default=DEPARTURE_BUFFER_MINUTES, strict=True, ge=0, le=MAX_BUFFER_MINUTES)
     from_day_index: Day = 1
     budget: Budget | None = None
     required_destination_ids: list[RecordID] = Field(default_factory=list, max_length=12)

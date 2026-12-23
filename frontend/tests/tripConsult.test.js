@@ -176,6 +176,17 @@ test('카카오맵 확인 결과를 장소별 문장으로 보여 준다', () =>
 
 import { buildEdits, draftRows, groupRows, moveRow, retimeRow, editError, toggleRemove } from '../src/api/tripConsult.js'
 
+test('귀국일 초안은 기존 항공편 앞의 관광을 시간 순서로 보여 주고 조회만으로 수정 요청을 만들지 않는다', () => {
+  const items = [{ id: 7, title: 'NRT → ICN', kind: 'FLIGHT', is_fixed: true,
+    day_index: 3, sort_order: 1, local_start_time: '11:00', local_end_time: '13:30' }]
+  const candidate = { changes: [{ action: 'ADD', manual_place: { name: '도쿄 전망대' },
+    day_index: 3, sort_order: 2, start: '09:00', end: '10:00' }] }
+  const rows = draftRows(items, candidate)
+  assert.deepEqual(groupRows(rows)[0].rows.map(row => row.title), ['도쿄 전망대', 'NRT → ICN'])
+  assert.deepEqual(buildEdits(rows), [])
+  assert.equal(items[0].sort_order, 1)
+})
+
 const savedItems = [
   { id: 1, title: '기존 산책', day_index: 1, sort_order: 1, local_start_time: '09:00:00', local_end_time: '10:00:00', status: 'PLANNED', kind: 'VISIT' },
   { id: 2, title: '고정 약속', day_index: 1, sort_order: 2, local_start_time: '18:00:00', local_end_time: '19:00:00', status: 'PLANNED', kind: 'VISIT', is_fixed: true },

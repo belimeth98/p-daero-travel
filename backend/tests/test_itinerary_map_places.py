@@ -128,4 +128,3 @@ class ItineraryMapPlaceTests(TripApiTestCase):
         data = self.client.get(self.url).data
         self.assertEqual(data['results'], [])
         self.assertIsNone(data['auto_select'])
-
