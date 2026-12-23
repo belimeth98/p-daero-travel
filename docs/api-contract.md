@@ -497,6 +497,7 @@
 ## 2026-12-23 · 장소 ID 기준 지도 표시
 
 - `map-place`: 저장한 Kakao 장소 ID가 없고 DB 관광지도 없으면 외부 검색 없이 `source: NONE`, 빈 결과를 돌려준다. 앞서 적은 이름 검색(`matched_by`)은 없앴다.
+- 2026-12-24 변경: 저장한 Kakao·Google 장소 ID, 연결한 관광지, 이름이 같은 DB 관광지가 모두 없는 국내 방문·활동 일정은 `도시명 + 제목`(개인정보 가림)으로 검색해 결과(최대 15건)를 `source: KAKAO_LOCAL`, `auto_select: null`로 돌려준다. 화면은 첫 결과를 지도에 표시하고 확인을 요청한다. 선택과 좌표는 저장하지 않는다. 위의 '외부 검색 없이 빈 결과'를 대체한다.
 - `GET trips/{tid}/map/?places=1`: 저장한 Google Place ID의 위치를 조회해 `stops`·`connections`에 포함한다(`attributions` 포함, 최대 30곳). `unresolved`는 위치를 못 받은 저장 장소 수다. `places`가 없으면 Google을 호출하지 않는다.
 - `POST map/route/`: 요청한 두 일정의 Place ID만 조회한다.
 

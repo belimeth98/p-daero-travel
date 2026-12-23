@@ -72,8 +72,7 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
         if matches:
             rows = [public_place(place) for place in matches]
             return Response({"source": "DB", "results": rows, "auto_select": 0 if len(rows) == 1 else None})
-        # A name alone never picks a place: it may not be on the map at all.
-        if item.destination_id or item.google_place_id or not item.kakao_place_id:
+        if item.destination_id or item.google_place_id:
             return Response(empty)
 
         query = f"{city.name_ko} {redact_private_text(item.title.strip())}"
@@ -84,6 +83,7 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
         before = (trip.plan_version, item.title, item.city_id, item.destination_id, item.google_place_id,
                   item.kakao_place_id, item.status)
         # Kakao has no lookup by ID, so search by name and keep only the saved place.
+        # Without a saved ID the results are unconfirmed: the screen shows the first and asks the user to check it.
         result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(query, size=15))
         latest_trip = self.get_trip()
         latest = get_object_or_404(latest_trip.itineraries, pk=pk)
@@ -94,7 +94,7 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
             return lookup_error(result)
         rows = []
         for location in result.data:
-            if location.coordinate is None or location.external_id != item.kakao_place_id:
+            if location.coordinate is None or (item.kakao_place_id and location.external_id != item.kakao_place_id):
                 continue
             url = f"https://place.map.kakao.com/{location.external_id}"
             rows.append({
@@ -102,7 +102,8 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
                 "latitude": location.coordinate.latitude, "longitude": location.coordinate.longitude,
                 "attribution": "카카오맵", "source_url": url,
             })
-        rows = rows[:1]
+        if item.kakao_place_id:
+            rows = rows[:1]
         return Response({"source": "KAKAO_LOCAL", "results": rows,
-                         "auto_select": 0 if rows else None,
+                         "auto_select": 0 if rows and item.kakao_place_id else None,
                          "fetched_at": result.fetched_at.isoformat()})

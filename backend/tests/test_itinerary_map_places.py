@@ -117,11 +117,14 @@ class ItineraryMapPlaceTests(TripApiTestCase):
         self.assertEqual([row['map_url'] for row in data['results']], ['https://place.map.kakao.com/1002'])
         self.assertEqual(self.http.call_args.kwargs['params']['size'], 15)
 
-    def test_itinerary_without_place_id_or_catalog_match_never_searches_by_name(self):
+    def test_itinerary_without_place_id_or_catalog_match_offers_unconfirmed_name_results(self):
         self.item.kakao_place_id = None; self.item.save()
+        self.http.return_value = {'documents': [self.place(), self.place(id='1002', name='합성 다른 이름')]}
         data = self.client.get(self.url).data
-        self.assertEqual((data['source'], data['results']), ('NONE', []))
-        self.http.assert_not_called()
+        self.assertEqual((data['source'], data['auto_select']), ('KAKAO_LOCAL', None))
+        self.assertEqual([row['map_url'] for row in data['results']],
+                         ['https://place.map.kakao.com/1001', 'https://place.map.kakao.com/1002'])
+        self.assertIsNone(Itinerary.objects.get(pk=self.item.pk).kakao_place_id)
 
     def test_missing_saved_kakao_place_id_never_shows_another_place(self):
         self.item.kakao_place_id = '9999'; self.item.save()
