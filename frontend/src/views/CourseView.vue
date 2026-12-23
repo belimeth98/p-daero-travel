@@ -8,6 +8,7 @@ import { communityQuery } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
+import MemberAvatar from '../components/MemberAvatar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -98,7 +99,7 @@ async function submit() {
         <div>
           <h1>{{ sharing ? (review ? '공개 미리보기' : '여행 코스 공유') : course.title }}</h1>
           <p v-if="sharing">방문과 활동만 공유해요. 메모, 예약, 항공편과 방문 상태는 제외돼요.</p>
-          <p v-else><RouterLink :to="'/users/' + course.author_id">{{ course.author_nickname }}</RouterLink> 님의 여행 코스</p>
+          <p v-else><MemberAvatar :src="course.author_avatar_url" :size="32" class="me-2 align-middle" /><RouterLink :to="'/users/' + course.author_id">{{ course.author_nickname }}</RouterLink> 님의 여행 코스</p>
         </div>
         <span class="status-tag">{{ course.duration_days }}일 · {{ sharing ? selected.length : visible.length }}개 일정</span>
       </header>

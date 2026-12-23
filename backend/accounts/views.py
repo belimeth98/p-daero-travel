@@ -237,6 +237,22 @@ class AvatarView(APIView):
             raise NotFound() from None
         return FileResponse(file, content_type="image/png")
 
+    def delete(self, request):
+        user = request.user
+        previous_name = user.avatar.name
+        if previous_name:
+            with transaction.atomic():
+                updated = User.objects.filter(
+                    pk=user.pk, is_active=True, avatar=previous_name,
+                ).update(avatar="")
+                if updated:
+                    transaction.on_commit(partial(user.avatar.storage.delete, previous_name), robust=True)
+            if not updated:
+                return Response(error_payload(status.HTTP_409_CONFLICT), status=status.HTTP_409_CONFLICT)
+            user.avatar = ""
+
+        return Response(MyAccountSerializer(user).data)
+
     def put(self, request):
         serializer = AvatarUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

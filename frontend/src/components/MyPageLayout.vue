@@ -176,6 +176,8 @@ const auth = useAuthStore()
 
 .profile-avatar-button:hover:not(:disabled) { background: var(--pdaero-accent-secondary); }
 .profile-avatar-button:disabled { opacity: .65; }
+.profile-avatar-button.is-delete { background: var(--bs-danger, #dc3545); color: #fff; }
+.profile-avatar-button.is-delete:hover:not(:disabled) { background: #b02a37; }
 
 .profile-edit {
   display: inline-flex;
@@ -328,20 +330,6 @@ const auth = useAuthStore()
   inset: 52% 5% 0;
   border: 2px solid;
   border-radius: 1em 1em .15em .15em;
-}
-
-.profile-avatar .profile-icon-person {
-  font-size: clamp(2.6rem, 5vw, 4.75rem);
-  color: var(--pdaero-background);
-}
-
-.profile-avatar .profile-icon-person::before, .profile-avatar .profile-icon-person::after {
-  border: 0;
-  background: currentColor;
-}
-
-.profile-avatar .profile-icon-person::after {
-  border-radius: 55% 55% 32% 32%;
 }
 
 .profile-icon-lock::before {

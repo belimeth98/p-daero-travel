@@ -29,6 +29,7 @@ class CommunityTests(APITestCase):
         self.assertFalse(row["is_author"])
         self.assertNotIn("email", row)
         self.assertEqual(row["author_nickname"], "작가")
+        self.assertIsNone(row["author_avatar_url"])
         self.assertEqual(self.client.get("/api/v1/posts/?mine=true").status_code, 401)
         self.assertEqual(self.client.get("/api/v1/posts/?board_type=OTHER").status_code, 400)
         self.assertEqual(self.client.get("/api/v1/posts/?board_type=REVIEW").data["count"], 0)

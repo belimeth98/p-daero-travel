@@ -162,3 +162,25 @@ class AvatarTests(TestCase):
             response = self.upload(self.image(color="red"), token)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.avatar_files(), original)
+
+    def test_delete_removes_the_photo_and_allows_a_new_upload(self):
+        self.client.force_login(self.user)
+        token = self.csrf_token()
+        self.assertEqual(self.upload(self.image(), token).status_code, 200)
+        self.assertEqual(self.client.delete(self.url).status_code, 403)
+        self.assertEqual(len(self.avatar_files()), 1)
+
+        for _ in range(2):  # Deleting again is harmless.
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.delete(self.url, HTTP_X_CSRFTOKEN=token)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(response.json()["avatar_url"])
+        self.assertFalse(self.avatar_files())
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+        self.assertEqual(self.upload(self.image(color="red"), token).status_code, 200)
+        self.assertEqual(len(self.avatar_files()), 1)
+
+    def test_delete_requires_login(self):
+        response = self.client.delete(self.url, HTTP_X_CSRFTOKEN=self.csrf_token())
+        self.assertEqual(response.status_code, 401)

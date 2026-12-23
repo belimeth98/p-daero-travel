@@ -39,6 +39,11 @@ export async function updateMyAvatar(file) {
   return api.put('accounts/me/avatar/', form)
 }
 
+export async function deleteMyAvatar() {
+  await initializeCsrf()
+  return api.delete('accounts/me/avatar/')
+}
+
 export function getTravelProfile() {
   return api.get('accounts/me/travel-profile/')
 }

@@ -61,6 +61,7 @@ class CourseTests(APITestCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 200)
         self.assertEqual(self.client.get(self.base + "?sort=popular&country_code=KR&search=가상").data["count"], 1)
+        self.assertEqual(self.client.get(self.base).data["results"][0]["place_count"], 1)
         self.copy(401)
 
     def test_author_cannot_import_their_own_course(self):

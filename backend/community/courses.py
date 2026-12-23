@@ -19,6 +19,7 @@ from trips.scheduling import validate_schedule
 from trips.serializers import TripSerializer
 from trips.versioning import MAX_VERSION, PlanConflict
 from .models import CourseCopy, Post, SharedCourse, SharedCourseItem
+from .serializers import public_avatar_url
 from .views import CommunityView
 
 
@@ -49,11 +50,19 @@ class CourseCard(serializers.ModelSerializer):
     body = serializers.CharField(source="post.body")
     author_nickname = serializers.CharField(source="post.author.nickname")
     visibility = serializers.CharField(source="post.visibility")
+    author_avatar_url = serializers.SerializerMethodField()
+    place_count = serializers.SerializerMethodField()
+
+    def get_place_count(self, course):
+        return len(course.items.all())
+
+    def get_author_avatar_url(self, course):
+        return public_avatar_url(course.post.author)
 
     class Meta:
         model = SharedCourse
-        fields = ("id", "post_id", "title", "body", "author_id", "author_nickname", "visibility",
-                  "duration_days", "published_at", "version")
+        fields = ("id", "post_id", "title", "body", "author_id", "author_nickname", "author_avatar_url", "visibility",
+                  "duration_days", "place_count", "published_at", "version")
 
 
 def checked_items(course):
@@ -127,7 +136,7 @@ class Courses(CommunityView, generics.ListAPIView):
         query = BrowseQuery(data=self.request.query_params)
         query.is_valid(raise_exception=True)
         args = query.validated_data
-        rows = published()
+        rows = published().prefetch_related("items")
         if author := args.get("author_id"):
             rows = rows.filter(post__author_id=author)
         if term := args.get("search"):
