@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from destinations.catalog import catalog_queryset, public_place
-from destinations.content import LICENSES, normalize_content
+from destinations.content import DESCRIPTION_CREDIT_FIELDS, LICENSES, normalize_content
 from destinations.enrichment import CollectionError, plain, tour_request
 from destinations.photo import LIMIT_KEY, LIMIT_PAUSE_SECONDS, PHOTO_FIELDS, source_id
 from destinations.tourapi import CollectionLimitError
@@ -134,7 +134,8 @@ def preview(trip, name):
     country = context.country_id if context else next(iter(countries)) if len(countries) == 1 else None
     result = {'name': name, 'found': False, 'destination_id': None, 'category_code': None,
               'country_code': country, 'city_name': context.name_ko if context else '',
-              'description': '', **dict.fromkeys(PHOTO_FIELDS)}
+              'description': '', 'description_source_url': None,
+              **dict.fromkeys(DESCRIPTION_CREDIT_FIELDS), **dict.fromkeys(PHOTO_FIELDS)}
     for visit in visits:
         if context and visit.city_id != context.pk:
             continue
@@ -146,6 +147,7 @@ def preview(trip, name):
         result.update(found=True, destination_id=place.pk, category_code=place.category_code,
                       country_code=data['country_code'], city_name=visit.city.name_ko,
                       description=data.get('description') or '',
+                      **{field: data.get(field) for field in ('description_source_url', *DESCRIPTION_CREDIT_FIELDS)},
                       **{field: data.get(field) for field in PHOTO_FIELDS})
         identifier = source_id(place)
         if identifier and not (result['description'] and result['image_url']):

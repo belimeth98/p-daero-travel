@@ -83,5 +83,16 @@ with TemporaryDirectory(prefix='pdaero-catalog-install-') as folder:
             {'country_code':'KR','search':keyword},HTTP_HOST='127.0.0.1'))
         assert response.status_code==200
         assert response.data['results'], f'Public catalog API did not find {keyword}'
+    # Wikipedia intros and Commons photos attach to the places loaded above.
+    wiki_path=BASE/'fixtures/wikimedia_content.json'
+    wiki_expected=json.loads(wiki_path.with_suffix('.manifest.json').read_text(encoding='utf-8'))
+    for _ in range(2):
+        call_command('loaddata',str(wiki_path),stdout=sink,verbosity=0)
+        rows=DestinationContent.objects.filter(provider='WIKIMEDIA')
+        assert rows.count()==wiki_expected['reference_count']
+        for row in rows.select_related('destination'):
+            row.full_clean(validate_unique=False,validate_constraints=False)
+        with connection.cursor() as cursor:
+            assert not cursor.execute('PRAGMA foreign_key_check').fetchall()
     print(f"Offline catalog verified: {Destination.objects.count()} places, {City.objects.count()} cities; loaded twice.")
     connection.close()

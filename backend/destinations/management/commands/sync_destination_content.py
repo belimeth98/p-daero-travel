@@ -183,7 +183,8 @@ class Command(BaseCommand):
                     for future in pending:
                         future.cancel()
                     break
-        records = DestinationContent.objects.filter(destination__is_active=True).select_related('destination')
+        records = DestinationContent.objects.filter(
+            provider='TOURAPI', destination__is_active=True).select_related('destination')
         output = options['export']
         output.parent.mkdir(parents=True, exist_ok=True)
         serialized = serializers.serialize('json', records.order_by('destination_id'),

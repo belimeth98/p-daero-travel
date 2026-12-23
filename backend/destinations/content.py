@@ -1,4 +1,4 @@
-"""Reviewed TourAPI descriptions and licensed public image URLs. Never export to AI."""
+"""Reviewed TourAPI and Wikimedia descriptions and licensed public image URLs. Never export to AI."""
 import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, urlunsplit
@@ -6,6 +6,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Case, F, IntegerField, Q, Value, When
 
 from integrations.policies import DataUse, ProviderPolicy
+from . import wikimedia
 
 SOURCE_URL = 'https://www.data.go.kr/data/15101578/openapi.do'
 LICENSES = {
@@ -15,6 +16,8 @@ LICENSES = {
 CONTENT_FIELDS = frozenset({'description', 'description_source_url', 'description_checked_at',
     'image_url', 'image_title', 'image_credit', 'image_license_code', 'image_source_url', 'image_checked_at'})
 CONTENT_POLICY = ProviderPolicy(persist_fields=CONTENT_FIELDS, display_fields=CONTENT_FIELDS)
+# Computed from the provider and licence code, not stored.
+DESCRIPTION_CREDIT_FIELDS = ('description_attribution', 'description_license', 'description_license_url')
 
 
 class DescriptionParser(HTMLParser):
@@ -84,23 +87,41 @@ def normalize_content(row, expected_id, checked_at, *, include_description=True)
 
 def public_content(place):
     empty = {key: None for key in CONTENT_FIELDS}
-    empty.update(image_license=None, image_license_url=None)
+    empty.update(image_license=None, image_license_url=None, **dict.fromkeys(DESCRIPTION_CREDIT_FIELDS))
     try:
         content = place.content
     except ObjectDoesNotExist:
         return empty
-    if content.provider != 'TOURAPI' or not content.source_external_id.isdigit():
+    wiki = content.provider == wikimedia.PROVIDER
+    if not wiki and (content.provider != 'TOURAPI' or not content.source_external_id.isdigit()):
         return empty
-    result = {key: getattr(content, key) if CONTENT_POLICY.allows(key, DataUse.DISPLAY) else None
-              for key in CONTENT_FIELDS}
-    if content.description_source_url != SOURCE_URL:
+    result = dict(empty)
+    result.update({key: getattr(content, key) if CONTENT_POLICY.allows(key, DataUse.DISPLAY) else None
+                   for key in CONTENT_FIELDS})
+    valid_description = (content.description_source_url.startswith(wikimedia.WIKIPEDIA_PAGE) if wiki
+                         else content.description_source_url == SOURCE_URL)
+    if not valid_description:
         for key in ('description', 'description_source_url', 'description_checked_at'):
             result[key] = None
-    if (content.image_license_code not in LICENSES or image_url(content.image_url) != content.image_url
-            or not content.image_credit or content.image_source_url != content.image_url):
+    elif result['description']:
+        if wiki:
+            result['description_attribution'] = '한국어 위키백과 (첫 문단 발췌)'
+            result['description_license'], result['description_license_url'] = wikimedia.DESCRIPTION_LICENSE
+        else:
+            result['description_attribution'] = '한국관광공사 TourAPI'
+    if wiki:
+        valid_image = (content.image_license_code in wikimedia.LICENSES
+                       and wikimedia.image_url(content.image_url) == content.image_url
+                       and content.image_source_url.startswith(wikimedia.COMMONS_PAGE))
+    else:
+        valid_image = (content.image_license_code in LICENSES and image_url(content.image_url) == content.image_url
+                       and content.image_source_url == content.image_url)
+    if not valid_image or not content.image_url or not content.image_credit:
         for key in ('image_url', 'image_title', 'image_credit', 'image_license_code', 'image_source_url'):
             result[key] = None
-        result.update(image_license=None, image_license_url=None)
+    elif wiki:
+        result['image_license'] = content.image_license_code
+        result['image_license_url'] = wikimedia.LICENSES[content.image_license_code]
     else:
         result['image_license'], result['image_license_url'] = LICENSES[content.image_license_code]
     return result
@@ -119,6 +140,14 @@ def with_display_readiness(queryset):
         content__image_source_url=F('content__image_url'),
     ) & ~Q(content__image_credit='')
     description = reviewed & Q(content__description_source_url=SOURCE_URL, content__description__regex=r'\S')
+    wiki = Q(content__provider=wikimedia.PROVIDER)
+    image |= wiki & Q(
+        content__image_license_code__in=wikimedia.LICENSES,
+        content__image_url__regex=wikimedia.IMAGE_PATTERN,
+        content__image_source_url__startswith=wikimedia.COMMONS_PAGE,
+    ) & ~Q(content__image_credit='')
+    description |= wiki & Q(content__description_source_url__startswith=wikimedia.WIKIPEDIA_PAGE,
+                            content__description__regex=r'\S')
     return queryset.annotate(
         display_image=Case(When(image, then=Value(1)), default=Value(0), output_field=IntegerField()),
         display_description=Case(When(description, then=Value(1)), default=Value(0), output_field=IntegerField()),

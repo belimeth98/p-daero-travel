@@ -15,7 +15,7 @@ SIMILAR_GROUPS = (
     ("adapter", ("어댑터", "변환 플러그", "돼지코")),
     ("payment", ("결제 수단",)),
     ("walking-shoes", ("편한 신발", "운동화")),
-    ("outerwear", ("외투",)),
+    ("outerwear", ("외투", "겉옷")),
 )
 # A label such as '장갑·목도리' names two things; it repeats another one only when both are already covered.
 COMBINABLE = (

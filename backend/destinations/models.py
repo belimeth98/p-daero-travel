@@ -214,14 +214,23 @@ class DestinationContent(TimestampedModel):
 
     def clean(self):
         from django.core.exceptions import ValidationError
+        from . import wikimedia
         from .content import LICENSES, SOURCE_URL, image_url
-        if self.provider != "TOURAPI" or not self.source_external_id.isdigit():
-            raise ValidationError("허용한 TourAPI 콘텐츠 참조를 사용하세요.")
-        if self.description and self.description_source_url != SOURCE_URL:
+        identifier = self.source_external_id
+        if self.provider == "TOURAPI" and identifier.isdigit():
+            description_ok = self.description_source_url == SOURCE_URL
+            image_ok = (image_url(self.image_url) == self.image_url and self.image_license_code in LICENSES
+                        and self.image_source_url == self.image_url)
+        elif self.provider == wikimedia.PROVIDER and identifier.startswith("Q") and identifier[1:].isdigit():
+            description_ok = self.description_source_url.startswith(wikimedia.WIKIPEDIA_PAGE)
+            image_ok = (wikimedia.image_url(self.image_url) == self.image_url
+                        and self.image_license_code in wikimedia.LICENSES
+                        and self.image_source_url.startswith(wikimedia.COMMONS_PAGE))
+        else:
+            raise ValidationError("허용한 콘텐츠 참조를 사용하세요.")
+        if self.description and not description_ok:
             raise ValidationError("소개문 출처를 확인하세요.")
-        if self.image_url and (image_url(self.image_url) != self.image_url
-                               or self.image_license_code not in LICENSES or not self.image_credit
-                               or self.image_source_url != self.image_url):
+        if self.image_url and (not image_ok or not self.image_credit):
             raise ValidationError("사진 URL·출처·이용조건을 확인하세요.")
 
     class Meta:

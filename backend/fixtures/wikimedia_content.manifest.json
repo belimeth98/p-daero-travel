@@ -1,0 +1,31 @@
+{
+  "sources": [
+    "https://ko.wikipedia.org/",
+    "https://commons.wikimedia.org/"
+  ],
+  "collected_at": "2026-12-23T08:02:15.184370+00:00",
+  "target_count": 423,
+  "reference_count": 414,
+  "image_count": 401,
+  "description_count": 332,
+  "description_license": "CC BY-SA 4.0 (첫 문단 발췌, 문서 링크 표시)",
+  "license_counts": {
+    "CC BY 1.0": 3,
+    "CC BY 2.0": 23,
+    "CC BY 2.5": 25,
+    "CC BY 3.0": 14,
+    "CC BY 4.0": 14,
+    "CC BY-SA 2.0": 17,
+    "CC BY-SA 2.5": 6,
+    "CC BY-SA 3.0": 138,
+    "CC BY-SA 4.0": 92,
+    "CC0": 27,
+    "Public domain": 42
+  },
+  "fixture_sha256": "2273d5826bd8cdca2cc01cc6a4135463126bbc0a0040edcdc951f7fc76355f1f",
+  "excluded": [
+    "raw_response",
+    "image_bytes",
+    "AI_EXPORT"
+  ]
+}
