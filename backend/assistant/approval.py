@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from transport.segments import invalidate_segments
 from trips.models import Itinerary
+from trips.airport_buffers import buffer_values
 from trips.journey_boundaries import ensure_journey_boundaries
 from trips.travel_validation import validate_trip_schedule
 from trips.versioning import PlanConflict, change_plan
@@ -166,7 +167,7 @@ def approve_proposal(trip, proposal, key, version, edits=(), *, include_journey_
             verify_references(trip, constraints.manual_places)
             candidate = evaluate_candidate(trip, constraints, changes)
             if not candidate.issues:
-                validation = validate_trip_schedule(trip, candidate.items.values())
+                validation = validate_trip_schedule(trip, candidate.items.values(), airport_buffers=buffer_values(constraints))
                 if validation['conflicts']:
                     raise ScheduleRejected({'validation': validation})
 

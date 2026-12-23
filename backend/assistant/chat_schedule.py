@@ -11,6 +11,8 @@ from django.utils import timezone
 
 from trips.scheduling import day_date
 from destinations.catalog import catalog_queryset
+from trips.flight_windows import country_stays, intersect_stays
+from trips.airport_buffers import buffer_values
 
 from .schedule_hints import DEFAULT_VISIT_MINUTES, EARLY_END_TIME
 from .place_matching import key
@@ -63,6 +65,7 @@ def arrange_chat_places(trip, constraints, items, context, place_refs, manual_re
                 continue
         city_id = city_by_slot[place['city_slot']]
         zone = ZoneInfo(cities[city_id].timezone)
+        stays = country_stays(active, cities[city_id].country_id, **buffer_values(constraints))
         duration = int(place.get('visit_minutes') or DEFAULT_VISIT_MINUTES)
         preferred = place.get('preferred_day')
         days = ([preferred] if preferred else sorted(range(constraints.from_day_index, trip.duration_days + 1),
@@ -95,21 +98,24 @@ def arrange_chat_places(trip, constraints, items, context, place_refs, manual_re
                             closing = min(closing, EARLY_END_TIME.hour * 60 + EARLY_END_TIME.minute)
                         starts = datetime.combine(date, time.min, zone) + timedelta(minutes=opening)
                         ends = datetime.combine(date, time.min, zone) + timedelta(minutes=closing)
-                        lower = max([cutoff, starts, previous_end.get(day, starts)] +
-                            [item.end_at + timedelta(minutes=30) for item in active
-                             if item.day_index == day and item.end_at])
-                        starts = lower.astimezone(zone)
-                        # Round up to a quarter hour and leave a planning buffer.
-                        minutes = starts.hour * 60 + starts.minute + bool(starts.second or starts.microsecond)
-                        starts = datetime.combine(starts.date(), time.min, zone) + timedelta(minutes=((minutes + 14) // 15) * 15)
-                        while starts + timedelta(minutes=duration) <= ends:
-                            finish = starts + timedelta(minutes=duration)
-                            overlap = next(((left, right) for left, right in busy if starts < right and finish > left), None)
-                            if overlap:
-                                starts = (overlap[1] + timedelta(minutes=30)).astimezone(zone)
-                                continue
-                            start_at, end_at = starts, finish
-                            break
+                        for left, right in intersect_stays(stays, starts, ends):
+                            lower = max([cutoff, left, previous_end.get(day, left)] +
+                                [item.end_at + timedelta(minutes=30) for item in active
+                                 if item.day_index == day and item.end_at and (item.kind != 'FLIGHT'
+                                     or (hasattr(item, 'flight') and item.flight.arrival_city.country_id == cities[city_id].country_id))])
+                            starts = lower.astimezone(zone)
+                            minutes = starts.hour * 60 + starts.minute + bool(starts.second or starts.microsecond)
+                            starts = datetime.combine(starts.date(), time.min, zone) + timedelta(minutes=((minutes + 14) // 15) * 15)
+                            while starts + timedelta(minutes=duration) <= right:
+                                finish = starts + timedelta(minutes=duration)
+                                overlap = next(((left, right) for left, right in busy if starts < right and finish > left), None)
+                                if overlap:
+                                    starts = (overlap[1] + timedelta(minutes=30)).astimezone(zone)
+                                    continue
+                                start_at, end_at = starts, finish
+                                break
+                            if start_at:
+                                break
                         if start_at:
                             break
                     if start_at is None:

@@ -16,6 +16,8 @@ from destinations.catalog import catalog_queryset
 from records.models import Expense, VisitRecord
 from trips.itineraries import ItinerarySerializer
 from trips.models import Itinerary, Trip
+from trips.flight_windows import flight_window_issue, normalize_flight_day_orders
+from trips.airport_buffers import buffer_values
 from trips.scheduling import day_date, validate_schedule
 from trips.versioning import PlanConflict
 
@@ -286,8 +288,13 @@ def evaluate_candidate(trip, constraints, changes):
             final = Itinerary(**{f.attname: getattr(current, f.attname) for f in Itinerary._meta.concrete_fields})
             for name, value in values.items():
                 setattr(final, name, value)
+        flight_issue = flight_window_issue(items.values(), final, **buffer_values(constraints))
+        if flight_issue:
+            candidate.issues.append(flight_issue)
+            continue
         candidate.items[final.pk] = final
         candidate.changes.append((current, values))
+    normalize_flight_day_orders(candidate, items)
     slots = {(item.day_index, item.sort_order) for item in candidate.items.values()}
     if len(slots) != len(candidate.items):
         candidate.issues.append("DUPLICATE_SLOT")

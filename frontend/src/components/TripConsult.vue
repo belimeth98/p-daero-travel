@@ -248,6 +248,16 @@ async function edit(changes) {
 }
 
 const dropChip = (chip) => edit(withoutChip(conditions.value, chip))
+async function editAirportBuffer(field, event) {
+  const text = event.target.value.trim()
+  const value = Number(text)
+  if (!text || !Number.isInteger(value) || value < 0 || value > 720) {
+    noteError.value = '공항 여유 시간은 0~720분 사이의 정수로 입력해 주세요.'
+    event.target.value = conditions.value[field]
+    return
+  }
+  await edit({ [field]: value })
+}
 const changePlace = (index, values) => edit({
   places: conditions.value.places.map((place, at) => placeInput(at === index ? { ...place, ...values } : place)),
 })
@@ -391,6 +401,20 @@ watch(() => props.trip.id, load, { immediate: true })
                     </label>
                     <label class="consult-check"><input type="checkbox" :checked="conditions.walk_less" :disabled="locked" @change="edit({ walk_less: $event.target.checked })"> 걷는 거리를 줄여요</label>
                     <label class="consult-check"><input type="checkbox" :checked="conditions.allow_similar_places" :disabled="locked" @change="edit({ allow_similar_places: $event.target.checked })"> 같은 유형의 장소도 여러 곳 가고 싶어요</label>
+                    <fieldset v-if="trip.trip_type === 'INTERNATIONAL'" class="consult-place">
+                      <legend>공항 이동·수속 여유 시간</legend>
+                      <label>도착 후 여유(분)
+                        <input type="number" class="form-control form-control-sm" min="0" max="720" step="1"
+                          :value="conditions.arrival_buffer_minutes ?? 120" :disabled="locked"
+                          @change="editAirportBuffer('arrival_buffer_minutes', $event)" />
+                      </label>
+                      <label>출발 전 여유(분)
+                        <input type="number" class="form-control form-control-sm" min="0" max="720" step="1"
+                          :value="conditions.departure_buffer_minutes ?? 180" :disabled="locked"
+                          @change="editAirportBuffer('departure_buffer_minutes', $event)" />
+                      </label>
+                      <p class="small text-secondary mb-0">입국 수속·공항 이동, 공항 이동·출국 준비를 포함한 계획값이에요. 실제 공항과 이동 거리에 맞춰 조정해 주세요. 변경한 값은 초안을 다시 만들어 반영하면 적용돼요.</p>
+                    </fieldset>
                     <fieldset v-for="(place, index) in conditions.places" :key="`${place.query}-${index}`" class="consult-place">
                       <legend>꼭 갈 장소 · {{ place.name || place.query }}</legend>
                       <label>일차
@@ -454,6 +478,7 @@ watch(() => props.trip.id, load, { immediate: true })
         <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
         <p v-else class="small text-secondary consult-lead">꼭 갈 장소를 먼저 넣고, AI 추천은 같은 유형이 하루에 반복되지 않게 골라요. 남은 장소는 다른 추천 후보로 보관해요.</p>
         <p v-if="trip.trip_type === 'INTERNATIONAL' && candidate && !approved" class="small text-secondary">초안을 반영하면 첫날 출국·마지막 날 입국 준비 일정도 추가해요. 이미 등록된 항공 일정은 유지하며 항공편과 시각은 직접 정해 주세요.</p>
+        <p v-if="trip.trip_type === 'INTERNATIONAL' && conditions" class="small text-secondary">공항 여유 시간 · 도착 후 {{ conditions.arrival_buffer_minutes ?? 120 }}분 / 출발 전 {{ conditions.departure_buffer_minutes ?? 180 }}분을 확보해요. ‘여행 속도·이동·방문 시간’에서 바꿀 수 있어요.</p>
         <p v-if="earlier && !operation" class="small consult-lead" role="status">
           {{ proposal ? '직전에 만든 초안이 남아 있어요.' : '조건을 바꿔서 이전 초안을 닫았어요.' }}
           <button type="button" class="btn btn-link btn-sm p-0 align-baseline" :disabled="locked" @click="swapEarlier">{{ proposal ? '이전 초안과 바꿔 보기' : '이전 초안 다시 보기' }}</button>

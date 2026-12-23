@@ -1,4 +1,7 @@
 export const conflictLabels = {
+  INSUFFICIENT_AIRPORT_BUFFER: '공항 이동·수속 여유 시간 부족',
+  OUTSIDE_FLIGHT_STAY: '항공편 기준 현지 체류 시간 밖의 관광 일정',
+  FLIGHT_TIME_REQUIRED: '항공편이 있는 날의 관광 시각 확인 필요',
   TIME_OVERLAP: '시간 겹침',
   TRAVEL_TIME_INFEASIBLE: '이동시간 부족',
 }
