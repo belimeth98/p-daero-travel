@@ -16,6 +16,7 @@ from rest_framework.response import Response
 
 from destinations.catalog import catalog_queryset
 from integrations.adapters.domestic.kakao_local import KakaoLocalAdapter, LocalSearchQuery
+from integrations.adapters.overseas.places import COUNTRIES
 from trips.versioning import PlanConflict, PlanVersionSerializer
 
 from .chat import HISTORY_MESSAGE_LIMIT, ChatChanged, redact_private_text, request_reply, save_turn
@@ -29,6 +30,9 @@ from .approval import EditsRejected, approve_proposal
 from .models import AIProposal
 from .proposal_views import EditInput, ProposalSerializer
 from .place_preview import same_place, short_city
+from .place_matching import find_catalog_place
+from .overseas_places import OverseasResolver, PlaceResolutionFailure
+from .condition_matching import MENU_THEMES
 from .proposals import PROPOSAL_TTL, available_places, eligible_trip, evaluate_candidate, generate_proposal
 from .serializers import ChatInputSerializer, ChatMessageSerializer
 from .views import PrivateChatView
@@ -143,16 +147,7 @@ class ConsultOutput(ProposalSchema):
 def resolve_destination(trip, user, query, retained=None):
     """Find an available catalog place in the trip's cities, preferring the previous resolution."""
     rows = catalog_queryset(user).filter(city_id__in=trip.cities.values("city_id"))
-    if retained is not None:
-        kept = rows.filter(pk=retained).first()
-        if kept is not None:
-            return kept
-    exact = rows.filter(name__iexact=query).order_by("pk").first()
-    if exact is not None:
-        return exact
-    if len(query) < 2:
-        return None
-    return rows.filter(Q(name__icontains=query)).order_by("-is_favorite", "name", "pk").first()
+    return find_catalog_place(rows.order_by('-is_favorite', 'pk'), query, retained=retained, partial=True)
 
 
 def normalize(trip, user, conditions, previous=None):
@@ -403,13 +398,24 @@ class ConditionsView(ConsultView):
         return Response(represent(session, trip, request.user))
 
 
+class ConfirmedPlaceInput(serializers.Serializer):
+    query = serializers.CharField(max_length=60)
+    city_id = serializers.IntegerField(min_value=1)
+    google_place_id = serializers.RegexField(r'^[A-Za-z0-9_-]{1,255}$')
+
+
 class DraftInput(PlanVersionSerializer):
     expected_revision = serializers.IntegerField(min_value=0)
     purpose = serializers.ChoiceField(choices=PURPOSES, required=False, default="GENERATE")
+    skip_recommended_places = serializers.ListField(child=serializers.CharField(max_length=60),
+        max_length=MAX_RECOMMENDED, required=False, default=list)
+    confirmed_places = ConfirmedPlaceInput(many=True, required=False, default=list)
 
     def validate(self, attrs):
         if set(self.initial_data) - set(self.fields):
             raise serializers.ValidationError("지원하지 않는 초안 요청 항목이 있어요.")
+        if len(attrs['confirmed_places']) > MAX_RECOMMENDED:
+            raise serializers.ValidationError({'confirmed_places': '한 번에 최대 6곳의 위치를 확인할 수 있어요.'})
         return attrs
 
 
@@ -450,42 +456,60 @@ def kakao_confirms(city, query):
                for name in (compact(row.name) for row in result.data))
 
 
-def check_unresolved(trip, constraints, places):
-    """Add places missing from the catalog as the user's own named places when Kakao confirms they exist.
-
-    Only the name the user typed is kept (as an unverified manual place); no Kakao id, address or coordinates.
-    The requested day and meal travel with it, so the draft can honour them like any other place.
-    """
-    cities = [visit.city for visit in trip.cities.select_related("city").order_by("visit_order")
-              if visit.city.is_enabled and visit.city.country_id == "KR"]
-    scheduled = {(item.city_id, item.title) for item in trip.itineraries.exclude(status="CANCELLED")}
+def check_unresolved(trip, constraints, places, *, resolver=None, origin='requested'):
+    """Resolve named places without persisting provider response content."""
+    resolver = resolver or OverseasResolver()
+    cities = [visit.city for visit in trip.cities.select_related('city').order_by('visit_order')
+              if visit.city.is_enabled and visit.city.country.is_enabled]
+    scheduled = {(item.city_id, item.title) for item in trip.itineraries.exclude(status='CANCELLED')}
+    scheduled_external = set(trip.itineraries.exclude(status='CANCELLED').exclude(google_place_id__isnull=True)
+                             .values_list('google_place_id', flat=True))
     checks = []
-    room = 12 - len(constraints.required_destination_ids)
     for place in places:
-        query = place.query
-        if not cities:
-            checks.append({"query": query, "status": "unsupported"})
+        base = {'query': place.query, **({'origin': origin} if origin == 'recommendation' else {})}
+        if any((city.pk, redact_private_text(place.query)) in scheduled for city in cities):
+            checks.append({**base, 'status': 'exists'})
             continue
-        if any((city.pk, redact_private_text(query)) in scheduled for city in cities):
-            # Already on the schedule (for example from an earlier approval): never add it a second time.
-            checks.append({"query": query, "status": "exists"})
+        if any(manual.name == redact_private_text(place.query) for manual in constraints.manual_places):
             continue
-        if len(constraints.manual_places) >= room:
-            checks.append({"query": query, "status": "skipped"})
+        if len(constraints.manual_places) + len(constraints.required_destination_ids) >= 12:
+            checks.append({**base, 'status': 'limit'})
             continue
-        found, failed = None, False
+        found, failures, confirmable = [], [], []
         for city in cities:
-            answer = kakao_confirms(city, query)
-            failed = failed or answer is None
-            if answer:
-                found = city
-                break
-        if found:
-            constraints.manual_places.append(ManualPlace(
-                name=redact_private_text(query), city_id=found.pk, day_index=place.day_index, meal=place.meal))
-            checks.append({"query": query, "status": "added"})
+            if city.country_id == 'KR':
+                confirmed = kakao_confirms(city, place.query)
+                answer = {'status': 'added' if confirmed else 'unavailable' if confirmed is None else 'not_found'}
+                provider = 'KAKAO_LOCAL'
+            elif city.country_id in COUNTRIES:
+                answer = resolver.search(city, place.query)
+                provider = 'GOOGLE_PLACES'
+            else:
+                answer, provider = {'status': 'unsupported'}, 'UNSUPPORTED'
+            if answer['status'] == 'added':
+                found.append((city, answer, provider))
+            else:
+                failures.append(answer['status'])
+                if answer.get('confirmation') or answer.get('options'):
+                    confirmable.append(answer)
+        if len(found) == 1 and not any(status == 'limit' for status in failures):
+            city, answer, provider = found[0]
+            identifier = answer.get('google_place_id')
+            if identifier and (identifier in scheduled_external or any(manual.google_place_id == identifier for manual in constraints.manual_places)):
+                checks.append({**base, 'status': 'exists', 'provider': provider})
+                continue
+            constraints.manual_places.append(ManualPlace(name=redact_private_text(place.query), city_id=city.pk,
+                day_index=place.day_index, meal=place.meal, google_place_id=identifier,
+                location_confirmed=answer.get('location_confirmed', False)))
+            checks.append({**base, 'status': 'added', **({'provider': provider} if provider == 'GOOGLE_PLACES' else {})})
         else:
-            checks.append({"query": query, "status": "unavailable" if failed else "not_found"})
+            status = 'ambiguous' if len(found) > 1 else next((value for value in
+                ('unavailable', 'limit', 'ambiguous', 'name_confirmation', 'wrong_city', 'not_found', 'unsupported') if value in failures), 'unsupported')
+            extra = {}
+            if confirmable and status in ('ambiguous', 'name_confirmation', 'wrong_city'):
+                candidate = next((row for row in confirmable if row['status'] == status), confirmable[0])
+                extra = {field: candidate[field] for field in ('confirmation', 'preview', 'options') if field in candidate}
+            checks.append({**base, 'status': status, **extra})
     return checks
 
 
@@ -500,34 +524,35 @@ def recommended_names(session):
     return []
 
 
-def add_recommendations(trip, session, constraints):
-    """Put what the chat recommended into the draft. Names that cannot be confirmed are left out quietly."""
-    visits = [visit for visit in trip.cities.select_related("city").order_by("visit_order") if visit.city.is_enabled]
-    scheduled = set(trip.itineraries.exclude(status="CANCELLED").values_list("destination_id", flat=True))
-    titles = set(trip.itineraries.exclude(status="CANCELLED").values_list("title", flat=True))
+def add_recommendations(trip, session, constraints, *, resolver=None, skip=()):
+    """Keep the chat's place identities, and return failures instead of silently dropping names."""
     rows = available_places(trip)
-    catalog = list(rows.values_list("pk", "name", "city_id"))
+    scheduled = set(trip.itineraries.exclude(status='CANCELLED').values_list('destination_id', flat=True))
+    names = recommended_names(session)
+    unknown_skips = set(skip) - set(names)
+    if unknown_skips:
+        raise serializers.ValidationError({'conditions': '현재 상담에서 추천한 장소만 제외할 수 있어요.'})
+    checks, missing = [], []
     limit = min(MAX_RECOMMENDED, PER_DAY[constraints.pace] * trip.duration_days)
-    added = 0
-    for name in recommended_names(session):
-        used = len(constraints.required_destination_ids) + len(constraints.manual_places)
-        if added >= limit or used >= 12:
-            break
-        match = next((pk for visit in visits for pk, title, city_id in catalog
-                      if city_id == visit.city_id and same_place(title, name, short_city(visit.city.name_ko))), None)
+    considered = 0
+    for name in names:
+        base = {'query': name, 'origin': 'recommendation'}
+        if name in skip:
+            checks.append({**base, 'status': 'excluded'})
+            continue
+        if considered >= limit:
+            checks.append({**base, 'status': 'limit'})
+            continue
+        considered += 1
+        match = find_catalog_place(rows, name)
         if match is not None:
-            if match not in scheduled and match not in constraints.required_destination_ids:
-                constraints.required_destination_ids.append(match)
-                added += 1
-            continue
-        title = redact_private_text(name)
-        if title in titles or any(place.name == title for place in constraints.manual_places):
-            continue
-        for visit in visits:
-            if visit.city.country_id == "KR" and kakao_confirms(visit.city, name):
-                constraints.manual_places.append(ManualPlace(name=title, city_id=visit.city_id))
-                added += 1
-                break
+            if match.pk not in scheduled and match.pk not in constraints.required_destination_ids:
+                constraints.required_destination_ids.append(match.pk)
+            checks.append({**base, 'status': 'exists' if match.pk in scheduled else 'catalog'})
+        else:
+            missing.append(ConsultPlace(query=name))
+    checks.extend(check_unresolved(trip, constraints, missing, resolver=resolver, origin='recommendation'))
+    return checks
 
 
 class DraftView(ConsultView):
@@ -548,19 +573,26 @@ class DraftView(ConsultView):
             raise PlanConflict()
         if not has_travel_conditions(conditions):
             raise serializers.ValidationError({'conditions': '먼저 원하는 관광지 유형이나 가고 싶은 장소, 여행 속도 같은 조건을 알려 주세요.'})
+        constraints, unresolved = build_constraints(trip, conditions)
+        allowed_names = {place.query for place in unresolved} | set(recommended_names(session))
+        allowed_cities = set(trip.cities.values_list('city_id', flat=True))
+        if any(row['query'] not in allowed_names or row['city_id'] not in allowed_cities for row in data['confirmed_places']):
+            raise serializers.ValidationError({'conditions': '현재 상담 장소와 여행 도시에 대해서만 위치를 확인할 수 있어요.'})
+        resolver = OverseasResolver(data['confirmed_places'])
+        checks = check_unresolved(trip, constraints, unresolved, resolver=resolver)
+        checks.extend(add_recommendations(trip, session, constraints, resolver=resolver, skip=data['skip_recommended_places']))
+        failed = [check for check in checks if check['status'] not in ('added', 'exists', 'catalog', 'excluded')]
+        if failed:
+            raise PlaceResolutionFailure(failed)
         try:
             place_filter = matching_place_filter(conditions.notes, available_places(trip))
         except UnmatchedConditions:
-            raise serializers.ValidationError({'conditions': CLARIFY_CONDITIONS}) from None
-        constraints, unresolved = build_constraints(trip, conditions)
-        checks = check_unresolved(trip, constraints, unresolved)
-        if any(check['status'] == 'unavailable' for check in checks):
-            error = APIException('장소 검색 서비스에 연결하지 못했어요. 입력한 조건은 유지했어요. 잠시 후 다시 시도해 주세요.')
-            error.status_code = 503
-            raise error
-        if any(check['status'] in ('not_found', 'unsupported', 'skipped') for check in checks):
-            raise serializers.ValidationError({'conditions': CLARIFY_CONDITIONS})
-        add_recommendations(trip, session, constraints)
+            # Explicit, verified overseas places remain usable when this city's
+            # local catalog has no entries for a selected menu theme.
+            if any(place.google_place_id for place in constraints.manual_places) and all(note in MENU_THEMES for note in conditions.notes):
+                place_filter = Q(pk__in=[])
+            else:
+                raise serializers.ValidationError({'conditions': CLARIFY_CONDITIONS}) from None
         reason = redact_private_text("; ".join(conditions.notes))[:500]
         request_type = data["purpose"]
         if request_type == "REPLAN":
@@ -579,7 +611,7 @@ class DraftView(ConsultView):
 
         proposal = generate_proposal(trip, request_type, reason, constraints, data["expected_plan_version"],
                                      on_created=attach, place_filter=place_filter,
-                                     interest_filters=selected_theme_filters(conditions.notes))
+                                     interest_filters=selected_theme_filters(conditions.notes), external_checked=True)
         session.refresh_from_db()
         return Response({"proposal": self.get_serializer(proposal).data, "place_checks": checks,
                          "conditions": represent(session, trip, request.user)}, status=status.HTTP_201_CREATED)

@@ -372,3 +372,12 @@
 - `PUT trips/{tid}/route-segments/selection/`: `from_itinerary_id`, `to_itinerary_id`, `expected_plan_version`, `mode`, `duration_min`(1~10080), `transfer_count`(선택), `note`(선택, 200자). `option_id`, `query`는 받지 않는다. `provider=MANUAL`, `status=VALID`로 저장하고 이전 값은 지운다.
 - 구간 응답에 `note`를 추가했다. `route_segment.note` 열을 더하는 `transport.0002` 마이그레이션이 필요하다.
 - 일정 검증은 직접 입력한 소요 시간을 사용한다. 예전에 저장한 TAGO 구간은 다시 선택하도록 안내한다.
+
+
+## 2026-12-23 · 해외 상담 장소의 확인과 같은 참조 유지
+
+- 기존 `constraints.manual_places[]`와 후보 `changes[].manual_place`에 optional `google_place_id`, `location_confirmed`를 추가한다. 참조가 없는 기존 수동 장소에는 해당 optional 필드를 내보내지 않는다. 이름은 원래 사용자/상담에서 사용한 값이며 Google 응답의 이름·주소·좌표·원문은 저장하지 않는다. Itinerary의 기존 google_place_id 필드를 사용하므로 모델/마이그레이션 추가는 없다.
+- 상담 초안은 DB 한글/현지 이름을 우선 확인하고 해외 누락 장소는 기존 Google Places로 확인한다. ID는 서버에만 보관하며 일정 생성 AI에는 M 참조/일차·식사 힌트만 보낸다. 직접 제안 API가 외부 ID를 받는 경우에도 생성 전에 실제 ID/이름/국가·도시를 검증하고, 승인 전에는 재조회한다. 사용자의 장소·위치 확인이 있는 경우 같은 국가의 근교/다른 명칭을 연결할 수 있다. 다른 국가 또는 변경된 ID는 거부한다.
+- `POST ai/sessions/{id}/draft/`에 선택적 `skip_recommended_places: string[]`(최대 6개), `confirmed_places: [{query, city_id, google_place_id}]`(최대 6개)를 추가한다. 제외/확인은 현재 상담이 추천했거나 요청 조건에 있는 이름과 여행 도시에만 적용한다. 제외는 상담 추천에만 적용되며 별도 필수 장소 조건은 유지한다. 요청에는 Google 미리보기 원문을 보내지 않는다.
+- 확인 불가는 400 PLACE_RESOLUTION_FAILED, 조회 장애는 503 PLACE_RESOLUTION_FAILED/retryable로 반환한다. error.fields.conditions와 place_checks에는 원래 문의 이름·상태·추천 여부를 담는다. 상태는 not_found/unsupported/ambiguous/name_confirmation/wrong_city/limit/unavailable 등이 있으며, 표시/확인이 필요한 경우 policy를 통과한 요청 한정 preview 및 confirmation 또는 options를 반환한다. 해당 미리보기는 클라이언트 표시용이며 DB·캐시·AI 입력에 넣지 않는다.
+- 성공 응답의 place_checks는 catalog/added/exists/excluded를 사용하고 Google 확인은 provider:GOOGLE_PLACES로 구분한다. 누락·모호한 이름을 다른 DB 후보로 조용히 바꾸지 않으며, 사용자가 추천 제외를 명시한 경우에만 다른 조건으로 초안을 만들 수 있다. 초안/승인/멱등성/버전·보호 일정 규칙은 유지한다.

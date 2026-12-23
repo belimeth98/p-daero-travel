@@ -25,6 +25,7 @@ from .models import AIProposal
 from .schedule_hints import (EARLY_END_TIME, VISIT_MINUTES, DEFAULT_VISIT_MINUTES, area_numbers, far_apart_days,
                              target_per_day)
 from .proposal_schema import ManualPlace, ModelOutput
+from .overseas_places import verify_references
 
 
 PROPOSAL_TTL = timedelta(minutes=30)
@@ -204,6 +205,7 @@ def evaluate_candidate(trip, constraints, changes):
     place_ids = {change["destination_id"] for change in changes if change["action"] == "ADD" and "destination_id" in change}
     places = available_places(trip).in_bulk(place_ids)
     for index, change in enumerate(changes, 1):
+        external_id = None
         action = change["action"]
         item_id = change.get("itinerary_id")
         current = items.get(item_id)
@@ -240,7 +242,8 @@ def evaluate_candidate(trip, constraints, changes):
                     continue
                 fields.update(city_id=manual.city_id, title=manual.name,
                               private_note="AI 제안 장소 · 위치와 운영 여부 미확인")
-                candidate.warnings.append("UNVERIFIED_PLACE")
+                external_id = manual.google_place_id
+                candidate.warnings.append("OPENING_HOURS_UNVERIFIED" if external_id else "UNVERIFIED_PLACE")
             else:
                 place = places.get(change.get("destination_id"))
                 if place is None:
@@ -258,6 +261,9 @@ def evaluate_candidate(trip, constraints, changes):
             candidate.issues.append("INVALID_ITINERARY_TIME_OR_LOCATION")
             continue
         values = serializer.validated_data
+        if external_id:
+            values['google_place_id'] = external_id
+            values['private_note'] = '상담 장소 · Google 장소 연결 · 운영 여부 미확인'
         if ((values["start_at"] is not None and values["start_at"] < cutoff)
                 or (values["start_at"] is None and day_date(trip, values['day_index'])
                     <= cutoff.astimezone(ZoneInfo(values['start_timezone'])).date())):
@@ -288,6 +294,7 @@ def evaluate_candidate(trip, constraints, changes):
         candidate.issues.append("REQUIRED_DESTINATION_MISSING")
     for place in constraints.manual_places:
         if not any(item.city_id == place.city_id and item.title == place.name
+                   and (not place.google_place_id or item.google_place_id == place.google_place_id)
                    and item.status != Itinerary.Status.CANCELLED for item in candidate.items.values()):
             candidate.issues.append("REQUIRED_MANUAL_PLACE_MISSING")
     for current, values in candidate.changes:
@@ -333,10 +340,12 @@ def translate_changes(model_candidate, place_refs, item_refs, manual_refs=None):
     return changes
 
 
-def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=()):
+def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=(), external_checked=False):
     if version != trip.plan_version:
         raise PlanConflict()
     check_request(trip, request_type, constraints)
+    if not external_checked:
+        verify_references(trip, constraints.manual_places)
     items = list(trip.itineraries.all())
     context, place_refs, item_refs = generation_context(trip, constraints, items, place_filter=place_filter,
                                                        interest_filters=interest_filters)

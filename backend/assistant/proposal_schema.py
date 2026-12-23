@@ -2,7 +2,7 @@ from datetime import datetime, time
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 
 class ProposalSchema(BaseModel):
@@ -21,6 +21,17 @@ class ManualPlace(ProposalSchema):
     source: Literal["LLM_UNVERIFIED"] = "LLM_UNVERIFIED"
     day_index: Day | None = None
     meal: Literal["BREAKFAST", "LUNCH", "DINNER"] | None = None
+    google_place_id: Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{1,255}$')] | None = None
+    location_confirmed: bool = False
+
+    @model_serializer(mode='wrap')
+    def serialize_reference(self, handler):
+        values = handler(self)
+        if not self.google_place_id:
+            values.pop('google_place_id', None)
+        if not self.location_confirmed:
+            values.pop('location_confirmed', None)
+        return values
 
     @field_validator("name")
     @classmethod

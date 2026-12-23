@@ -18,6 +18,7 @@ from destinations.tourapi import CollectionLimitError
 
 from .models import ChatMessage
 from .views import PrivateChatView
+from .place_matching import find_catalog_place
 
 CACHE_SECONDS = 60 * 60 * 6
 SUMMARY_LENGTH = 160
@@ -114,10 +115,9 @@ def preview(trip, name):
     for visit in visits:
         city = short_city(visit.city.name_ko)
         rows = catalog_queryset().filter(city_id=visit.city_id)
-        match = next((pk for pk, title in rows.values_list('pk', 'name') if same_place(title, name, city)), None)
-        if match is None:
+        place = find_catalog_place(rows, name)
+        if place is None:
             continue
-        place = rows.get(pk=match)
         data = public_place(place)
         result.update(found=True, destination_id=place.pk, category_code=place.category_code,
                       country_code=data['country_code'], description=data.get('description') or '',

@@ -10,6 +10,7 @@ import { defaultEndTime } from '../api/trips.js'
 import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { chatError } from '../api/assistant.js'
 import { conditionFeedback } from '../api/tripConsult.js'
+import { googlePlaceLink, placeResolutionIssues } from '../api/tripConsult.js'
 import { consultThemeGroups, hasTheme, maxSelectedThemes, selectedThemeCount, themeAvailable, toggleTheme } from '../api/consultThemes.js'
 import {
   arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, toggleRemove, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
@@ -18,6 +19,7 @@ import {
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalNotes } from '../api/tripProposals.js'
 
 function draftPlaceLink(row) {
+  if (row.googlePlaceId) return googlePlaceLink(row.title, row.googlePlaceId)
   const city = props.trip.cities.find(entry => entry.city_id === row.cityId)
   return city?.country_code === 'KR' ? kakaoPlaceSearchLink(row.title, city.name_ko) : ''
 }
@@ -33,6 +35,8 @@ const loading = ref(true), operation = ref(''), error = ref(''), notice = ref(''
 const placeNotes = ref([]), arranging = ref(false), working = ref([]), editingKey = ref(''), editNotice = ref('')
 const conversationBusy = ref(false), now = ref(Date.now())
 const placeFeedback = ref('')
+const placeIssues = ref([]), excludedRecommendations = ref([])
+const confirmedPlaces = ref([])
 const noteError = ref('')
 const themesOpen = ref(false)
 let disposed = false, token = 0
@@ -113,6 +117,10 @@ function swapEarlier() {
 
 function fail(issue, describe = consultError) {
   if (disposed) return
+  if (operation.value === 'draft') {
+    placeIssues.value = placeResolutionIssues(issue)
+    if (placeIssues.value.length) { proposal.value = null; chosen.value = ''; arranging.value = false }
+  }
   const feedback = conditionFeedback(issue)
   if (feedback) {
     if (operation.value === 'edit') { noteError.value = feedback; return }
@@ -168,6 +176,8 @@ async function loadProposal(id) {
 }
 
 async function open(entry) {
+  confirmedPlaces.value = []
+  placeIssues.value = []; excludedRecommendations.value = []
   const mine = ++token
   session.value = entry; conditions.value = null; proposal.value = null; earlier.value = null; placeFeedback.value = ''; noteError.value = ''; dateNotice.value = false; themesOpen.value = false
   try {
@@ -206,6 +216,8 @@ async function choose(event) {
 }
 
 function onConditions(next) {
+  confirmedPlaces.value = []
+  placeIssues.value = []; excludedRecommendations.value = []
   conditions.value = next; placeFeedback.value = ''; noteError.value = ''
   if (proposal.value && next.last_proposal_id !== proposal.value.id) {
     keepEarlier(); proposal.value = null; chosen.value = ''; notice.value = ''
@@ -248,7 +260,8 @@ async function makeDraft() {
   if (!props.trip.start_date) { dateNotice.value = true; return }
   dateNotice.value = false
   await run('draft', async () => {
-    const data = await createDraft(session.value.id, conditions.value.revision, props.trip.plan_version, props.purpose)
+    placeIssues.value = []
+    const data = await createDraft(session.value.id, conditions.value.revision, props.trip.plan_version, props.purpose, excludedRecommendations.value, confirmedPlaces.value)
     if (disposed) return
     conditions.value = data.conditions
     placeNotes.value = placeCheckNotes(data.place_checks)
@@ -256,6 +269,19 @@ async function makeDraft() {
     if (!selectable.value.length && !placeFeedback.value) notice.value = '조건에 맞는 승인 가능한 일정을 찾지 못했어요. 조건을 바꿔 다시 만들어 보세요.'
   }, draftError)
   // Conditions remain available for retry; failed condition validation clears the earlier draft.
+}
+
+async function excludeRecommendation(query) {
+  if (!placeIssues.value.some(row => row.query === query && row.origin === 'recommendation')) return
+  excludedRecommendations.value = [...new Set([...excludedRecommendations.value, query])]
+  await makeDraft()
+}
+
+async function confirmPlace(issue) {
+  if (!issue.confirmation) return
+  const { query, city_id, google_place_id } = issue.confirmation
+  confirmedPlaces.value = [...confirmedPlaces.value.filter(row => row.query !== query), { query, city_id: Number(city_id), google_place_id }]
+  await makeDraft()
 }
 
 async function apply() {
@@ -369,6 +395,31 @@ watch(() => props.trip.id, load, { immediate: true })
           </AssistantConversation>
         </template>
         <ScheduleValidationReport v-if="scheduleValidation" :report="scheduleValidation" :items="items" class="mt-3" />
+        <div v-if="placeIssues.length" class="notice-panel mt-3" role="alert">
+          <div>
+            <p class="mb-2">다음 장소를 확인하지 못했어요. 다른 장소로 자동 변경하지 않았어요.</p>
+            <ul class="ps-3 mb-2">
+              <li v-for="issue in placeIssues" :key="issue.query" class="mb-2">
+                {{ issue.query }}
+                <template v-if="issue.confirmation && issue.preview">
+                  <small class="d-block">주소상 여행 도시와 달라 확인이 필요해요: {{ issue.preview.name }} · {{ issue.preview.address }}</small>
+                  <a :href="issue.preview.map_url" target="_blank" rel="noopener noreferrer" class="small">Google Maps에서 위치 확인 ↗</a>
+                  <small v-for="(attribution, index) in issue.preview.attributions ?? []" :key="index" class="d-block">{{ attribution.provider }}</small>
+                  <button class="btn btn-sm btn-guide-outline ms-2" :disabled="locked" @click="confirmPlace(issue)">이 장소가 맞아요 · {{ issue.confirmation.city_name }} 일정에 포함</button>
+                </template>
+                <div v-for="option in issue.options ?? []" :key="option.confirmation.google_place_id" class="mt-2">
+                  <small class="d-block">{{ option.preview.name }} · {{ option.preview.address }}</small>
+                  <a :href="option.preview.map_url" target="_blank" rel="noopener noreferrer" class="small">Google Maps에서 이름·위치 확인 ↗</a>
+                  <small v-for="(attribution, index) in option.preview.attributions ?? []" :key="index" class="d-block">{{ attribution.provider }}</small>
+                  <button class="btn btn-sm btn-guide-outline ms-2" :disabled="locked" @click="confirmPlace(option)">이 장소가 맞아요 · {{ option.confirmation.city_name }} 일정에 포함</button>
+                </div>
+                <button v-if="issue.origin === 'recommendation'" class="btn btn-sm btn-guide-outline ms-2" :disabled="locked" @click="excludeRecommendation(issue.query)">이 추천 제외하고 다시 만들기</button>
+                <small v-else class="d-block">반영한 조건에서 장소명을 확인해 주세요.</small>
+              </li>
+            </ul>
+            <button class="btn btn-sm btn-guide-outline" :disabled="locked" @click="makeDraft">다시 검색</button>
+          </div>
+        </div>
         <p v-if="error && session" class="alert alert-danger mt-3 mb-0" role="alert">{{ error }}
           <button v-if="!operation" type="button" class="btn btn-link btn-sm p-0 ms-2" @click="error = ''">닫기</button></p>
       </section>
@@ -408,12 +459,14 @@ watch(() => props.trip.id, load, { immediate: true })
                 <button v-if="editing && row.movable && !row.removed" type="button" class="consult-time consult-time-btn" :aria-expanded="editingKey === row.key" :aria-label="`${row.title} 시간과 일차 바꾸기`" :disabled="locked" @click="toggleTime(row)">{{ row.time || '시간 미정' }}</button>
                 <time v-else class="consult-time">{{ row.time || '시간 미정' }}</time>
                 <span class="consult-title">
-                  <PlaceMention v-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" />
+                  <a v-if="row.googlePlaceId" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer">{{ row.title }}</a>
+                  <PlaceMention v-else-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" />
                   <template v-else>{{ row.title }}</template>
                   <span v-if="row.change" class="visually-hidden"> — </span><em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-else-if="candidate" class="consult-existing">기존</small>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
+                  <small v-if="row.googlePlaceId" class="d-block text-secondary">Google Maps 장소 연결 · 운영시간 미확인</small>
                   <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">카카오맵에서 장소 확인 ↗</a>
                 </span>
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">
