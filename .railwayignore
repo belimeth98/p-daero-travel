@@ -1,0 +1,7 @@
+docs/
+screenshot/
+demo_video/
+backend/media/
+**/.env
+**/.env.*
+**/*.sqlite3*
