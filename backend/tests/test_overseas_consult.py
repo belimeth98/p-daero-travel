@@ -79,7 +79,7 @@ class OverseasConsultTests(TripApiTestCase):
         approval = self.client.post(reverse('ai-proposal-approval', args=[self.tid, proposal['id']]),
             {'selected_key': '1', 'expected_plan_version': 1}, format='json')
         self.assertEqual(approval.status_code, 200, approval.data)
-        item = Itinerary.objects.get()
+        item = Itinerary.objects.get(kind='VISIT')
         self.assertEqual((item.title, item.google_place_id, item.city_id), (self.requested, self.identifier, self.tokyo.pk))
         self.assertIsNone(item.destination_id)
         self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
@@ -300,7 +300,7 @@ class OverseasConsultTests(TripApiTestCase):
         approval = self.client.post(reverse('ai-proposal-approval', args=[self.tid, proposal['id']]),
             {'selected_key': '1', 'expected_plan_version': 1}, format='json')
         self.assertEqual(approval.status_code, 200, approval.data)
-        self.assertEqual(Itinerary.objects.get().google_place_id, self.identifier)
+        self.assertEqual(Itinerary.objects.get(kind='VISIT').google_place_id, self.identifier)
         stored = str((list(Itinerary.objects.values()), AIProposal.objects.get().constraints))
         self.assertNotIn(self.provider_name, stored)
         self.assertNotIn(row['formattedAddress'], stored)
@@ -360,8 +360,8 @@ class OverseasConsultTests(TripApiTestCase):
         approval = self.client.post(reverse('ai-proposal-approval', args=[self.tid, proposal['id']]),
             {'selected_key': '1', 'expected_plan_version': 1}, format='json')
         self.assertEqual(approval.status_code, 200, approval.data)
-        self.assertEqual(Itinerary.objects.get().title, self.requested)
-        self.assertIsNone(Itinerary.objects.get().google_place_id)
+        self.assertEqual(Itinerary.objects.get(kind='VISIT').title, self.requested)
+        self.assertIsNone(Itinerary.objects.get(kind='VISIT').google_place_id)
         self.http.assert_not_called()
 
     def test_chat_recommendations_alone_are_enough_and_are_resumable(self):

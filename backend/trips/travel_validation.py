@@ -12,6 +12,7 @@ from transport.domestic import DomesticTransport, eligible_providers
 from transport.segments import effective_status, mode_allowed, trip_segments
 
 from .models import Itinerary
+from .journey_boundaries import journey_boundary
 from .scheduling import validate_schedule
 
 
@@ -51,7 +52,7 @@ def validate_trip_schedule(trip, items=None, *, focus_ids=None, transport=None, 
     report = validate_schedule(selected)
     report['warnings'] = [row for row in report['warnings'] if row['code'] != 'TRAVEL_TIME_UNVERIFIED']
     report.update(travel=[], plan_version=trip.plan_version)
-    active = sorted((item for item in items if item.status != Itinerary.Status.CANCELLED),
+    active = sorted((item for item in items if item.status != Itinerary.Status.CANCELLED and not journey_boundary(item)),
                     key=lambda item: (item.day_index, item.sort_order, item.pk))
     segments = {(row.from_itinerary_id, row.to_itinerary_id): row for row in trip_segments(trip)}
     place_ids = {item.destination_id for item in active if item.destination_id}

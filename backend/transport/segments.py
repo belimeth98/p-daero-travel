@@ -6,12 +6,14 @@ from django.utils import timezone
 from common.enums import SegmentStatus
 from records.models import Expense
 from trips.models import Itinerary
+from trips.journey_boundaries import NOTES
 
 from .models import RouteSegment
 
 
 def active_itineraries(trip):
-    return trip.itineraries.exclude(status=Itinerary.Status.CANCELLED).order_by("day_index", "sort_order", "id")
+    return trip.itineraries.exclude(status=Itinerary.Status.CANCELLED).exclude(
+        kind=Itinerary.Kind.MOVE, private_note__in=NOTES.values()).order_by("day_index", "sort_order", "id")
 
 
 def active_pairs(trip, day_index=None):

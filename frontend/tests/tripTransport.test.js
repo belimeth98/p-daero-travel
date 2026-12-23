@@ -4,9 +4,18 @@ import { directionsUrl } from '../src/api/kakaoMap.js'
 import { api } from '../src/api/client.js'
 import { googleDirectionsUrl, readSegmentDirections, segmentUsesGoogle } from '../src/api/tripDirections.js'
 import { transportDuration, transportMode } from '../src/api/transport.js'
-import { buildManualRoute, needsRoutePlanRefresh, tripRouteError } from '../src/api/tripTransport.js'
+import { activeItineraries, buildManualRoute, needsRoutePlanRefresh, tripRouteError } from '../src/api/tripTransport.js'
 
 const responseError = (status, code) => ({ response: { status, data: { error: { code } } } })
+
+test('출국·입국 준비 항목은 관광지 간 길찾기 장소로 사용하지 않는다', () => {
+  const items = [
+    { id: 1, journey_boundary: 'OUTBOUND', day_index: 1, sort_order: 1 },
+    { id: 2, day_index: 1, sort_order: 2 }, { id: 3, day_index: 1, sort_order: 3 },
+    { id: 4, journey_boundary: 'INBOUND', day_index: 1, sort_order: 4 },
+  ]
+  assert.deepEqual(activeItineraries(items).map(item => item.id), [2, 3])
+})
 
 test('변경된 여행은 최신 정보를 다시 불러온다', () => {
   assert.equal(needsRoutePlanRefresh(responseError(409, 'CONFLICT'), true), true)
