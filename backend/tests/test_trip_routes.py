@@ -6,7 +6,9 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from records.models import Expense
 from transport.models import RouteSegment
+from transport.segments import invalidate_segments
 from trips.models import FlightSchedule, Itinerary, Trip
 
 from .test_trips import TripApiTestCase
@@ -66,6 +68,11 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(RouteSegment.objects.exists())
 
+    def test_public_transport_codes_count_as_one_choice(self):
+        Trip.objects.filter(pk=self.trip["id"]).update(allowed_modes=["BUS"])
+        response = self.client.put(self.selection_url, self.selection_body(), format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+
     def test_owner_and_csrf_are_required(self):
         client = APIClient(enforce_csrf_checks=True)
         client.force_login(self.user)
@@ -83,10 +90,48 @@ class TripRouteFareTests(TripRouteApiTestCase):
         url = f"/api/v1/trips/{self.trip['id']}/expense-summary/"
         summary = self.client.get(url).data
         self.assertEqual((summary["estimated_total"], summary["estimated_unknown_count"]), ("3000.0000", 0))
-        self.assertEqual(summary["actual_total"], "0.0000")
+        self.assertEqual(summary["actual_total"], "3000.0000")
         # A fare for another party size is not counted.
         Trip.objects.filter(pk=self.trip["id"]).update(party_size=2)
         self.assertIsNone(self.client.get(url).data["estimated_total"])
+
+    def save(self, **body):
+        version = Trip.objects.get(pk=self.trip["id"]).plan_version
+        response = self.client.put(self.selection_url, self.selection_body(expected_plan_version=version, **body),
+                                   format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_typed_fare_is_one_transport_expense_that_follows_the_selection(self):
+        self.save(fare=3000)
+        self.save(fare=4000)
+        expense = Expense.objects.get()
+        self.assertEqual((expense.label, expense.category, str(expense.spent_on), expense.converted_amount),
+                         ("교통비", "TRANSPORT", self.trip["start_date"], 4000))
+        self.save()
+        self.assertFalse(Expense.objects.exists())
+
+    def test_editing_or_deleting_an_itinerary_removes_the_fare_expense(self):
+        for change in ("stale", "delete"):
+            self.save(fare=3000)
+            manual = Expense.objects.create(trip_id=self.trip["id"], label="직접", category="TRANSPORT",
+                                            spent_on="2027-01-05", amount=1, currency_id="KRW", base_currency_id="KRW")
+            trip = Trip.objects.get(pk=self.trip["id"])
+            if change == "stale":
+                invalidate_segments(trip, itinerary_id=self.end.pk)
+            else:
+                Itinerary.objects.get(pk=self.end.pk).delete()
+            self.assertEqual(list(Expense.objects.values_list("pk", flat=True)), [manual.pk], change)
+            manual.delete()
+
+    def test_marking_a_stop_visited_keeps_the_fare_expense(self):
+        self.save(fare=3000)
+        url = f"/api/v1/trips/{self.trip['id']}/itineraries/{self.end.pk}/"
+        for status in ("VISITED", "PLANNED"):
+            version = Trip.objects.get(pk=self.trip["id"]).plan_version
+            response = self.client.patch(url, {"status": status, "expected_plan_version": version}, format="json")
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(Expense.objects.get().amount, 3000, status)
+        self.assertEqual(RouteSegment.objects.get().status, "STALE")
 
     def test_invalid_fare_writes_nothing(self):
         for fare in (-1, "1.5"):

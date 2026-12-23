@@ -9,7 +9,7 @@ from destinations.catalog import catalog_queryset
 from integrations.adapters.domestic.road import ROAD_POLICIES
 from integrations.policies import DataUse
 from transport.domestic import DomesticTransport, eligible_providers
-from transport.segments import effective_status, trip_segments
+from transport.segments import effective_status, mode_allowed, trip_segments
 
 from .models import Itinerary
 from .scheduling import validate_schedule
@@ -22,7 +22,7 @@ def selected_duration(segment, start, end, original, now, allowed_modes):
     """A saved travel time remains usable only for the same places and a fresh selection."""
     if segment is None or effective_status(segment, now) != SegmentStatus.VALID:
         return None
-    if allowed_modes and segment.mode not in allowed_modes:
+    if not mode_allowed(segment.mode, allowed_modes):
         return None
     policy = ROAD_POLICIES.get(segment.provider)
     typed = segment.provider == 'MANUAL'

@@ -6,6 +6,7 @@ from django.db.models import Q
 
 from destinations.models import City, Currency, Destination
 from destinations.validators import validate_timezone
+from transport.models import RouteSegment
 from trips.models import Itinerary, Trip
 
 
@@ -52,6 +53,9 @@ class Expense(Record):
     converted_amount = models.DecimalField(max_digits=22, decimal_places=4, null=True, blank=True)
     rate_date = models.DateField(null=True, blank=True)
     rate_source = models.CharField(max_length=40, null=True, blank=True)
+    # Set for the expense made from a typed transport fare; it goes away with that selection.
+    route_segment = models.OneToOneField(RouteSegment, on_delete=models.CASCADE, null=True, blank=True,
+                                         related_name="expense")
 
     class Meta:
         db_table = "expense"

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from datetime import timedelta
 from itertools import pairwise
 
 from django.db import transaction
@@ -9,12 +10,13 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from common.enums import AmountStatus, CostBasis, Mode, SegmentStatus, TimeType
+from records.models import Expense
 from trips.itineraries import DayFilterSerializer
 from trips.models import Itinerary
 from trips.versioning import MAX_VERSION, OwnedTripView, PlanConflict, change_plan, expected_version
 
 from .models import RouteSegment
-from .segments import active_itineraries, active_pairs, effective_status, trip_segments, update_recalculation_flag
+from .segments import active_itineraries, active_pairs, effective_status, mode_allowed, trip_segments, update_recalculation_flag
 
 
 class PairSerializer(serializers.Serializer):
@@ -83,6 +85,20 @@ def manual_values(trip, data):
     }
 
 
+def sync_fare_expense(trip, segment, start):
+    """Keep one transport expense in step with the typed fare. An undated trip has no day to record it on."""
+    if segment.amount is None or trip.start_date is None:
+        Expense.objects.filter(route_segment=segment).delete()
+        return
+    day = trip.start_date + timedelta(days=start.end_day_index - 1)
+    Expense.objects.update_or_create(route_segment=segment, defaults={
+        "trip": trip, "label": "교통비", "category": Expense.Category.TRANSPORT, "spent_on": day,
+        "amount": segment.amount, "currency": trip.base_currency, "base_currency": trip.base_currency,
+        "exchange_rate": Decimal(1), "converted_amount": segment.amount, "rate_date": day,
+        "rate_source": "SAME_CURRENCY",
+    })
+
+
 class TripRouteView(OwnedTripView):
     serializer_class = PairSerializer
 
@@ -103,13 +119,14 @@ class TripRouteSelectionView(TripRouteView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if trip.allowed_modes and data["mode"] not in trip.allowed_modes:
+        if not mode_allowed(data["mode"], trip.allowed_modes):
             raise serializers.ValidationError({"mode": "여행이 허용하는 교통수단만 선택해 주세요."})
         with change_plan(trip, version):
             start, end = itinerary_pair(trip, data)
             segment, _ = RouteSegment.objects.update_or_create(
                 from_itinerary=start, to_itinerary=end, defaults=manual_values(trip, data),
             )
+            sync_fare_expense(trip, segment, start)
             update_recalculation_flag(trip)
         return Response({**SegmentSerializer(segment).data, "plan_version": trip.plan_version})
 

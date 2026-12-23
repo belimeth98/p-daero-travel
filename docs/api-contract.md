@@ -438,3 +438,13 @@
 - 교통편 직접 저장 `PUT trips/{id}/route-segments/selection/`에 `fare`(선택, 전체 인원 합계, 여행 기준 통화, 통화의 소수 자릿수 이하). 구간 응답에 `amount`, `currency_code`를 추가했다.
 - 지출 요약의 `estimated_total`은 직접 입력한 `fare`만 더한다. 인원이나 통화가 바뀐 구간, 재확인이 필요한 구간은 `estimated_unknown_count`로 센다. `segment_estimated_total`, `flight_estimated_total`, `flight_unknown_count`는 되살리지 않았다.
 - 되살리지 않은 것: 필수 예산 상한, 외부 교통 조회의 요금, 항공비 입력, 관광지 요금 안내, 여행 취향의 예산·비용 우선순위.
+
+## 2026-12-23 · 직접 입력 교통비의 지출 연동
+
+- 교통편 직접 저장에 `fare`가 있고 여행에 시작일이 있으면 지출 1건(카테고리 `TRANSPORT`, 내용 `교통비`, 날짜는 출발 일정의 일차, 여행 기준 통화)을 만든다. 같은 구간을 다시 저장하면 그 지출을 갱신하고, `fare` 없이 저장하면 지운다.
+- 구간이 삭제되거나 재입력이 필요해지면(일정·여행 조건 변경) 연결된 지출을 지운다. 직접 추가한 지출은 건드리지 않는다. 일정 상태만 `PLANNED`·`VISITED` 사이에서 바꾸면 지출은 남긴다.
+- DB: `expense.route_segment_id`(nullable, unique) 추가. 마이그레이션 `records.0004_expense_route_segment`. 요청·응답 필드는 바뀌지 않았다.
+
+## 2026-12-23 · 대중교통 통합
+
+- 교통편 직접 저장과 여행 취향의 선택지에서 철도·버스·지하철·트램을 `대중교통`(`TRANSIT`) 하나로 합쳤다. API의 교통수단 코드와 저장된 값은 그대로이며, 허용 교통수단 검사에서는 다섯 코드를 같은 묶음으로 본다. 마이그레이션은 없다.

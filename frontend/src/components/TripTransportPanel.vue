@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import KakaoMapFrame from './KakaoMapFrame.vue'
 import { directionsUrl } from '../api/kakaoMap.js'
-import { modeLabels, transportDistance, transportDuration, transportMode } from '../api/transport.js'
+import { modeLabels, transportDistance, transportDuration, transportMode, unifiedMode } from '../api/transport.js'
 import {
   buildManualRoute, needsRoutePlanRefresh, readSegmentPlaces, saveTripRoute, tripRouteError,
 } from '../api/tripTransport.js'
@@ -28,7 +28,7 @@ const saveNotice = ref('')
 const places = ref(null)
 const draft = reactive({ mode: '', duration: '', transfers: '', note: '' })
 const modes = computed(() => Object.entries(modeLabels)
-  .filter(([mode]) => !props.trip.allowed_modes?.length || props.trip.allowed_modes.includes(mode)))
+  .filter(([mode]) => !props.trip.allowed_modes?.length || props.trip.allowed_modes.map(unifiedMode).includes(mode)))
 const unfound = computed(() => places.value && (!places.value.origin || !places.value.destination))
 const mapUrl = computed(() => directionsUrl(places.value?.origin, places.value?.destination))
 let disposed = false
@@ -61,7 +61,7 @@ function openForm() {
   if (!editing.value) return
   const saved = props.segment
   Object.assign(draft, {
-    mode: modes.value.some(([mode]) => mode === saved?.mode) ? saved.mode : '',
+    mode: modes.value.some(([mode]) => mode === unifiedMode(saved?.mode)) ? unifiedMode(saved.mode) : '',
     duration: saved?.duration_sec != null ? Math.ceil(saved.duration_sec / 60) : '',
     transfers: saved?.transfer_count ?? '',
     fare: saved?.amount != null ? Number(saved.amount) : '',
@@ -142,7 +142,7 @@ async function save() {
 
     <form v-if="editing" class="mt-3" :aria-busy="saving" @submit.prevent="save">
       <fieldset class="d-grid gap-3" :disabled="saving || disabled">
-        <p class="small text-secondary mb-0">확인한 내용을 직접 입력해 주세요.</p>
+        <p class="small text-secondary mb-0">확인한 내용을 직접 입력해 주세요. 교통비는 여행 날짜가 있으면 지출에도 기록돼요.</p>
         <div class="manual-fields">
           <label class="d-grid gap-1">교통수단
             <select v-model="draft.mode" class="form-select" required>
