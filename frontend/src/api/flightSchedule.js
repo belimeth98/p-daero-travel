@@ -50,12 +50,14 @@ export function planAroundFlights(items) {
 
     const free = rows.filter((item) => !locked(item))
     const times = new Map(free.map((item) => [item.id, span(item)]))
-    // Push later, keeping the order and the gaps between activities.
+    // Push later, keeping the order. Gaps are kept between activities that collide;
+    // one that was already clear of the arrival moves only as far as it must.
     if (arrival && day === arrival.end_day_index) {
       let previous = null, cursor = ready
       for (const item of free) {
         const { start, end } = span(item)
-        const next = Math.max(start, previous === null ? cursor : cursor + Math.max(0, start - previous))
+        const gap = previous === null || start >= ready ? 0 : Math.max(0, start - previous)
+        const next = Math.max(start, cursor + gap)
         times.set(item.id, { start: next, end: next + end - start })
         previous = end
         cursor = next + end - start

@@ -27,6 +27,22 @@ def same_name(name, query, city):
     return left == right or any(left == alias + right or alias + left == right for alias in city_aliases(city))
 
 
+def place_elsewhere(rows, query, city_ids):
+    """The one sight of this exact name, when it stands in a city outside the trip; otherwise None."""
+    def named(place):
+        for name in (place.name, place.name_local):
+            name = re.sub(r'\[[^\]]*\]|\([^)]*\)', '', name or '')
+            if same_name(name, query, place.city) or (key(query).endswith('성') and same_name(name, f'{query}공원', place.city)):
+                return True
+        return False
+
+    matches = [place for place in rows if place.category_code != 'FOOD' and named(place)]
+    # A name shared by several cities is too generic to say where the traveller meant.
+    if len({place.city_id for place in matches}) != 1 or matches[0].city_id in city_ids:
+        return None
+    return matches[0]
+
+
 def find_catalog_place(rows, query, *, retained=None, partial=False):
     places = list(rows)
     if retained is not None:

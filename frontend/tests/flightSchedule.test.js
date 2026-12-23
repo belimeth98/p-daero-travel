@@ -19,6 +19,14 @@ test('도착 전에 잡힌 일정은 도착 뒤로 순서와 간격을 지켜 �
   assert.equal(planAroundFlights([outbound, visit(1, 1, '15:00', '16:00')]).moves[0].clash, false)
 })
 
+test('도착 뒤에 이미 잡힌 일정은 겹칠 때만 겹치는 만큼 옮긴다', () => {
+  // Ready at 16:00.
+  const clear = planAroundFlights([outbound, visit(1, 1, '09:00', '10:00'), visit(2, 1, '18:00', '19:00')])
+  assert.deepEqual(times(clear), [[1, '16:00', '17:00']])
+  const overlapped = planAroundFlights([outbound, visit(1, 1, '09:00', '10:00'), visit(2, 1, '16:30', '17:30')])
+  assert.deepEqual(times(overlapped), [[1, '16:00', '17:00'], [2, '17:00', '18:00']])
+})
+
 test('귀국편 전에는 공항 이동 시간 앞으로 당긴다', () => {
   const plan = planAroundFlights([inbound, visit(1, 3, '09:00', '10:00'), visit(2, 3, '11:30', '13:00')])
   assert.deepEqual(times(plan), [[2, '10:30', '12:00']])
