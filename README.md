@@ -6,7 +6,7 @@ P대로는 계획 짜기가 어렵고, 여행 중에 일정이 자주 바뀌는 
 
 **기술 스택:** Python 3.11 · Django 5.2 · Django REST Framework · SQLite · Vue 3 · Vite · SSAFY GMS
 
-<!-- TODO: 대표 화면 캡처 -->
+![P대로 홈](screenshot/01_홈.png)
 
 ---
 
@@ -20,8 +20,7 @@ P대로는 계획 짜기가 어렵고, 여행 중에 일정이 자주 바뀌는 
 | B | 정진기 | 관광지 데이터·탐색·추천, 해외 장소·지도·항공편, 여행 기록·지출, 커뮤니티, 공통 UI |
 | 공동 | — | 통합 테스트, API 계약, 문서, 발표 |
 
-<!-- TODO: 위 표는 12/11 업무 분담 계획 기준입니다. 이후에는 서로의 영역을 함께 고쳤습니다
-     (예: A가 커뮤니티·프로필, B가 AI 상담을 작업). 실제 분담에 맞게 고쳐 주세요. -->
+위 표는 주 담당 기준입니다. 통합 단계에서는 서로의 영역도 함께 고쳤습니다.
 
 ## B. 목표 서비스와 구현 정도
 
@@ -133,6 +132,10 @@ erDiagram
 
 예: 문화시설을 선호하고, 박물관 1곳을 찜했고, 다른 전시관 1곳을 방문했다면 새 문화시설은 3 + 1 + 1 = **5점**입니다. 개인 메모와 직접 입력한 장소명은 분석하지 않습니다.
 
+| 맞춤 추천 | 찜한 장소 |
+| :---: | :---: |
+| ![맞춤 추천](screenshot/05_맞춤_추천.png) | ![찜한 장소](screenshot/06_찜한_장소.png) |
+
 **AI 일정 초안의 후보 선정**은 [별도 규칙](backend/assistant/candidate_selection.py)을 사용합니다. 이번 상담에서 원한 장소 → 찜 → 선호 유형 → 이력 있는 유형 → 나머지 순으로 나누고, 같은 단계 안에서는 도시와 유형을 번갈아 골라 한 유형에 몰리지 않게 합니다.
 
 ## E. 핵심 기능
@@ -140,24 +143,46 @@ erDiagram
 ### 1. 대화로 만드는 여행 일정
 여행 테마를 고르고 AI와 대화하면 조건(여행 속도, 덜 걷기, 가고 싶은 장소, 일찍 마무리 등)이 정리됩니다. 답변 속 장소는 눌러서 사진과 설명을 미리 볼 수 있습니다. 초안을 만들면 서버가 날짜와 시간에 배치하고, **사용자가 승인해야** 실제 일정에 반영됩니다. 제안은 30분 동안 유효합니다.
 
-<!-- TODO: 상담 → 초안 → 승인 캡처 -->
+| AI 상담 | 일정 초안 (승인 전) |
+| :---: | :---: |
+| ![AI 상담](screenshot/10_AI_상담_대화.png) | ![일정 초안 (승인 전)](screenshot/11_AI_일정_초안.png) |
 
 ### 2. 일정 검증
 승인하거나 직접 고칠 때 시간 겹침과 이동시간을 다시 검사합니다. 지난 일정, 고정 일정, 방문 완료, 항공편은 AI가 옮기거나 지우지 못합니다. 도착·출발 공항의 여유 시간도 반영합니다.
 
+| 여행 일정 | 직접 일정 관리 | 교통편 확인 |
+| :---: | :---: | :---: |
+| ![여행 일정](screenshot/09_여행_일정.png) | ![직접 일정 관리](screenshot/12_직접_일정_관리.png) | ![교통편 확인](screenshot/13_교통편.png) |
+
 ### 3. 관광지 탐색
 국가·도시·유형·검색어로 찾고, 상세 화면에서 사진, 소개글, 지도, 5km 안의 주변 장소를 봅니다. 해외 장소는 한국어 위키백과 첫 문단(332곳)과 Wikimedia Commons 사진(401곳)을 작가·라이선스와 함께 표시합니다.
 
-<!-- TODO: 목록·상세 캡처 -->
+| 국내 탐색 | 상세·지도 | 해외 탐색 |
+| :---: | :---: | :---: |
+| ![국내 탐색](screenshot/03_관광지_탐색.png) | ![상세·지도](screenshot/04_관광지_상세_지도.png) | ![해외 탐색](screenshot/25_해외_관광지_탐색.png) |
 
 ### 4. 여행 기록과 분석
 방문과 지출을 기록하면 여행별 비용과 취향을 요약합니다. 교통비를 입력하면 지출에 자동으로 연결됩니다.
 
+| 예산·지출 | 방문 기록 | 여행 분석 |
+| :---: | :---: | :---: |
+| ![예산·지출](screenshot/15_예산_지출.png) | ![방문 기록](screenshot/16_방문_기록.png) | ![여행 분석](screenshot/17_여행_분석.png) |
+
 ### 5. 준비물 체크리스트
 기간, 국내·해외, 계절, 활동에 따라 항목을 추천합니다. 뜻이 같은 항목은 중복으로 처리합니다.
 
+| 준비물 체크리스트 |
+| :---: |
+| ![준비물 체크리스트](screenshot/14_준비물_체크리스트.png) |
+
 ### 6. 커뮤니티와 코스 공유
 후기와 사진을 올리고, 공개할 일정만 골라 코스로 공유합니다. 다른 사람의 코스는 내 여행 초안으로 가져와 자유롭게 고칩니다.
+
+| 커뮤니티 | 게시글·댓글 | 공유 코스 |
+| :---: | :---: | :---: |
+| ![커뮤니티](screenshot/18_커뮤니티.png) | ![게시글·댓글](screenshot/19_게시글_댓글.png) | ![공유 코스](screenshot/21_공유_코스_상세.png) |
+
+로그인·회원가입, 마이페이지 등 전체 실행 화면은 [screenshot 폴더](screenshot/)에 있습니다. 캡처의 계정과 여행 데이터는 화면 확인용으로 만든 것입니다.
 
 ## F. 생성형 AI 활용
 
@@ -181,7 +206,10 @@ erDiagram
 
 Claude Code와 Codex를 사용해 화면과 API 연결, 실패 사례를 재현하는 테스트, 코드 점검, 사용자 관점 QA를 진행했습니다. QA에서 LLM이 찾은 항목은 팀원이 확인해 반영 여부를 정하는 규칙을 두었습니다.
 
-<!-- TODO: 팀이 직접 판단·수정한 사례를 한두 개 적어 주세요. -->
+팀이 직접 판단한 사례:
+
+- **AI가 임의로 채우지 않기:** 해외 초안에 빈 날이 생기는 문제를 AI가 장소를 자동으로 채워 해결하는 방안이 있었지만, 상담에서 언급하지 않은 내용은 추가하지 않는 동작을 유지했습니다.
+- **QA 지적을 모두 따르지 않기:** 음식점 배치 지적 한 건은 의도한 동작으로 보고 수정하지 않았고, 화면을 가리던 고양이 "맨 위로" 버튼은 없애는 대신 스크롤한 뒤에 나타나도록 바꿨습니다.
 
 ## G. 서비스 URL
 
@@ -198,7 +226,7 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json fixtures/must_visit_100.json fixtures/wikimedia_content.json
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json fixtures/must_visit_100.json fixtures/wikimedia_content.json fixtures/community.json
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
@@ -210,7 +238,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-`http://127.0.0.1:5173/`에서 확인합니다. API 키 없이도 실행되며, AI·지도·실시간 사진은 `backend/.env.example`을 참고해 `backend/.env`에 키를 설정합니다.
+`community.json`은 커뮤니티 예시 게시글과 댓글입니다. `http://127.0.0.1:5173/`에서 확인합니다. API 키 없이도 실행되며, AI·지도·실시간 사진은 `backend/.env.example`을 참고해 `backend/.env`에 키를 설정합니다.
 
 ### 데이터 출처와 이용 정책
 
@@ -221,7 +249,7 @@ npm.cmd run dev
 
 ### 검증
 
-백엔드 테스트 657건 통과(2건 건너뜀), 프론트엔드 테스트 117건 통과, Vite 빌드 성공(2026-12-23). 일반 테스트는 합성 데이터를 사용합니다. 자세한 범위와 미확인 항목은 [검증 기록](docs/validation.md)에 있습니다.
+백엔드 테스트 668건 통과(2건 건너뜀), 프론트엔드 테스트 118건 통과, Vite 빌드 성공(2026-12-24). 일반 테스트는 합성 데이터를 사용합니다. 자세한 범위와 미확인 항목은 [검증 기록](docs/validation.md)에 있습니다.
 
 ### 어려웠던 점과 해결
 
@@ -234,15 +262,55 @@ npm.cmd run dev
 | 도시 데이터를 다시 적재하면 기존 설정이 덮였다 | 참조 도시가 없을 때만 생성 |
 | 해외 장소에 사진·소개글이 없었다 | 라이선스를 확인하는 Wikimedia 수집 명령 추가 |
 
-<!-- TODO: 팀이 가장 기억에 남는 문제와 배운 점 -->
+### 배운 점과 느낀 점
+
+- **AI 응답은 검증해야 쓸 수 있습니다.** 형식이 맞는 답도 이미 지난 시각에 장소를 배치하거나, 빼 달라고 한 장소를 다시 넣거나, 같은 곳을 두 번 넣었습니다. 프롬프트만 고치지 않고 서버 검증과 사용자 승인 단계를 두는 것이 중요하다는 것을 배웠습니다.
+- **API는 호출할 수 있다고 해서 저장해도 되는 것이 아닙니다.** 이용 정책 때문에 교통편 비교 기능을 포기했고, 기능을 설계할 때 데이터 이용 조건을 먼저 확인해야 한다는 것을 알게 됐습니다.
+- **테스트 통과와 사용하기 좋은 것은 다릅니다.** 자동 테스트가 통과한 상태에서도 화면을 직접 써 보면 가려진 버튼, 부족한 데이터, 이해하기 어려운 안내가 계속 나왔습니다.
+- **함께 쓰는 파일은 규칙이 필요합니다.** 둘이 같은 문서와 공통 파일을 고치면서 충돌을 반복해서 겪었고, 작업을 작게 나누고 자주 합치는 것의 중요성을 느꼈습니다.
 
 ### Git 협업
 
-`master`가 통합 브랜치입니다. `feature/*` 브랜치에서 작업하고 `master` 대상 MR을 엽니다. 커밋 메시지는 `type(scope): 내용` 형식을 사용합니다.
+**브랜치 원칙:** `master`를 제출·통합 브랜치로 두고, `develop` 없이 단기 브랜치를 만들어 `master` 대상 MR을 엽니다. 공통 모델·DTO·API 계약은 바꾸기 전에 공유합니다.
 
-<!-- TODO: GitLab 커밋 그래프·MR 캡처, 병합 충돌 분석 (NF1301) -->
+**커밋 원칙:** `type(scope): 변경 목적 [요구사항 ID]` 형식을 사용하고, 기능 한 단계 완성·테스트 통과·버그 수정처럼 의미 있는 시점에 커밋합니다. 전체 내용은 [Git 협업 규칙](<docs/specifications/2-8 Git 협업 규칙 433d8af2d4a28143af18f43c60db931d.md>)에 있습니다.
+
+| 브랜치 (`feature/`) | 용도 |
+| --- | --- |
+| `project-init` | 프로젝트 초기 구성 |
+| `FR-ACC-001-signup`, `FR-ACC-002-login`, `accounts` | 회원가입, 로그인, 프로필 |
+| `trips` | 여행·일정 관리 |
+| `transport` | 교통편 |
+| `assistant` | AI 상담과 일정 제안 |
+| `frontend-navigation` | 메뉴와 화면 구조 |
+| `b-update`, `b-final-audit` | 관광지·기록·커뮤니티 통합과 점검 |
+| `destinations-master` | 관광지 탐색 |
+| `trip-guided-planning`, `domestic-itinerary-map` | 일정 안내, 국내 일정 지도 |
+| `community-post-photos`, `place-wiki-content` | 게시글 사진, 해외 장소 소개글·사진 |
+| `catalog-food-prices` | 관광지·음식점 데이터 |
+| `qa4-p2-fixes` | 4차 QA 지적 수정 |
+
+**돌아보기:** 작업 브랜치와 `master` 병합 흐름, 커밋 형식은 대부분 지켰습니다. 다만 `xptmxm`, `update env`처럼 목적이 드러나지 않는 커밋이 일부 있었고, 병합한 브랜치를 삭제하기로 한 규칙은 일부만 지켰습니다. 디자인 작업에는 `codex/home-design` 브랜치도 사용했습니다.
+
+**커밋 작성자 이름:** 커밋 기록에 팀원이 아닌 이름이 보이는 것은, git config에 남아 있던 이전 사용자 이름을 갱신하지 않고 커밋했기 때문입니다. "이승민"(`lsm`)으로 표시되는 커밋은 정진기가 작성한 것입니다.
+
+**충돌 분석:** 병합 이력을 확인한 결과 충돌이 있었던 병합은 22건이었습니다.
+
+| 유형 | 자주 충돌한 파일 | 원인 | 대응·개선 |
+| --- | --- | --- | --- |
+| 공용 문서 (대부분) | `docs/progress.md`, `validation.md`, `api-contract.md` | 두 사람이 같은 파일 끝에 기록을 추가 | 양쪽 기록을 모두 보존. 다음에는 담당자·날짜별 파일로 나누기 |
+| 공통 코드 | `router/index.js`, `HomeView.vue`, `config/urls.py`, `LoginView.vue` | 서로 다른 기능이 같은 진입점을 수정 | 양쪽 변경을 합친 뒤 테스트 재실행. 공통 파일은 수정 전에 공유 |
+
+**GitLab 기록** (2026-12-24 캡처)
+
+![GitLab 커밋 그래프](screenshot/26_GitLab_커밋_그래프.png)
+
+![GitLab 병합된 MR 목록](screenshot/27_GitLab_MR_목록.png)
+
+![GitLab 커밋 목록](screenshot/28_GitLab_커밋_목록.png)
 
 ### 문서
 
+- [발표 자료](docs/presentation/) · [실행 화면](screenshot/)
 - [API 및 DTO 계약](docs/api-contract.md) · [진행 기록](docs/progress.md) · [검증 기록](docs/validation.md)
 - [설계 문서](docs/specifications/) · [화면 디자인](docs/design/)
