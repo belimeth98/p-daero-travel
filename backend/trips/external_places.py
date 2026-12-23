@@ -12,6 +12,7 @@ from integrations.place_previews import preview, search_error
 from integrations.policies import DataUse
 from transport.segments import invalidate_segments
 
+from .day_order import order_day
 from . import place_lookup
 from .itineraries import ItinerarySerializer
 from .versioning import OwnedTripView, PlanConflict, PlanVersionSerializer, change_plan
@@ -131,6 +132,8 @@ class ExternalPlaceItineraryView(PrivateExternalPlaceView):
             item.is_valid(raise_exception=True)
             # No names, addresses, coordinates, notes or opaque copies of them.
             saved = item.save(trip=trip, google_place_id=result.data[0].external_id)
+            order_day(trip, saved.day_index)
+            saved.refresh_from_db(fields=["sort_order"])
             invalidate_segments(trip)
             return Response({**ItinerarySerializer(saved).data, "plan_version": trip.plan_version,
                              "place_preview": details_response(result)}, status=201)

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boards, issue, post, write } from '../api/community'
 import { api } from '../api/client'
-import { MAX_POST_IMAGES, pickImages, uploadForm } from '../api/postImages'
+import { MAX_POST_IMAGES, pickImages, readableImages, uploadForm } from '../api/postImages'
 import { communityQuery, writeBoard } from '../api/communityRoute'
 import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
@@ -42,11 +42,13 @@ const photoProblem = ref('')
 const photoCount = computed(() => photos.value.length + added.value.length)
 const cover = computed(() => photos.value[0]?.url ?? added.value[0]?.preview)
 
-function choosePhotos(event) {
-  const { accepted, problem: message } = pickImages(event.target.files, photoCount.value)
+async function choosePhotos(event) {
+  const files = [...event.target.files]
   event.target.value = ''
+  const { images, problem: unreadable } = await readableImages(files)
+  const { accepted, problem: message } = pickImages(images, photoCount.value)
   added.value.push(...accepted.map(file => ({ file, preview: URL.createObjectURL(file) })))
-  photoProblem.value = message
+  photoProblem.value = message || unreadable
 }
 function removePhoto(photo) {
   photos.value = photos.value.filter(item => item !== photo)

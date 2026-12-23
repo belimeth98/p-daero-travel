@@ -29,7 +29,8 @@ from .schedule_hints import (EARLY_END_TIME, VISIT_MINUTES, DEFAULT_VISIT_MINUTE
                              target_per_day)
 from .proposal_schema import ManualPlace, ModelOutput
 from .overseas_places import verify_references
-from .chat_schedule import arrange_chat_places
+from .chat_schedule import MEALS, arrange_chat_places
+from .place_variety import place_kind
 
 
 PROPOSAL_TTL = timedelta(minutes=30)
@@ -57,6 +58,8 @@ SYSTEM_PROMPT = (
     "Return one to three useful alternatives with at most 12 changes each, or an empty candidates list."
     " A place with priority is something the user wants: 1 is wanted most. Schedule lower priority numbers first and "
     "use places with a higher number or without priority only to fill the remaining slots."
+    " When requested_meals is supplied, add a FOOD place at each of those meal times on every planned day "
+    "while enough FOOD places are available."
     " When requested_interest_slots are supplied, include places covering the different interest_slots "
     "where schedule capacity permits. A place may cover several slots. These are preferences, not facts to invent."
 )
@@ -149,6 +152,12 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
                 place = queue.popleft()
                 chosen.append(place)
                 chosen_ids.add(place.pk)
+    if constraints.meals:
+        # Make sure there is something to eat at the requested meals.
+        food = [place for place in balanced_queue(pool) if place.category_code == 'FOOD' and place.pk not in chosen_ids]
+        for place in food[:max(0, min(6, len(constraints.meals) * trip.duration_days, MAX_PLACES - len(chosen)))]:
+            chosen.append(place)
+            chosen_ids.add(place.pk)
     # Wanted places first, then a little variety, then whatever is still left.
     ordered = balanced_queue(pool)
     for queue, limit in (([place for place in ordered if place.preference_tier < OTHER], MAX_PLACES - VARIETY_PLACES),
@@ -200,6 +209,7 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
                "max_additions_per_day": {"RELAXED": 3, "BALANCED": 5, "ACTIVE": 8}[constraints.pace],
                "target_additions_per_day": target_per_day(
                    constraints.pace, trip.duration_days - constraints.from_day_index + 1),
+               **({"requested_meals": constraints.meals} if constraints.meals else {}),
                **({"early_end_days": constraints.early_end_days, "early_end_by": EARLY_END_TIME.strftime("%H:%M")}
                   if constraints.early_end_days else {}),
                "not_before": constraints.not_before.isoformat() if constraints.not_before else None,
@@ -207,6 +217,24 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
                "minimize_walking": constraints.minimize_walking,
                "places": place_data, "items": item_data}
     return context, place_refs, item_refs
+
+
+def meal_missing(trip, constraints, items, meal):
+    """True when a planned day has no eating place at this meal time."""
+    opening, closing = MEALS[meal]
+    named = {place.name for place in constraints.manual_places if place.meal == meal}
+    days = set(range(constraints.from_day_index, trip.duration_days + 1))
+    if meal == 'DINNER':
+        days -= set(constraints.early_end_days)
+    for item in items:
+        start = item.local_start_time
+        if (item.day_index not in days or item.status == Itinerary.Status.CANCELLED or start is None
+                or not opening <= start.hour * 60 + start.minute <= closing):
+            continue
+        if (item.title in named or place_kind(item.title) == 'FOOD'
+                or (item.destination_id and item.destination.category_code == 'FOOD')):
+            days.discard(item.day_index)
+    return bool(days)
 
 
 @dataclass
@@ -348,6 +376,8 @@ def evaluate_candidate(trip, constraints, changes):
             for item in candidate.items.values() if item.status != Itinerary.Status.CANCELLED
         ) and any(item.city_id == place.city_id and item.title == place.name for item in candidate.items.values()):
             candidate.warnings.append("DAY_HINT_NOT_MET")
+    candidate.warnings.extend(f'{meal}_NOT_INCLUDED' for meal in constraints.meals
+                              if meal_missing(trip, constraints, candidate.items.values(), meal))
     validation = validate_schedule(candidate.items.values())
     candidate.issues.extend(conflict["code"] for conflict in validation["conflicts"])
     candidate.warnings.extend(warning["code"] for warning in validation["warnings"])

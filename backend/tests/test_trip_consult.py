@@ -913,3 +913,23 @@ class KakaoPlaceCheckTests(TripConsultTests):
             "네.", places=[{"query": "해운대"}, {"query": "가상 수중도시"}])
         self.assertEqual(self.condition_places(self.consult("바다가 좋아")), ["해운대"])
         self.assertEqual(self.condition_places(self.consult("가상 수중도시 정말 넣어줘")), ["해운대", "가상 수중도시"])
+
+    def test_requested_meals_become_conditions_and_a_missing_meal_is_warned(self):
+        self.provider.reply.return_value = consult_reply(meals=["DINNER", "DINNER"])
+        self.assertEqual(self.consult().data["conditions"]["meals"], ["DINNER"])
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output()) as provider:
+            response = self.draft()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIn('"requested_meals": ["DINNER"]', self.sent(provider.call_args.args[0]))
+        candidate = response.data["proposal"]["candidates"][0]
+        self.assertIn("DINNER_NOT_INCLUDED", candidate["warnings"])
+        self.assertTrue(candidate["selectable"])
+        self.session.refresh_from_db()
+        removed = self.client.patch(self.conditions_url(), {"meals": [],
+            "expected_revision": self.session.conditions_revision}, format="json")
+        self.assertEqual(removed.data["meals"], [])
+
+    def test_one_failed_answer_is_asked_again(self):
+        self.provider.reply.side_effect = ["not json", consult_reply()]
+        self.assertEqual(self.consult().status_code, 201)
+        self.assertEqual(self.provider.reply.call_count, 2)

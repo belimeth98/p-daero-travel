@@ -229,7 +229,8 @@ const showOverseasMap = computed(() => trip.value.cities.some(c => c.country_cod
 const selectedPlaceMapLabel = computed(() => placeMapLabel(cities.value.find(entry => entry.city_id === selected.value?.city_id)?.country_code))
 
 function cityName(cityId) {
-  return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
+  const departure = cityId === trip.value?.departure_city_id ? trip.value.departure_city_name : null
+  return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? departure ?? '일정 도시'
 }
 
 function itineraryName(id) {
@@ -438,6 +439,18 @@ function applySegmentSelection({ tripId, version, segment }) {
   scheduleReport.value = null
 }
 
+async function reloadItineraries(current) {
+  const version = current.plan_version
+  try {
+    const rows = await allRows(`trips/${current.id}/itineraries/`)
+    if (trip.value !== current || current.plan_version !== version) return
+    items.value = rows
+    selected.value = rows.find((row) => row.id === (selected.value?.itinerary_id ?? selected.value?.id)) ?? selected.value
+  } catch {
+    // The saved entry is already shown; the order is refreshed on the next load.
+  }
+}
+
 async function changeItinerary(method, item, data) {
   if (!trip.value || writingPlan.value || deleting.value || scheduleConflict.value || tripConflict.value) return
   const current = trip.value
@@ -476,6 +489,8 @@ async function changeItinerary(method, item, data) {
     }
     closeSchedule()
     removingItem.value = null
+    // The server keeps a day in clock order, so other entries may have moved too.
+    if (method !== 'delete') await reloadItineraries(current)
   } catch (e) {
     if (trip.value !== current) return
     scheduleError.value = tripError(e)

@@ -12,6 +12,7 @@ from destinations.models import Favorite
 from records.models import VisitRecord
 
 from .models import AIProposal
+from .place_matching import distinct_places
 
 
 # Lower is wanted more: matches this consultation, own favorite, preferred type, type seen in favorites or visits, rest.
@@ -23,7 +24,8 @@ def ranked_candidates(trip, constraints, items, rows, wanted=frozenset()):
     visited = set(VisitRecord.objects.filter(trip__user_id=trip.user_id, destination_id__isnull=False)
                   .values_list('destination_id', flat=True))
     scheduled = {item.destination_id for item in items if item.destination_id and item.status != 'CANCELLED'}
-    pool = list(rows.exclude(pk__in=visited | scheduled | set(constraints.required_destination_ids)).order_by('pk'))
+    used = scheduled | set(constraints.required_destination_ids)
+    pool = list(rows.exclude(pk__in=visited | used).order_by('pk'))
     catalog = catalog_queryset()
     favorite_counts = counts_by_category(catalog.filter(pk__in=favorites))
     visit_counts = counts_by_category(catalog.filter(pk__in=visited))
@@ -53,7 +55,8 @@ def ranked_candidates(trip, constraints, items, rows, wanted=frozenset()):
 
     # Repetition only rotates places inside a tier; it never outranks what the user asked for.
     pool.sort(key=lambda place: (place.preference_tier, recent[place.pk], -scores.get(place.category_code, 0)))
-    return pool
+    # After ranking, so the more wanted row of a twice-listed sight is the one kept.
+    return distinct_places(pool, catalog.filter(pk__in=used))
 
 
 def balanced_queue(places):

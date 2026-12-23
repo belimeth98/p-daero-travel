@@ -19,8 +19,32 @@ def journey_boundary(item):
     return next((kind for kind, note in NOTES.items() if item.private_note == note), None)
 
 
+def home_country(trip):
+    return trip.departure_city.country_id if trip.departure_city_id else 'KR'
+
+
+def flight_boundary(item, home):
+    """Which journey edge a saved flight covers: leaving home, returning home, or neither."""
+    start, end = item.city.country_id, item.flight.arrival_city.country_id
+    if start == home and end != home:
+        return 'OUTBOUND'
+    if start != home and end == home:
+        return 'INBOUND'
+    return None
+
+
+def replace_boundaries(trip, item):
+    """A real flight takes the place of the untimed entry. Entries with records or a set time stay."""
+    if item.status == Itinerary.Status.CANCELLED:
+        return
+    kind = flight_boundary(item, home_country(trip))
+    if kind:
+        trip.itineraries.filter(kind=Itinerary.Kind.MOVE, private_note=NOTES[kind], status=Itinerary.Status.PLANNED,
+                                start_at__isnull=True, visitrecord__isnull=True, expense__isnull=True).delete()
+
+
 def missing_boundaries(trip):
-    home = trip.departure_city.country_id if trip.departure_city_id else 'KR'
+    home = home_country(trip)
     visits = list(trip.cities.select_related('city').order_by('visit_order'))
     overseas = [visit for visit in visits if visit.city.country_id != home]
     if not overseas:
@@ -36,10 +60,8 @@ def missing_boundaries(trip):
             if item.title.startswith('입국'):
                 present.add('INBOUND')
         if item.kind == Itinerary.Kind.FLIGHT and hasattr(item, 'flight'):
-            if item.city.country_id == home and item.flight.arrival_city.country_id != home:
-                present.add('OUTBOUND')
-            if item.city.country_id != home and item.flight.arrival_city.country_id == home:
-                present.add('INBOUND')
+            if edge := flight_boundary(item, home):
+                present.add(edge)
     specs = [('OUTBOUND', 1, overseas[0]), ('INBOUND', trip.duration_days, overseas[-1])]
     return [(kind, day, visit) for kind, day, visit in specs if kind not in present
             and day_date(trip, day) is not None

@@ -113,7 +113,7 @@ const flightCities = computed(() => {
     city_id, { id: city_id, name_ko, country_code, timezone },
   ]))
   const departureId = props.trip.departure_city_id
-  if (standAloneDeparture.value) cities.set(departureId, { id: departureId, name_ko: '여행 출발 도시' })
+  if (standAloneDeparture.value) cities.set(departureId, { id: departureId, name_ko: props.trip.departure_city_name ?? '여행 출발 도시' })
   const country = cities.get(cityId.value)?.country_code
   return [...cities.values()].filter((city) => city.id !== cityId.value && (!country || city.country_code !== country))
 })
@@ -360,7 +360,7 @@ function submit() {
       <label v-if="!airportSides && (flight || trip.cities.length > 1 || advanced)" class="d-grid gap-1">{{ flight ? '출발 도시' : '일정 도시' }}
         <select v-model="draft.visit" class="form-select">
           <option v-if="item && item.trip_city_id == null" value="">기존 일정 도시</option>
-          <option v-if="flight && standAloneDeparture" value="departure">여행 출발 도시</option>
+          <option v-if="flight && standAloneDeparture" value="departure">{{ trip.departure_city_name ?? '여행 출발 도시' }}</option>
           <option v-for="city in trip.cities" :key="city.id" :value="city.id">
             {{ city.visit_order }}. {{ city.name_ko }} ({{ city.timezone }})
           </option>

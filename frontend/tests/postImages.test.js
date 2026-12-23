@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pickImages, uploadForm } from '../src/api/postImages.js'
+import { pickImages, readableImages, uploadForm } from '../src/api/postImages.js'
 
 const file = (type = 'image/jpeg', size = 10) => ({ type, size })
 
@@ -22,4 +22,13 @@ test('기존 사진을 포함해 10장까지만 받는다', () => {
 test('같은 필드 이름으로 고른 순서대로 보낸다', () => {
   const form = uploadForm([new Blob(['a']), new Blob(['bb'])])
   assert.deepEqual(form.getAll('images').map(item => item.size), [1, 2])
+})
+
+test('이름만 사진인 파일은 고를 때 뺀다', async () => {
+  const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])], { type: 'image/png' })
+  const text = new Blob(['not a picture'], { type: 'image/png' })
+  const gif = new Blob(['GIF89a'], { type: 'image/gif' })
+  const result = await readableImages([png, text, gif])
+  assert.deepEqual(result.images, [png, gif])
+  assert.ok(result.problem)
 })

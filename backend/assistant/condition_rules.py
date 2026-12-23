@@ -39,7 +39,7 @@ def local_place_filter(notes):
 
 def has_travel_conditions(conditions):
     return bool(conditions.pace or conditions.walk_less or conditions.places or conditions.notes
-                or getattr(conditions, 'early_end_days', None))
+                or getattr(conditions, 'early_end_days', None) or getattr(conditions, 'meals', None))
 
 
 # 일찍 마무리하는 날의 마지막 일정 종료 한도(현지 시각). 화면 안내와 같은 값을 쓴다.

@@ -66,6 +66,8 @@ class Constraints(ProposalSchema):
     minimize_walking: bool = False
     # 사용자가 일찍 마무리하고 싶다고 한 일차. 새로 배치하는 일정이 EARLY_END_BY 안에 끝나야 한다.
     early_end_days: list[Day] = Field(default_factory=list, max_length=31)
+    # 사용자가 요청한 끼니. 음식점을 넣지 못한 날이 있으면 후보에 경고를 붙이며 승인은 막지 않는다.
+    meals: list[Literal["BREAKFAST", "LUNCH", "DINNER"]] = Field(default_factory=list, max_length=3)
 
     @field_validator("not_before")
     @classmethod

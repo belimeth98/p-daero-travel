@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from transport.segments import invalidate_segments
+from trips.day_order import order_day
 from trips.models import Itinerary
 from trips.airport_buffers import buffer_values
 from trips.journey_boundaries import ensure_journey_boundaries
@@ -65,6 +66,19 @@ def apply_candidate(trip, candidate):
             saved.append(item)
     invalidate_segments(trip, itinerary_ids=[item.pk for item, _ in moved])
     return before, snapshot(saved)
+
+
+def order_approved_days(trip, proposal):
+    """Put the days a draft touched in clock order and keep the change history accurate."""
+    affected = {row['id'] for row in proposal.after_snapshot['items']}
+    recorded = {row['id'] for row in proposal.before_snapshot['items']}
+    for day in sorted({row['day_index'] for row in proposal.after_snapshot['items']}):
+        moved, identifiers = order_day(trip, day)
+        proposal.before_snapshot['items'].extend(snapshot(
+            [item for item in moved if item.pk not in recorded | affected])['items'])
+        recorded |= identifiers
+        affected |= identifiers
+    proposal.after_snapshot = snapshot(trip.itineraries.filter(pk__in=affected))
 
 
 class EditsRejected(serializers.ValidationError):
@@ -196,6 +210,7 @@ def approve_proposal(trip, proposal, key, version, edits=(), *, include_journey_
                     item for item in shifted if item.pk not in original_ids | added_ids])['items'])
                 affected = boundary_ids | {row['id'] for row in locked.after_snapshot['items']}
                 locked.after_snapshot = snapshot(trip.itineraries.filter(pk__in=affected))
+            order_approved_days(trip, locked)
             locked.approved_at = timezone.now()
             if locked.approved_at >= locked.expires_at:
                 raise ProposalConflict()
