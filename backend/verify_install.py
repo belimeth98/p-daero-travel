@@ -31,7 +31,7 @@ def inspect_data(manifest):
     check("countries", Country.objects.filter(is_enabled=True).count(), 9)
     cities = City.objects.filter(is_enabled=True, country__is_enabled=True)
     check("KR cities", cities.filter(country_id="KR").count(), manifest["city_count"])
-    check("other cities", cities.exclude(country_id="KR").count(), 8)
+    check("other cities", cities.exclude(country_id="KR").count(), 14)
     places = catalog_queryset()
     check("KR places", places.filter(city__country_id="KR").count(), manifest["destination_count"])
     check("sources", Counter(places.values_list("provider", flat=True)), {**manifest["counts"], "WIKIDATA": 17})

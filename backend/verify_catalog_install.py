@@ -38,5 +38,11 @@ with TemporaryDirectory(prefix='pdaero-catalog-install-') as folder:
         assert City.objects.filter(country_id='KR').count()==expected['domestic_city_count']
         with connection.cursor() as cursor:
             assert not cursor.execute('PRAGMA foreign_key_check').fetchall()
+    # Overseas sights added after the enrichment snapshot; loading twice must not duplicate them.
+    for _ in range(2):
+        call_command('loaddata',str(BASE/'fixtures/overseas_places.json'),stdout=sink,verbosity=0)
+        assert Destination.objects.count()==expected['database_total']+366
+        with connection.cursor() as cursor:
+            assert not cursor.execute('PRAGMA foreign_key_check').fetchall()
     print(f"Offline catalog verified: {Destination.objects.count()} places, {City.objects.count()} cities; loaded twice.")
     connection.close()
