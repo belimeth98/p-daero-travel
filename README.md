@@ -24,12 +24,12 @@ python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json
 .\.venv\Scripts\python.exe manage.py check_destination_data --minimum 500
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
-`python --version`이 3.11인지 확인하고, 다르면 설치된 Python 3.11 실행 파일의 절대 경로로 가상환경을 생성합니다. 국가·통화 및 기본 관광지 fixture에 전국 보강 fixture를 이어서 불러옵니다. 최종적으로 국내 161개 도시·군과 해외 14개 도시의 장소 7,881곳(음식점·먹거리 1,929곳)을 제공합니다. 음식점을 제외한 필수 정보 검증 관광지도 500건 기준을 충족합니다. 가입 후 여행 만들기에서 방문 도시를 선택할 수 있습니다.
+`python --version`이 3.11인지 확인하고, 다르면 설치된 Python 3.11 실행 파일의 절대 경로로 가상환경을 생성합니다. 국가·통화 및 기본 관광지 fixture에 전국 보강 fixture를 이어서 불러옵니다. 최종적으로 국내 161개 도시·군과 해외 14개 도시의 장소 8,451곳(음식점·먹거리 1,929곳)을 제공합니다. 음식점을 제외한 필수 정보 검증 관광지도 500건 기준을 충족합니다. 가입 후 여행 만들기에서 방문 도시를 선택할 수 있습니다.
 
 TravelProfile 생성 전에는 KRW 행이 있어야 합니다. 기존 회원 프로필을 생성하는 데이터 migration을 추가할 때는 전체 `migrate` 후 fixture 로드보다 먼저 데이터가 필요하므로, A·B가 seed와 backfill 의존성을 별도로 맞춥니다. [B 모델·마이그레이션 계약](docs/progress-b.md)을 확인합니다.
 
@@ -213,7 +213,7 @@ python manage.py test community tests.test_overseas
 
 2026-12-21 수집 기준으로 국내 161개 도시·군과 기존 해외 8개 도시에 총 7,515곳(관광지 2,284, 문화시설 1,744, 레포츠 1,558, 음식점·먹거리 1,929)을 제공합니다. 전국 목록을 확인한 뒤 도시·유형별 최대 12곳을 골라 보강한 대표 데이터이며, 모든 업소를 망라한 목록은 아닙니다. 기존 장소 ID와 찜·일정 연결은 유지합니다.
 
-2026-12-23에 교토·오사카·후쿠오카·로스앤젤레스·피렌체·다낭을 추가하고 Wikidata(CC0)의 관광지·문화시설 366곳(이름·좌표·분류만)을 `fixtures/overseas_places.json`으로 보강해 해외 14개 도시를 포함한 7,881곳이 됐습니다. 다시 수집하려면 `python manage.py collect_overseas_places`로 후보를 만들고 검토한 뒤 `import_catalog_enrichment`로 반영합니다.
+2026-12-23에 교토·오사카·후쿠오카·로스앤젤레스·피렌체·다낭을 추가하고 Wikidata(CC0)의 관광지·문화시설 366곳(이름·좌표·분류만)을 `fixtures/overseas_places.json`으로 보강해 해외 14개 도시를 포함한 7,881곳이 됐습니다. 같은 날 도시별 상한 때문에 빠졌던 국내 대표 관광지·문화시설 570곳(TourAPI 이름·주소·좌표·분류, Wikidata 인지도로 선별)을 `fixtures/domestic_landmarks.json`으로 더해 8,451곳입니다. 다시 수집하려면 `python manage.py collect_overseas_places`로 후보를 만들고 검토한 뒤 `import_catalog_enrichment`로 반영합니다.
 
 TourAPI의 최신 법정동 코드와 기본 사실 정보를 사용하며, 해외 장소는 Wikidata CC0와 검토한 업체·관광청 공식 안내의 이름·위치·메뉴 사실만 사용합니다. 사진·소개문·원문 응답은 보강 fixture에 넣지 않습니다. 수집 증빙과 수량은 `backend/fixtures/catalog_enrichment.manifest.json`에 있습니다.
 

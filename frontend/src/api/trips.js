@@ -12,6 +12,14 @@ export const tripStatuses = {
 export const itineraryKinds = { VISIT: '방문', ACTIVITY: '활동', MOVE: '이동' }
 export const itineraryStatuses = { PLANNED: '방문 예정', VISITED: '방문 완료', CANCELLED: '취소' }
 
+/** A flight's row sits on its departure day, so the arrival is written next to it. */
+export function flightArrival(item) {
+  if (item.kind !== 'FLIGHT') return ''
+  const time = item.local_end_time?.slice(0, 5)
+  const day = item.end_day_index && item.end_day_index !== item.day_index ? `${item.end_day_index}일차 ` : ''
+  return time ? `도착 ${day}${time}` : `${day}도착 시각 미입력`
+}
+
 export function isProtectedItinerary(item) {
   return !!item && (item.is_fixed || item.status === 'VISITED')
 }
