@@ -93,3 +93,10 @@ class UsernameCheckTests(APITestCase):
         for _ in range(30):
             self.assertEqual(self.check("free-id").status_code, 200)
         self.assertEqual(self.check("free-id").status_code, 429)
+
+    def test_check_does_not_count_the_members_own_nickname(self):
+        member = get_user_model().objects.create_user(username="self-check", nickname="SelfName")
+        url = reverse("accounts:nickname-check")
+        self.assertFalse(self.client.get(url, {"nickname": "selfname"}).json()["available"])
+        self.client.force_login(member)
+        self.assertTrue(self.client.get(url, {"nickname": "selfname"}).json()["available"])

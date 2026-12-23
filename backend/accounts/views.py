@@ -76,7 +76,7 @@ class NicknameCheckThrottle(AnonRateThrottle):
 
 @method_decorator(never_cache, name="dispatch")
 class NicknameCheckView(APIView):
-    """Lets the signup form ask before submitting. Signup itself checks again."""
+    """Lets the signup and account forms ask before submitting. Saving checks again."""
 
     permission_classes = [AllowAny]
     throttle_classes = [NicknameCheckThrottle]
@@ -85,7 +85,9 @@ class NicknameCheckView(APIView):
         serializer = NicknameCheckSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         try:
-            ensure_nickname_free(serializer.validated_data["nickname"])
+            # A signed-in member may change only the letter case of their own nickname.
+            user = request.user if request.user.is_authenticated else None
+            ensure_nickname_free(serializer.validated_data["nickname"], user)
         except ValidationError:
             return Response({"available": False})
         return Response({"available": True})

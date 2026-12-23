@@ -207,7 +207,7 @@ const auth = useAuthStore()
 
 .profile-field {
   display: grid;
-  grid-template-columns: minmax(3.25rem, 24%) minmax(0, 1fr);
+  grid-template-columns: minmax(3.25rem, 20%) minmax(0, 1fr);
   align-items: baseline;
   gap: .75rem;
 }
