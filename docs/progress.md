@@ -1330,3 +1330,8 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - 원인: `test_same_version_itinerary_edit_and_route_save_conflict_once`가 삭제한 `transport.search`와 `trip-route-search`를 사용해 오류가 났다. 파일 DB가 아니면 건너뛰어 기본 테스트에서는 드러나지 않았다.
 - 수정: 검색 단계를 없애고 현재의 직접 저장 요청(`mode`, `duration_min`)으로 일정 수정과 경합하게 했다. 확인 조건(200·409 각 한 건, 계획 버전 2)은 그대로이며 서비스 코드는 바꾸지 않았다.
 - 검증: 파일 DB 동시성 테스트 6건 5회 연속 통과, 전체 백엔드 502건 통과(2건 건너뜀). Python 3.12.10에서 실행했고 3.11은 미검증이다.
+
+## 2026-12-23 · 로컬 가상환경을 Python 3.11로 재생성
+
+- 프로젝트 기준(3.11)에 맞춰 `backend/.venv`를 3.12.10에서 3.11.9로 다시 만들었다. `requirements.txt`로 설치한 패키지 버전은 이전과 같고 `pip check`를 통과했다. 코드·문서 기준은 바꾸지 않았다.
+- 검증(3.11.9): check, makemigrations --check, migrate --check, 전체 502건(2건 건너뜀), 파일 DB 동시성 6건 통과.
