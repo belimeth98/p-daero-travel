@@ -372,3 +372,23 @@
 - `PUT trips/{tid}/route-segments/selection/`: `from_itinerary_id`, `to_itinerary_id`, `expected_plan_version`, `mode`, `duration_min`(1~10080), `transfer_count`(선택), `note`(선택, 200자). `option_id`, `query`는 받지 않는다. `provider=MANUAL`, `status=VALID`로 저장하고 이전 값은 지운다.
 - 구간 응답에 `note`를 추가했다. `route_segment.note` 열을 더하는 `transport.0002` 마이그레이션이 필요하다.
 - 일정 검증은 직접 입력한 소요 시간을 사용한다. 예전에 저장한 TAGO 구간은 다시 선택하도록 안내한다.
+
+## 2026-12-23 · 1차 테스트 조치로 추가된 계약
+
+`codex/home-design` 병합으로 들어온 변경을 코드 기준으로 기록한다. DB 모델·마이그레이션 변경은 없다. 추천 정렬, 준비물 중복 판정, 준비물 AI 전달값은 이 절이 위의 설명보다 우선한다.
+
+### 주변 장소
+
+- `GET /api/v1/destinations/{id}/nearby/`: 로그인 없이 조회한다. 기준 장소에서 5km 안의 카탈로그 장소를 가까운 순으로 최대 6곳 반환한다. 응답은 `{results, count}`이며 각 항목은 공개 장소 필드에 `distance_m`(직선거리, 정수 m)을 더한다. 기준 장소에 좌표가 없으면 빈 목록, 조회할 수 없는 장소는 404다. 거리는 저장하지 않는다.
+
+### 일찍 마무리 조건과 초안 경고
+
+- 상담 조건에 `early_end_days`(일차 정수 배열, 최대 31)를 추가했다. 조건 응답은 `early_end_days`와 `early_end_by`("15:00")를 반환하고 `PATCH ai/sessions/{id}/conditions/`는 `early_end_days`를 받는다. 여행 기간을 벗어난 일차는 제외한다.
+- 초안 제약(`constraints`)에도 `early_end_days`가 있다.
+- 초안 후보의 경고 코드에 `EARLY_END_NOT_MET`(해당 일차의 일정이 15:00을 넘김)과 `FAR_APART_SAME_DAY`(같은 날 새 장소 간 직선거리 15km 초과, 걷기 적게는 8km 초과)를 추가했다. 경고는 승인을 막지 않는다.
+
+### 추천과 준비물
+
+- `GET destinations/recommendations/`: 도시·국가를 지정하지 않으면 찜하거나 방문한 도시의 장소를 우선한다. 그 지역 후보가 `limit` 이상이면 그 안에서만 추천한다. `reasons`에 지역 이유가 붙고, 지역만 일치해도 `personalized`가 true다. `score`는 기존 유형 기준 그대로다. 정렬 점수가 같으면 소개·사진이 준비된 장소가 먼저다.
+- `POST trips/{tid}/checklist-recommendations/`: 응답에 `season`(계절 이름 문자열, 출발일이 없으면 null)과 `notes`(문자열 배열)를 추가했다. AI에는 기존 값에 계절 이름을 더해 보낸다(출발일은 보내지 않는다).
+- 추천과 `checklist/bulk-add/`는 뜻이 같은 준비물(예: 신분증 / 여권 대신 신분증)을 중복으로 본다.

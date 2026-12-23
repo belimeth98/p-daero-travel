@@ -1408,3 +1408,7 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 
 - 프로젝트 기준(3.11)에 맞춰 `backend/.venv`를 3.12.10에서 3.11.9로 다시 만들었다. `requirements.txt`로 설치한 패키지 버전은 이전과 같고 `pip check`를 통과했다. 코드·문서 기준은 바꾸지 않았다.
 - 검증(3.11.9): check, makemigrations --check, migrate --check, 전체 502건(2건 건너뜀), 파일 DB 동시성 6건 통과.
+
+## 2026-12-23 · feature/b-final-audit 병합하지 않음
+
+- 담당자 확인 결과 `origin/feature/b-final-audit`(작업 커밋 `update 12.21`)는 병합하지 않는다. 이 브랜치는 제거한 지출 화면(`ExpenseView.vue`)과 환율 코드를 건드린다. 원격 브랜치는 그대로 둔다.
