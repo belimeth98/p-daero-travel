@@ -5,6 +5,14 @@ export async function signup(details) {
   return api.post('auth/signup/', details)
 }
 
+export function checkUsername(username) {
+  return api.get('auth/username-check/', { params: { username } })
+}
+
+export function checkNickname(nickname) {
+  return api.get('auth/nickname-check/', { params: { nickname } })
+}
+
 export async function login(credentials) {
   await initializeCsrf()
   return api.post('auth/login/', credentials)

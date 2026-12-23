@@ -16,6 +16,7 @@ from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from common.exceptions import error_payload
@@ -26,9 +27,12 @@ from .serializers import (
     DeactivationSerializer,
     LoginSerializer,
     MyAccountSerializer,
+    NicknameCheckSerializer,
     PasswordChangeSerializer,
     SignupSerializer,
     TravelProfileSerializer,
+    UsernameCheckSerializer,
+    ensure_nickname_free,
 )
 
 
@@ -63,6 +67,44 @@ class SignupView(APIView):
         user = serializer.save()
         login(request._request, user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class NicknameCheckThrottle(AnonRateThrottle):
+    scope = "nickname-check"
+    rate = "30/min"
+
+
+@method_decorator(never_cache, name="dispatch")
+class NicknameCheckView(APIView):
+    """Lets the signup form ask before submitting. Signup itself checks again."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [NicknameCheckThrottle]
+
+    def get(self, request):
+        serializer = NicknameCheckSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        try:
+            ensure_nickname_free(serializer.validated_data["nickname"])
+        except ValidationError:
+            return Response({"available": False})
+        return Response({"available": True})
+
+
+class UsernameCheckThrottle(AnonRateThrottle):
+    scope = "username-check"
+    rate = "30/min"
+
+
+@method_decorator(never_cache, name="dispatch")
+class UsernameCheckView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [UsernameCheckThrottle]
+
+    def get(self, request):
+        serializer = UsernameCheckSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        return Response({"available": serializer.available})
 
 
 @method_decorator([never_cache, sensitive_post_parameters("password"), csrf_protect], name="dispatch")
