@@ -14,6 +14,9 @@ test('도착 전에 잡힌 일정은 도착 뒤로 순서와 간격을 지켜 �
   const plan = planAroundFlights([outbound, visit(1, 1, '09:00', '10:00'), visit(2, 1, '11:00', '12:00'), visit(3, 2, '09:00', '10:00')])
   assert.deepEqual(times(plan), [[1, '16:00', '17:00'], [2, '18:00', '19:00']])
   assert.deepEqual(plan.stuck, [])
+  assert.deepEqual(plan.moves.map(({ clash }) => clash), [true, true])
+  // Landed already but within the spare time: offered, not moved by itself.
+  assert.equal(planAroundFlights([outbound, visit(1, 1, '15:00', '16:00')]).moves[0].clash, false)
 })
 
 test('귀국편 전에는 공항 이동 시간 앞으로 당긴다', () => {

@@ -78,8 +78,12 @@ export function planAroundFlights(items) {
       const fits = start >= dayStart && end <= dayEnd && (!arrival || day !== arrival.end_day_index || start >= ready)
       if (!fits && (tooEarly(item) || tooLate(item) || !sameAsBefore)) report(item, '그날 안에 옮길 시간이 부족해요')
       else if (!sameAsBefore) {
+        // `clash`: the traveller is still in the air (or already gone), not merely inside the spare time.
+        const clash = Boolean((arrival && (day < arrival.end_day_index
+          || (day === arrival.end_day_index && before.start < toMinutes(arrival.local_end_time))))
+          || (departure && day === departure.day_index && before.end > toMinutes(departure.local_start_time)))
         moves.push({ id: item.id, title: item.title, day, from: item.local_start_time.slice(0, 5),
-          start: toTime(start), end: toTime(end) })
+          start: toTime(start), end: toTime(end), clash })
       }
     }
   }
