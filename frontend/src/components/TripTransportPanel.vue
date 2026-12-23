@@ -20,7 +20,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['session-expired', 'reload-needed', 'saving', 'saved', 'retry'])
 
-const expanded = ref(false)
+const expanded = ref(true)
 const editing = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -49,7 +49,7 @@ watch([expanded, directionsKey], async () => {
   directions.value = null
   const found = await readSegmentDirections(props.trip, props.from, props.to)
   if (!disposed && key === directionsKey.value) directions.value = found
-})
+}, { immediate: true })
 
 function openForm() {
   editing.value = !editing.value

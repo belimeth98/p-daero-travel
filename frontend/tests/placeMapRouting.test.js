@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { googlePlaceSearchLink, kakaoPlaceSearchLink, placeMapLabel, placeMapLink } from '../src/api/placeLinks.js'
+import { googlePlaceSearchLink, kakaoPinLink, kakaoPlaceIdLink, kakaoPlaceSearchLink, placeMapLabel, placeMapLink } from '../src/api/placeLinks.js'
 import { draftRows, scheduleView } from '../src/api/tripConsult.js'
 
 test('국내 장소는 기존 카카오맵 검색 링크를 유지한다', () => {
@@ -33,4 +33,15 @@ test('해외 수동 장소는 초안부터 저장 일정까지 지도 선택에 
   const saved = [{ id: 9, title: '합성 장소', city_id: 7, day_index: 1, sort_order: 1, kind: 'VISIT', status: 'PLANNED' }]
   assert.equal(draftRows(saved, null)[0].cityId, 7)
   assert.equal(scheduleView(saved, null)[0].rows[0].cityId, 7)
+})
+
+test('좌표를 아는 국내 장소는 카카오맵 핀 링크로 연다', () => {
+  const url = new URL(kakaoPinLink('합성, 공원', 36.1, 127.2))
+  assert.equal(url.origin, 'https://map.kakao.com')
+  assert.equal(decodeURIComponent(url.pathname), '/link/map/합성  공원,36.1,127.2')
+})
+
+test('저장한 카카오 장소 ID만 장소 링크로 만든다', () => {
+  assert.equal(kakaoPlaceIdLink('1002'), 'https://map.kakao.com/link/map/1002')
+  for (const id of [null, '', 'abc', '1/2']) assert.equal(kakaoPlaceIdLink(id), '')
 })

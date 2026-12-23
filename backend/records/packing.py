@@ -15,6 +15,14 @@ SIMILAR_GROUPS = (
     ("adapter", ("어댑터", "변환 플러그", "돼지코")),
     ("payment", ("결제 수단",)),
     ("walking-shoes", ("편한 신발", "운동화")),
+    ("outerwear", ("외투",)),
+)
+# A label such as '장갑·목도리' names two things; it repeats another one only when both are already covered.
+COMBINABLE = (
+    ("gloves", ("장갑",)),
+    ("muffler", ("목도리",)),
+    ("lip-balm", ("립밤",)),
+    ("moisturizer", ("보습",)),
 )
 SOUTHERN = {"AU", "NZ"}
 TROPICAL = {"SG", "VN", "TH", "PH", "ID", "MY"}
@@ -30,12 +38,14 @@ SEASON_ITEMS = {
 WATER_ITEMS = ["수영복", "방수 가방"]
 
 
-def similar_key(label):
+def similar_keys(label):
+    """Keys of what the label covers. A label is a duplicate when all of its keys are already taken."""
     text = " ".join(label.split()).casefold()
     for name, words in SIMILAR_GROUPS:
         if any(word in text for word in words):
-            return name
-    return ChecklistItem.key(label)
+            return {name}
+    parts = {name for name, words in COMBINABLE if any(word in text for word in words)}
+    return parts or {ChecklistItem.key(label)}
 
 
 def season_for(month, country_code):

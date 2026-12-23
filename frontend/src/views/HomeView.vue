@@ -27,7 +27,7 @@ onMounted(async () => {
   }
 })
 const quickMenu = [
-  { to: '/transport', icon: 'train', title: '교통편 검색', text: '카카오맵에서 이동 경로 확인', tint: 'blue' },
+  { to: '/transport', icon: 'train', title: '교통편 검색', text: '카카오맵·Google Maps에서 이동 경로 확인', tint: 'blue' },
   { to: '/destinations', icon: 'pin', title: '관광지 탐색', text: '지역별 관광지 확인', tint: 'green' },
   { to: '/recommendations', icon: 'compass', title: '맞춤 추천', text: '내 취향에 맞는 관광지', tint: 'blue' },
   { to: '/trips/new', icon: 'calendar', title: '여행 만들기', text: '나만의 여행 계획 시작하기', tint: 'green' },

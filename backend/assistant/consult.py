@@ -459,13 +459,20 @@ def compact(text):
 
 
 def kakao_confirms(city, query):
-    """Live Kakao Local existence check. Nothing from the response is stored or forwarded; only True/False/None."""
+    """Live Kakao Local existence check: None on failure, False if not found, else True.
+
+    When exactly one result is the named place, its ID is returned instead of True. Nothing else
+    from the response is stored or forwarded.
+    """
     result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(f"{city.name_ko} {query}", size=10))
     if not result.ok:
         return None
     wanted = compact(query)
-    return any(len(name) >= 2 and (wanted in name or name in wanted)
-               for name in (compact(row.name) for row in result.data))
+    matches = [(compact(row.name), getattr(row, 'external_id', None)) for row in result.data]
+    matches = [(name, pk) for name, pk in matches if len(name) >= 2 and (wanted in name or name in wanted)]
+    exact = [pk for name, pk in matches if name == wanted]
+    chosen = exact if exact else [pk for _, pk in matches]
+    return (chosen[0] if len(chosen) == 1 and chosen[0] else True) if matches else False
 
 
 def copy_chat_place(trip, constraints, name, *, day_index=None, meal=None):
@@ -515,6 +522,8 @@ def check_unresolved(trip, constraints, places, *, resolver=None, origin='reques
             if city.country_id == 'KR':
                 confirmed = kakao_confirms(city, place.query)
                 answer = {'status': 'added' if confirmed else 'unavailable' if confirmed is None else 'not_found'}
+                if isinstance(confirmed, str):
+                    answer['kakao_place_id'] = confirmed
                 provider = 'KAKAO_LOCAL'
             elif city.country_id in COUNTRIES:
                 answer = resolver.search(city, place.query)
@@ -533,8 +542,13 @@ def check_unresolved(trip, constraints, places, *, resolver=None, origin='reques
             if identifier and (identifier in scheduled_external or any(manual.google_place_id == identifier for manual in constraints.manual_places)):
                 checks.append({**base, 'status': 'exists', 'provider': provider})
                 continue
+            kakao_id = answer.get('kakao_place_id')
+            if kakao_id and (trip.itineraries.exclude(status='CANCELLED').filter(kakao_place_id=kakao_id).exists()
+                             or any(manual.kakao_place_id == kakao_id for manual in constraints.manual_places)):
+                checks.append({**base, 'status': 'exists', 'provider': provider})
+                continue
             constraints.manual_places.append(ManualPlace(name=redact_private_text(place.query), city_id=city.pk,
-                day_index=place.day_index, meal=place.meal, google_place_id=identifier,
+                day_index=place.day_index, meal=place.meal, google_place_id=identifier, kakao_place_id=kakao_id,
                 location_confirmed=answer.get('location_confirmed', False)))
             checks.append({**base, 'status': 'added', **({'provider': provider} if provider == 'GOOGLE_PLACES' else {})})
         else:

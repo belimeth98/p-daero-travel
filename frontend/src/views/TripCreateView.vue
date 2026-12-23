@@ -51,6 +51,10 @@ const cityName = computed(
       ? `${countries.value.find(({ code }) => code === pickedCountry.value).name_ko} (도시 선택 필요)`
       : '-'),
 )
+const partyLabel = computed(() => {
+  const count = Number(party.value)
+  return Number.isInteger(count) && count >= 1 && count <= 2147483647 ? `${count}명` : '-'
+})
 const needsCity = computed(() => !editing.value && !city.value && !visits.value.length)
 function addVisit() {
   if (!city.value) return
@@ -60,6 +64,19 @@ function addVisit() {
 function moveVisit(index, offset) {
   const [visit] = visits.value.splice(index, 1)
   visits.value.splice(index + offset, 0, visit)
+}
+// Only a convenience: the traveller can still pick any city when this lookup fails.
+async function placeCity(destination) {
+  if (!destination) return null
+  try {
+    const { data } = await api.get(`destinations/${destination}/`)
+    if (!data.city_id) return null
+    const cities = await allRows(`countries/${data.country_code}/cities/`)
+    const found = cities.find(({ id }) => id === data.city_id)
+    return found ? { ...found, country_code: data.country_code } : null
+  } catch {
+    return null
+  }
 }
 let loadRequest = 0
 async function load() {
@@ -89,6 +106,14 @@ async function load() {
     departure.value = departureId ? { ...existingCity, id: departureId, name_ko: existingCity?.name_ko ?? '현재 출발 도시' } : null
     visits.value = []
     city.value = null
+    if (!editing.value) {
+      const picked = await placeCity(tripPlaceEntry(route.query).destination)
+      if (request !== loadRequest) return
+      if (picked) {
+        city.value = picked
+        pickedCountry.value = picked.country_code
+      }
+    }
   } catch (e) {
     if (request === loadRequest) {
       loadError.value = tripError(e)
@@ -228,6 +253,7 @@ async function submit() {
                 aria-label="도착일"
               />
             </div>
+            <p v-if="start && end && end < start" class="small text-danger mt-1 mb-0" role="alert">도착일은 출발일보다 빠를 수 없어요.</p>
           </div>
           <div v-if="editing" class="form-row">
             <label for="trip-status" class="field-title"><span class="icon-tile"><AppIcon name="calendar" /></span>여행 상태</label>
@@ -302,7 +328,7 @@ async function submit() {
             <dt><AppIcon name="calendar" />여행 기간</dt>
             <dd>{{ days > 0 ? `${days}일` : '-' }}</dd>
             <dt><AppIcon name="users" />여행 인원</dt>
-            <dd>{{ party }}명</dd>
+            <dd>{{ partyLabel }}</dd>
             <dt><AppIcon name="wallet" />예산</dt>
             <dd>{{ budget ? `${budget} ${trip?.base_currency_code ?? ''}` : '미설정' }}</dd>
           </dl>
