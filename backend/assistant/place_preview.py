@@ -18,7 +18,7 @@ from destinations.tourapi import CollectionLimitError
 
 from .models import ChatMessage
 from .views import PrivateChatView
-from .place_matching import find_catalog_place
+from .place_matching import city_aliases, find_catalog_place, key
 
 CACHE_SECONDS = 60 * 60 * 6
 SUMMARY_LENGTH = 160
@@ -108,19 +108,44 @@ def summary(text):
     return text[:SUMMARY_LENGTH].rsplit(' ', 1)[0] + '…'
 
 
+def context_city(trip, visits, name):
+    """Use saved location context; never guess the first city in a mixed trip."""
+    cities = {visit.city_id: visit.city for visit in visits}
+    ids = set(trip.itineraries.filter(title=name).values_list('city_id', flat=True)) & cities.keys()
+    if not ids:
+        ids = {change['manual_place'].get('city_id')
+               for candidates in trip.ai_proposals.order_by('-pk').values_list('candidates', flat=True)[:5]
+               for candidate in candidates for change in candidate.get('changes', [])
+               if (change.get('manual_place') or {}).get('name') == name} & cities.keys()
+    if not ids:
+        ids = {city_id for city_id, city in cities.items()
+               if any(key(name).startswith(alias) for alias in city_aliases(city))}
+    if len(ids) == 1:
+        return cities[next(iter(ids))]
+    if len(cities) == 1:
+        return next(iter(cities.values()))
+    return None
+
+
 def preview(trip, name):
     visits = list(trip.cities.select_related('city').order_by('visit_order'))
+    context = context_city(trip, visits, name)
+    countries = {visit.city.country_id for visit in visits}
+    country = context.country_id if context else next(iter(countries)) if len(countries) == 1 else None
     result = {'name': name, 'found': False, 'destination_id': None, 'category_code': None,
-              'country_code': None, 'description': '', **dict.fromkeys(PHOTO_FIELDS)}
+              'country_code': country, 'city_name': context.name_ko if context else '',
+              'description': '', **dict.fromkeys(PHOTO_FIELDS)}
     for visit in visits:
-        city = short_city(visit.city.name_ko)
+        if context and visit.city_id != context.pk:
+            continue
         rows = catalog_queryset().filter(city_id=visit.city_id)
         place = find_catalog_place(rows, name)
         if place is None:
             continue
         data = public_place(place)
         result.update(found=True, destination_id=place.pk, category_code=place.category_code,
-                      country_code=data['country_code'], description=data.get('description') or '',
+                      country_code=data['country_code'], city_name=visit.city.name_ko,
+                      description=data.get('description') or '',
                       **{field: data.get(field) for field in PHOTO_FIELDS})
         identifier = source_id(place)
         if identifier and not (result['description'] and result['image_url']):
@@ -131,11 +156,12 @@ def preview(trip, name):
         break
     else:
         for visit in visits:
-            if visit.city.country_id != 'KR':
+            if country != 'KR' or visit.city.country_id != 'KR' or (context and visit.city_id != context.pk):
                 continue
             content = search_content(name, short_city(visit.city.name_ko))
             if content:
-                result.update(found=True, country_code='KR', category_code='ATTRACTION', **content)
+                result.update(found=True, country_code='KR', city_name=visit.city.name_ko,
+                              category_code='ATTRACTION', **content)
                 break
     result['description'] = summary(result['description'])
     return result

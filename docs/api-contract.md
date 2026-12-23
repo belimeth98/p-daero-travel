@@ -351,7 +351,8 @@
 ## 2026-12-22 · 상담 장소 미리보기
 
 - `GET /api/v1/ai/sessions/{id}/place-preview/?name=` — 로그인한 본인 상담에서 AI가 `[[name]]`으로 표시한 이름만 조회(그 외 404), 분당 40회.
-- 응답: `name, found, destination_id, category_code, country_code, description(최대 약 160자)`와 사진 필드(`image_url, image_title, image_credit, image_license_code, image_source_url, image_license, image_license_url`).
+- 응답: `name, found, destination_id, category_code, country_code, city_name, description(최대 약 160자)`와 사진 필드(`image_url, image_title, image_credit, image_license_code, image_source_url, image_license, image_license_url`).
+- `found=false`여도 저장 일정·최근 수동 초안·장소명의 도시 접두어·단일 방문 도시로 확인한 국가/도시를 반환한다. 여러 국가에서 도시를 특정할 수 없으면 `country_code=null, city_name=''`이다. 프론트는 등록된 원래 장소명과 도시로 국내(KR)는 카카오맵, 해외는 Google Maps 검색 링크를 생성한다. 국가 미확인은 전역 Google Maps 검색을 사용하며 외부 지도 API 조회/DB 저장은 추가하지 않는다.
 - 상담 답변 `content`에는 장소 표시 `[[이름]]`이 포함될 수 있다.
 
 ## 2026-12-22 · 초안 승인·직접 수정의 일정 빼기
@@ -380,6 +381,28 @@
 - `POST ai/sessions/{id}/draft/`에 선택적 `skip_recommended_places: string[]`(최대 6개), `confirmed_places: [{query, city_id, google_place_id}]`(최대 6개)를 추가한다. 제외/확인은 현재 상담이 추천했거나 요청 조건에 있는 이름과 여행 도시에만 적용한다. 제외는 상담 추천에만 적용되며 별도 필수 장소 조건은 유지한다. 요청에는 Google 미리보기 원문을 보내지 않는다.
 - 확인 불가는 400 PLACE_RESOLUTION_FAILED, 조회 장애는 503 PLACE_RESOLUTION_FAILED/retryable로 반환한다. error.fields.conditions와 place_checks에는 원래 문의 이름·상태·추천 여부를 담는다. 상태는 not_found/unsupported/ambiguous/name_confirmation/wrong_city/limit/unavailable 등이 있으며, 표시/확인이 필요한 경우 policy를 통과한 요청 한정 preview 및 confirmation 또는 options를 반환한다. 해당 미리보기는 클라이언트 표시용이며 DB·캐시·AI 입력에 넣지 않는다.
 - 성공 응답의 place_checks는 catalog/added/exists/excluded를 사용하고 Google 확인은 provider:GOOGLE_PLACES로 구분한다. 누락·모호한 이름을 다른 DB 후보로 조용히 바꾸지 않으며, 사용자가 추천 제외를 명시한 경우에만 다른 조건으로 초안을 만들 수 있다. 초안/승인/멱등성/버전·보호 일정 규칙은 유지한다.
+
+
+## 2026-12-23 · 상담 목록을 그대로 담는 기본 초안
+
+- `POST ai/sessions/{id}/draft/`의 기본값은 이름 복사 모드다. 상담이 추천한 이름은 DB 매칭 성공 시 destination_id, 실패 시 원래 상담 이름의 manual_place로 담는다. DB 부재·지도 확인 미실행을 초안 생성 거부 사유로 삼지 않는다. 같은 추천 이름이 방문 조건에도 있으면 일차·식사 힌트를 보존한다.
+- 선택적 verify_recommended_places:boolean(default=false)을 추가한다. true 또는 confirmed_places가 있는 경우는 기존 지도 확인 모드로 동작한다. Google 참조를 붙이는 경우의 정책·국가/ID 재검증을 완화하지 않는다. 기본 모드의 미확인 이름에는 Google ID를 생성하거나 부착하지 않는다.
+- place_checks에 copied/deferred 상태를 추가한다. copied는 이름을 담았으며 위치/운영시간은 미확인이라는 뜻이다. 여러 도시의 임시 일정 도시 배정에는 city_provisional/city_name을 표시용으로 추가한다. deferred는 기간·속도·장소 수 한도로 이번 초안에서 보류한 이름이다.
+- 상담 목록이 있으면 기본 모드는 그 목록과 명시 필수 장소만 새 장소 후보로 보내고 기존 저장 일정은 보존한다. 추가 취향이 없어도 상담 목록 자체로 초안 생성 및 재개가 가능하다. 제안 승인·버전·시간·보호 일정 검증은 유지하며 새 DB 모델/마이그레이션은 없다.
+
+
+## 2026-12-23 · 상담 목록 초안의 실제 시간표 배치
+
+- 상담 목록 우선 모드의 제안은 서버가 해당 D/M 후보를 실제 ADD 변경으로 배치해 기존 candidates[].changes에 반환한다. 모델의 후속 선택에서 수동 이름이 빠져 승인 불가가 되는 경로를 제거한다. 새 공개 모델 필드는 추가하지 않고 기존 승인/버전/보호 일정 검증을 유지한다.
+- 시작·종료 시각은 계획 기본값이며, 안전한 시간 슬롯을 찾기 어려운 미래 날짜는 start/end:null인 ‘시간 미정’ 행을 반환할 수 있다. 일정표 행 자체는 존재하고 사용자가 시간을 수정하거나 기존 승인 API로 저장할 수 있다. 과거 날짜·충돌·속도 상한은 검증을 우회하지 않는다.
+- 이미 일정에 있는 필수 장소는 중복 ADD하지 않는다. 추가할 상담 장소가 없는 경우 CHAT_NO_NEW_PLACES, 남은 날짜에 배치할 수 없는 경우 CHAT_SCHEDULE_UNAVAILABLE로 구분한다. 기존 일정은 제안 생성만으로 바꾸지 않으며 승인 후 Itinerary에 저장한다.
+
+
+## 2026-12-23 · 상담 추천 장소의 누적 초안
+
+- 기존 초안 요청·응답 필드는 유지한다. 추천 원천을 가장 최근 답변에서 같은 상담의 전체 AI 답변으로 변경했다. 처음 언급한 순서로 누적하며 공백·대소문자·유니코드 차이는 같은 이름으로 보고 중복 추가하지 않는다. 다른 상담 및 사용자 메시지의 장소 표시는 섞지 않는다.
+- 저장된 일정과 명시 조건에 이미 있는 장소는 새 추천 수용 한도를 소비하지 않는다. 기존 상담 장소도 skip_recommended_places로 명시적 제외할 수 있다. 새 상담은 별도의 추천 목록이다.
+- 기본 복사 모드는 기존 여행 기간·속도별 한도와 최대 12개 후보 한도를 유지하며 초과는 deferred로 알린다. 명시 조건과 카탈로그·수동 장소의 합계도 한도에 포함한다. 실제 일정은 기존 승인 API를 통해서만 바뀐다. 별도 위치 확인 모드의 6개 한도는 유지한다.
 
 ## 2026-12-23 · 1차 테스트 조치로 추가된 계약
 

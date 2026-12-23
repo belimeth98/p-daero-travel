@@ -80,7 +80,7 @@ watch(() => route.params.id, load, { immediate: true })
       <p class="text-secondary mt-3">{{ place.address || '주소 정보가 없어요.' }}</p>
       <section class="mt-4" aria-label="위치">
         <h2 class="h5">위치</h2>
-        <ItineraryPlaceMap :destination-id="place.id" :place-name="place.name || ''" :city-name="place.city_name || ''" />
+        <ItineraryPlaceMap :destination-id="place.id" :place-name="place.name || ''" :city-name="place.city_name || ''" :country-code="place.country_code || ''" />
         <a v-if="place.country_code === 'KR'" :href="kakaoPlaceSearchLink(place.name, place.city_name || '')" target="_blank" rel="noopener noreferrer" class="small d-inline-block mt-2">카카오맵에서 길찾기·주변 보기 ↗</a>
       </section>
       <section class="mt-4" aria-label="주변 장소">

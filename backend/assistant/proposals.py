@@ -26,6 +26,7 @@ from .schedule_hints import (EARLY_END_TIME, VISIT_MINUTES, DEFAULT_VISIT_MINUTE
                              target_per_day)
 from .proposal_schema import ManualPlace, ModelOutput
 from .overseas_places import verify_references
+from .chat_schedule import arrange_chat_places
 
 
 PROPOSAL_TTL = timedelta(minutes=30)
@@ -106,9 +107,11 @@ def check_request(trip, request_type, constraints):
         raise serializers.ValidationError({"constraints": "여행 도시의 이용 가능한 관광지를 선택해 주세요."})
 
 
-def generation_context(trip, constraints, items, *, place_filter=None, interest_filters=()):
+def generation_context(trip, constraints, items, *, place_filter=None, interest_filters=(), recommended_only=False):
     rows = available_places(trip)
     required_places = list(rows.filter(pk__in=constraints.required_destination_ids).order_by("pk"))
+    if recommended_only:
+        rows = rows.filter(pk__in=constraints.required_destination_ids)
     categories = constraints.preferred_categories
     if constraints.preferred_categories:
         from django.db.models import Q
@@ -340,7 +343,7 @@ def translate_changes(model_candidate, place_refs, item_refs, manual_refs=None):
     return changes
 
 
-def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=(), external_checked=False):
+def generate_proposal(trip, request_type, reason, constraints, version, *, on_created=None, place_filter=None, interest_filters=(), external_checked=False, recommended_only=False):
     if version != trip.plan_version:
         raise PlanConflict()
     check_request(trip, request_type, constraints)
@@ -348,11 +351,15 @@ def generate_proposal(trip, request_type, reason, constraints, version, *, on_cr
         verify_references(trip, constraints.manual_places)
     items = list(trip.itineraries.all())
     context, place_refs, item_refs = generation_context(trip, constraints, items, place_filter=place_filter,
-                                                       interest_filters=interest_filters)
+                                                       interest_filters=interest_filters, recommended_only=recommended_only)
     manual_refs = {f"M{index}": place.model_dump(mode="json")
                    for index, place in enumerate(constraints.manual_places, 1)}
     context.update(request_type=request_type, request_reason=reason)
-    if not context["places"] and not any(item["editable"] for item in context["items"]):
+    calendar_changes = None
+    if recommended_only:
+        calendar_changes = arrange_chat_places(trip, constraints, items, context, place_refs, manual_refs, evaluate_candidate)
+        output = ModelOutput(candidates=[])
+    elif not context["places"] and not any(item["editable"] for item in context["items"]):
         # No eligible places or editable items: return the existing empty-draft
         # result directly instead of asking the model to invent a destination.
         output = ModelOutput(candidates=[])
@@ -374,11 +381,14 @@ def generate_proposal(trip, request_type, reason, constraints, version, *, on_cr
         ):
             raise PlanConflict()
         rows = []
-        for model_candidate in output.candidates:
-            changes = translate_changes(model_candidate, place_refs, item_refs, manual_refs)
+        alternatives = [calendar_changes] if calendar_changes is not None else [
+            translate_changes(model_candidate, place_refs, item_refs, manual_refs) for model_candidate in output.candidates]
+        for changes in alternatives:
             if not changes:
+                empty_issue = ('CHAT_NO_NEW_PLACES' if not evaluate_candidate(trip, constraints, []).issues
+                               else 'CHAT_SCHEDULE_UNAVAILABLE') if calendar_changes is not None else 'UNKNOWN_REFERENCE'
                 rows.append({"key": str(len(rows) + 1), "changes": [], "selectable": False,
-                             "issues": ["UNKNOWN_REFERENCE"], "warnings": []})
+                             "issues": [empty_issue], "warnings": []})
                 continue
             if any(row["changes"] == changes for row in rows):
                 continue

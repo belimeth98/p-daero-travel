@@ -7,7 +7,7 @@ import PlaceMention from './PlaceMention.vue'
 import ScheduleValidationReport from './ScheduleValidationReport.vue'
 import { api } from '../api/client.js'
 import { defaultEndTime } from '../api/trips.js'
-import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
+import { placeMapLabel, placeMapLink } from '../api/placeLinks.js'
 import { chatError } from '../api/assistant.js'
 import { conditionFeedback } from '../api/tripConsult.js'
 import { googlePlaceLink, placeResolutionIssues } from '../api/tripConsult.js'
@@ -19,15 +19,21 @@ import {
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalNotes } from '../api/tripProposals.js'
 
 function draftPlaceLink(row) {
-  if (row.googlePlaceId) return googlePlaceLink(row.title, row.googlePlaceId)
-  const city = props.trip.cities.find(entry => entry.city_id === row.cityId)
-  return city?.country_code === 'KR' ? kakaoPlaceSearchLink(row.title, city.name_ko) : ''
+  if (row.googlePlaceId && rowCountry(row) !== 'KR') return googlePlaceLink(row.title, row.googlePlaceId)
+  return placeMapLink(row.title, rowCountry(row), rowCityName(row))
 }
+function rowCountry(row) { return props.trip.cities.find(entry => entry.city_id === row.cityId)?.country_code || tripCountry.value }
+function rowCityName(row) { return props.trip.cities.find(entry => entry.city_id === row.cityId)?.name_ko || tripCityName.value }
 
 const props = defineProps({ trip: { type: Object, required: true }, items: { type: Array, required: true }, disabled: Boolean, purpose: { type: String, default: 'GENERATE' } })
 const replan = computed(() => props.purpose === 'REPLAN')
 const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing', 'transport'])
 const route = useRoute()
+const tripCountry = computed(() => {
+  const countries = [...new Set(props.trip.cities.map(city => city.country_code))]
+  return countries.length === 1 ? countries[0] : ''
+})
+const tripCityName = computed(() => props.trip.cities.length === 1 ? props.trip.cities[0].name_ko : '')
 
 const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null), earlier = ref(null)
 const chosen = ref(''), placeNames = ref({}), scheduleValidation = ref(null)
@@ -322,6 +328,7 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <template v-if="session">
           <AssistantConversation :key="session.id" consult :purpose="purpose" :session-id="session.id" :disabled="props.disabled || !conditions || !!operation"
+            :country-code="tripCountry" :city-name="tripCityName"
             :feedback="placeFeedback"
             :greeting="replan ? '일정이 어떻게 밀렸나요? 남은 시간과 체력, 빼거나 옮기고 싶은 일정, 새로 가고 싶은 곳을 알려 주세요.' : `${trip.cities.map((city) => city.name_ko).join('·')} ${trip.duration_days}일 일정이네요. 함께 가는 사람과 걷는 정도, 꼭 가고 싶은 곳을 알려 주세요.`"
             @conditions="onConditions" @busy="onConversationBusy" @session-expired="emit('session-expired')">
@@ -335,7 +342,7 @@ watch(() => props.trip.id, load, { immediate: true })
                 </div>
                 <ul v-if="chips.length" class="consult-chips" aria-label="반영한 조건 목록">
                   <li v-for="chip in chips" :key="chip.key" :class="{ unresolved: chip.unresolved }">
-                    <span>{{ chip.label }}<small v-if="chip.unresolved" class="d-block">카카오맵에서 확인</small></span>
+                    <span>{{ chip.label }}<small v-if="chip.unresolved" class="d-block">{{ tripCountry ? placeMapLabel(tripCountry) : '지도' }}에서 확인</small></span>
                     <button type="button" :aria-label="`${chip.label} 조건 빼기`" :disabled="locked" @click="dropChip(chip)">×</button>
                   </li>
                 </ul>
@@ -432,7 +439,7 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <p v-if="arranging" class="small text-secondary consult-lead">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
         <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
-        <p v-else class="small text-secondary consult-lead">승인 전에 시간 겹침과 이동시간을 다시 확인해요. 이동시간 미확인 구간은 직접 확인해 주세요.</p>
+        <p v-else class="small text-secondary consult-lead">같은 상담에서 추천한 장소를 중복 없이 모아 초안을 만들어요. 승인 전에 시간 겹침과 이동시간을 확인해 주세요.</p>
         <p v-if="earlier && !operation" class="small consult-lead" role="status">
           {{ proposal ? '직전에 만든 초안이 남아 있어요.' : '조건을 바꿔서 이전 초안을 닫았어요.' }}
           <button type="button" class="btn btn-link btn-sm p-0 align-baseline" :disabled="locked" @click="swapEarlier">{{ proposal ? '이전 초안과 바꿔 보기' : '이전 초안 다시 보기' }}</button>
@@ -460,14 +467,14 @@ watch(() => props.trip.id, load, { immediate: true })
                 <time v-else class="consult-time">{{ row.time || '시간 미정' }}</time>
                 <span class="consult-title">
                   <a v-if="row.googlePlaceId" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer">{{ row.title }}</a>
-                  <PlaceMention v-else-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" />
+                  <PlaceMention v-else-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" :country-code="rowCountry(row)" :city-name="rowCityName(row)" />
                   <template v-else>{{ row.title }}</template>
                   <span v-if="row.change" class="visually-hidden"> — </span><em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-else-if="candidate" class="consult-existing">기존</small>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
                   <small v-if="row.googlePlaceId" class="d-block text-secondary">Google Maps 장소 연결 · 운영시간 미확인</small>
-                  <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">카카오맵에서 장소 확인 ↗</a>
+                  <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">{{ placeMapLabel(rowCountry(row)) }}에서 장소 확인 ↗</a>
                 </span>
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">
                   <button type="button" :disabled="locked || position === 0" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>
