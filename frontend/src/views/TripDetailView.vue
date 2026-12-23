@@ -18,7 +18,7 @@ import TripTransportPanel from '../components/TripTransportPanel.vue'
 import ScheduleValidationReport from '../components/ScheduleValidationReport.vue'
 import OverseasCityMap from '../components/OverseasCityMap.vue'
 import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
-import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
+import { placeMapLabel, placeMapLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
 import { allRows, serviceMessage } from '../api/viewHelpers'
 import { overlappingItems } from '../api/scheduleValidation.js'
@@ -198,9 +198,10 @@ function setDay(day) {
 const selectedPlaceSearchLink = computed(() => {
   const item = selected.value
   const city = cities.value.find(entry => entry.city_id === item?.city_id)
-  return item && !item.google_place_id && ['VISIT', 'ACTIVITY'].includes(item.kind) && city?.country_code === 'KR'
-    ? kakaoPlaceSearchLink(item.title, city.name_ko) : ''
+  return item && !item.google_place_id && ['VISIT', 'ACTIVITY'].includes(item.kind) && city
+    ? placeMapLink(item.title, city.country_code, city.name_ko) : ''
 })
+const selectedPlaceMapLabel = computed(() => placeMapLabel(cities.value.find(entry => entry.city_id === selected.value?.city_id)?.country_code))
 
 function cityName(cityId) {
   return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
@@ -697,11 +698,12 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
           <OverseasCityMap v-if="trip.cities.some(c => c.country_code !== 'KR')" :trip="trip" :day="selectedDay" />
           <ItineraryPlaceMap v-else :destination-id="selected.destination_id"
             :trip-id="trip.id" :itinerary-id="selected.id" :plan-version="trip.plan_version"
-            :place-name="selected.title || ''" :city-name="trip.cities.find((c) => c.city_id === selected.city_id)?.name_ko || ''" />
+            :place-name="selected.title || ''" :city-name="trip.cities.find((c) => c.city_id === selected.city_id)?.name_ko || ''"
+            :country-code="trip.cities.find((c) => c.city_id === selected.city_id)?.country_code || ''" />
         <hr />
         <h3><AppIcon name="pin" /> 일정 정보</h3>
         <p class="mt-3">{{ itineraryTitle(selected) }}</p>
-        <a v-if="selectedPlaceSearchLink" :href="selectedPlaceSearchLink" target="_blank" rel="noopener noreferrer" class="d-inline-block mb-3">카카오맵에서 장소 확인 ↗</a>
+        <a v-if="selectedPlaceSearchLink" :href="selectedPlaceSearchLink" target="_blank" rel="noopener noreferrer" class="d-inline-block mb-3">{{ selectedPlaceMapLabel }}에서 장소 확인 ↗</a>
         <ExternalPlaceDetails v-if="selected?.google_place_id" :key="`${trip.id}-${selected.id}`" :trip-id="trip.id" :item-id="selected.id"
           :preview="externalPreviews[selected.id]" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
           @busy="writingPlan = $event" @session-expired="requireLogin"

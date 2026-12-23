@@ -1,11 +1,11 @@
 <script setup>
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import DestinationImage from './DestinationImage.vue'
 import { api } from '../api/client.js'
-import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
+import { placeMapLabel, placeMapLink } from '../api/placeLinks.js'
 
-const props = defineProps({ sessionId: { type: Number, default: null }, name: { type: String, required: true }, destinationId: { type: Number, default: null } })
+const props = defineProps({ sessionId: { type: Number, default: null }, name: { type: String, required: true }, destinationId: { type: Number, default: null }, countryCode: { type: String, default: '' }, cityName: { type: String, default: '' } })
 
 // 목록에 있는 장소는 상세 API를, 그 밖의 이름은 상담 미리보기 API를 쓴다.
 async function fetchPreview() {
@@ -19,6 +19,10 @@ async function fetchPreview() {
   return { ...place, found: true, destination_id: place.id, description: text.length > 160 ? `${text.slice(0, 160)}…` : text }
 }
 const open = ref(false), data = ref(null), failed = ref(false), position = ref({})
+const mapCountry = computed(() => data.value?.country_code || props.countryCode)
+const mapLink = computed(() => placeMapLink(props.name, mapCountry.value, data.value?.city_name || props.cityName))
+const mapLabel = computed(() => placeMapLabel(mapCountry.value))
+const needsMap = computed(() => failed.value || (data.value && (!data.value.destination_id || !data.value.description || !data.value.image_url)))
 const word = ref(null), card = ref(null)
 let timer = 0, loading = false
 const id = `place-mention-${Math.random().toString(36).slice(2, 9)}`
@@ -76,7 +80,7 @@ onBeforeUnmount(() => close())
     <small v-else class="pop-source">설명 제공 · 한국관광공사 TourAPI</small>
   </template>
   <p v-else class="pop-text">이 장소의 설명과 사진을 찾지 못했어요.</p>
-  <a v-if="data && !data.destination_id" :href="kakaoPlaceSearchLink(name, '')" target="_blank" rel="noopener noreferrer">카카오맵에서 찾기 ↗</a>
+  <a v-if="needsMap && mapLink" :href="mapLink" target="_blank" rel="noopener noreferrer">{{ mapLabel }}에서 찾기 ↗</a>
 </div></Teleport></template>
 
 <style scoped>

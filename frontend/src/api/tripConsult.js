@@ -126,6 +126,7 @@ function group(rows) {
 // affected row says what changes; an approved or absent draft shows the saved itinerary as it is.
 // 장소 미리보기에 필요한 값. 항공·이동 일정은 장소가 아니어서 강조하지 않는다.
 const placeFields = (item) => ({
+  ...(item.city_id ? { cityId: item.city_id } : {}),
   ...(item.google_place_id ? { googlePlaceId: item.google_place_id } : {}),
   ...(item.destination_id ? { destinationId: item.destination_id } : {}),
   ...(['FLIGHT', 'MOVE'].includes(item.kind) ? { notPlace: true } : {}),
@@ -145,6 +146,7 @@ export function scheduleView(items, candidate, names = {}, changedIds = []) {
         key: `add-${index}`, day: change.day_index, order: change.sort_order, time: hhmm(change.start), change: 'ADD',
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
         unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id,
+        cityId: change.manual_place?.city_id ?? null,
         googlePlaceId: change.manual_place?.google_place_id ?? null, destinationId: change.destination_id ?? null,
       })
       continue
@@ -185,6 +187,8 @@ export function consultPreview(proposal) {
 }
 
 const checkLabels = {
+  copied: '상담에 나온 이름 그대로 초안에 담았어요. 위치·운영시간은 미확인이에요',
+  deferred: '이번 초안의 여행 기간·장소 수에 맞춰 일부 장소는 다음 조정으로 남겼어요',
   added: '카카오맵에서 확인해 초안에 넣었어요',
   exists: '이미 일정에 있어서 다시 넣지 않았어요',
   not_found: '카카오맵에서 찾지 못해 초안에서 제외했어요',
@@ -201,8 +205,8 @@ const checkLabels = {
 
 // One line per place that was not in the catalog, telling whether the live map check put it in the draft.
 export function placeCheckNotes(checks = []) {
-  return checks.map(({ query, status, provider }) => `${query}: ${provider === 'GOOGLE_PLACES' && status === 'added'
-    ? 'Google Maps에서 확인해 같은 장소를 초안에 연결했어요' : checkLabels[status] ?? checkLabels.not_found}`)
+  return checks.map(({ query, status, provider, city_provisional, city_name }) => `${query}: ${provider === 'GOOGLE_PLACES' && status === 'added'
+    ? 'Google Maps에서 확인해 같은 장소를 초안에 연결했어요' : checkLabels[status] ?? checkLabels.not_found}${city_provisional ? ` · 일정 도시는 ${city_name}(임시)이에요` : ''}`)
 }
 
 export function placeResolutionIssues(error) {

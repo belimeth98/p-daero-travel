@@ -18,6 +18,7 @@ from .test_trips import TripApiTestCase
 
 
 class OverseasConsultTests(TripApiTestCase):
+    """Optional verified-map mode remains available; default drafts copy chat names."""
     identifier = 'synthetic-google-tower'
     requested = '합성타워'
     provider_name = '도쿄 합성타워'
@@ -54,7 +55,8 @@ class OverseasConsultTests(TripApiTestCase):
     def draft(self, **changes):
         self.session.refresh_from_db()
         return self.client.post(reverse('ai-consult-draft', args=[self.session.pk]),
-            {'expected_revision': self.session.conditions_revision, 'expected_plan_version': 1, **changes}, format='json')
+            {'expected_revision': self.session.conditions_revision, 'expected_plan_version': 1,
+             'verify_recommended_places': True, **changes}, format='json')
 
     def model_output(self, ref='M1'):
         return json.dumps({'candidates': [{'changes': [{'action': 'ADD', 'ref': ref,
@@ -338,3 +340,56 @@ class OverseasConsultTests(TripApiTestCase):
         self.assertEqual(manual['name'], self.requested)
         self.assertEqual(manual['google_place_id'], self.identifier)
         self.assertNotIn(row['displayName']['text'], str(AIProposal.objects.get().constraints))
+
+    def test_default_copies_chat_place_without_google_and_excludes_unrelated_database_candidates(self):
+        with patch('assistant.proposals.request_reply', return_value=self.model_output()) as model:
+            response = self.client.post(reverse('ai-consult-draft', args=[self.session.pk]),
+                {'expected_revision': 0, 'expected_plan_version': 1}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['proposal']['status'], 'VALIDATED')
+        manual = response.data['proposal']['constraints']['manual_places'][0]
+        self.assertEqual(manual['name'], self.requested)
+        self.assertNotIn('google_place_id', manual)
+        self.assertEqual(response.data['place_checks'][0]['status'], 'copied')
+        self.http.assert_not_called()
+        model.assert_not_called()
+        changes = response.data['proposal']['candidates'][0]['changes']
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(changes[0]['manual_place']['name'], self.requested)
+        proposal = response.data['proposal']
+        approval = self.client.post(reverse('ai-proposal-approval', args=[self.tid, proposal['id']]),
+            {'selected_key': '1', 'expected_plan_version': 1}, format='json')
+        self.assertEqual(approval.status_code, 200, approval.data)
+        self.assertEqual(Itinerary.objects.get().title, self.requested)
+        self.assertIsNone(Itinerary.objects.get().google_place_id)
+        self.http.assert_not_called()
+
+    def test_chat_recommendations_alone_are_enough_and_are_resumable(self):
+        self.session.conditions = {}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply', return_value=self.model_output()):
+            response = self.draft(verify_recommended_places=False)
+        self.assertEqual(response.status_code, 201, response.data)
+        resumed = self.client.get(reverse('ai-consult-conditions', args=[self.session.pk]))
+        self.assertEqual(resumed.data['last_proposal_id'], response.data['proposal']['id'])
+        self.http.assert_not_called()
+
+    def test_requested_place_also_mentioned_in_chat_is_copied_with_its_day_and_meal(self):
+        self.session.conditions = {'places': [{'query': self.requested, 'day_index': 2, 'meal': 'LUNCH'}]}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply', return_value=self.model_output()):
+            response = self.draft(verify_recommended_places=False)
+        self.assertEqual(response.status_code, 201, response.data)
+        places = response.data['proposal']['constraints']['manual_places']
+        self.assertEqual(len(places), 1)
+        self.assertEqual((places[0]['name'], places[0]['day_index'], places[0]['meal']), (self.requested, 2, 'LUNCH'))
+        self.http.assert_not_called()
+
+    def test_copy_mode_keeps_chat_names_even_when_local_theme_search_is_empty(self):
+        self.session.conditions = {'notes': ['바다·해변']}
+        self.session.save(update_fields=['conditions'])
+        with patch('assistant.proposals.request_reply', return_value=self.model_output()):
+            response = self.draft(verify_recommended_places=False)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['proposal']['status'], 'VALIDATED')
+        self.http.assert_not_called()

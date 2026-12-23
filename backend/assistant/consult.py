@@ -30,7 +30,7 @@ from .approval import EditsRejected, approve_proposal
 from .models import AIProposal
 from .proposal_views import EditInput, ProposalSerializer
 from .place_preview import same_place, short_city
-from .place_matching import find_catalog_place
+from .place_matching import city_aliases, find_catalog_place, key as place_key
 from .overseas_places import OverseasResolver, PlaceResolutionFailure
 from .condition_matching import MENU_THEMES
 from .proposals import PROPOSAL_TTL, available_places, eligible_trip, evaluate_candidate, generate_proposal
@@ -194,12 +194,13 @@ def represent(session, trip, user):
         if row["name"] is None:
             row["destination_id"] = None
         rows.append(row)
-    proposal_id = session.last_proposal_id if has_travel_conditions(conditions) else None
+    proposal_id = session.last_proposal_id if has_travel_conditions(conditions) or recommended_names(session) else None
     if proposal_id is not None:
         try:
             matching_place_filter(conditions.notes, available_places(trip))
         except UnmatchedConditions:
-            proposal_id = None
+            if not recommended_names(session):
+                proposal_id = None
     return {
         "session_id": session.pk, "trip_id": trip.pk, "revision": session.conditions_revision,
         "pace": conditions.pace, "walk_less": conditions.walk_less, "places": rows, "notes": conditions.notes,
@@ -410,6 +411,7 @@ class DraftInput(PlanVersionSerializer):
     skip_recommended_places = serializers.ListField(child=serializers.CharField(max_length=60),
         max_length=MAX_RECOMMENDED, required=False, default=list)
     confirmed_places = ConfirmedPlaceInput(many=True, required=False, default=list)
+    verify_recommended_places = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
         if set(self.initial_data) - set(self.fields):
@@ -456,7 +458,27 @@ def kakao_confirms(city, query):
                for name in (compact(row.name) for row in result.data))
 
 
-def check_unresolved(trip, constraints, places, *, resolver=None, origin='requested'):
+def copy_chat_place(trip, constraints, name, *, day_index=None, meal=None):
+    """A chat-authored name is enough for an unverified itinerary placeholder."""
+    name = redact_private_text(name)
+    if any(place_key(place.name) == place_key(name) for place in constraints.manual_places):
+        return {'status': 'exists'}
+    if any(place_key(title) == place_key(name) for title in trip.itineraries.exclude(status='CANCELLED').values_list('title', flat=True)):
+        return {'status': 'exists'}
+    if len(constraints.manual_places) + len(constraints.required_destination_ids) >= 12:
+        return {'status': 'deferred'}
+    cities = [visit.city for visit in trip.cities.select_related('city', 'city__country').order_by('visit_order')
+              if visit.city.is_enabled and visit.city.country.is_enabled]
+    if not cities:
+        return {'status': 'unsupported'}
+    named = [city for city in cities if any(place_key(name).startswith(alias) for alias in city_aliases(city))]
+    city = named[0] if len(named) == 1 else cities[0]
+    constraints.manual_places.append(ManualPlace(name=name, city_id=city.pk, day_index=day_index, meal=meal))
+    return {'status': 'copied', **({'city_provisional': True, 'city_name': city.name_ko}
+                                 if len(cities) > 1 and len(named) != 1 else {})}
+
+
+def check_unresolved(trip, constraints, places, *, resolver=None, origin='requested', copy_names=()):
     """Resolve named places without persisting provider response content."""
     resolver = resolver or OverseasResolver()
     cities = [visit.city for visit in trip.cities.select_related('city').order_by('visit_order')
@@ -467,6 +489,9 @@ def check_unresolved(trip, constraints, places, *, resolver=None, origin='reques
     checks = []
     for place in places:
         base = {'query': place.query, **({'origin': origin} if origin == 'recommendation' else {})}
+        if place.query in copy_names:
+            checks.append({**base, **copy_chat_place(trip, constraints, place.query, day_index=place.day_index, meal=place.meal)})
+            continue
         if any((city.pk, redact_private_text(place.query)) in scheduled for city in cities):
             checks.append({**base, 'status': 'exists'})
             continue
@@ -514,43 +539,61 @@ def check_unresolved(trip, constraints, places, *, resolver=None, origin='reques
 
 
 def recommended_names(session):
-    """Places marked in the latest assistant reply that recommended any."""
-    for content in session.messages.filter(role__iexact="ASSISTANT").order_by("-sequence").values_list(
+    """Accumulate this consultation's recommendations in first-mentioned order."""
+    result, seen = [], set()
+    for content in session.messages.filter(role__iexact="ASSISTANT").order_by("sequence").values_list(
         "content", flat=True,
-    )[:EARLIER_REQUESTS]:
-        names = re.findall(r"\[\[([^\[\]]{1,60})\]\]", content)
-        if names:
-            return list(dict.fromkeys(names))
-    return []
+    ).iterator(chunk_size=100):
+        for name in re.findall(r"\[\[([^\[\]]{1,60})\]\]", content):
+            name = ' '.join(name.split())
+            identity = place_key(name)
+            if identity and identity not in seen:
+                seen.add(identity)
+                result.append(name)
+    return result
 
 
-def add_recommendations(trip, session, constraints, *, resolver=None, skip=()):
-    """Keep the chat's place identities, and return failures instead of silently dropping names."""
+def add_recommendations(trip, session, constraints, *, resolver=None, skip=(), verify=False):
+    """Carry chat names into the draft; optional verification may attach map references."""
     rows = available_places(trip)
-    scheduled = set(trip.itineraries.exclude(status='CANCELLED').values_list('destination_id', flat=True))
+    saved = list(trip.itineraries.exclude(status='CANCELLED').values_list('destination_id', 'title'))
+    scheduled = {identifier for identifier, title in saved}
+    scheduled_names = {place_key(title) for identifier, title in saved}
     names = recommended_names(session)
     unknown_skips = set(skip) - set(names)
     if unknown_skips:
         raise serializers.ValidationError({'conditions': '현재 상담에서 추천한 장소만 제외할 수 있어요.'})
     checks, missing = [], []
-    limit = min(MAX_RECOMMENDED, PER_DAY[constraints.pace] * trip.duration_days)
+    limit = min(MAX_RECOMMENDED if verify else 12, PER_DAY[constraints.pace] * trip.duration_days)
     considered = 0
     for name in names:
         base = {'query': name, 'origin': 'recommendation'}
         if name in skip:
             checks.append({**base, 'status': 'excluded'})
             continue
-        if considered >= limit:
-            checks.append({**base, 'status': 'limit'})
+        match = find_catalog_place(rows, name)
+        # Already saved/requested places stay visible but consume no new-place capacity.
+        if place_key(name) in scheduled_names or (match is not None and match.pk in scheduled):
+            checks.append({**base, 'status': 'exists'})
+            continue
+        if match is not None and match.pk in constraints.required_destination_ids:
+            checks.append({**base, 'status': 'catalog'})
+            continue
+        if any(place_key(place.name) == place_key(name) for place in constraints.manual_places):
+            checks.append({**base, 'status': 'exists'})
+            continue
+        if considered >= limit or len(constraints.manual_places) + len(constraints.required_destination_ids) + len(missing) >= 12:
+            checks.append({**base, 'status': 'limit' if verify else 'deferred'})
             continue
         considered += 1
-        match = find_catalog_place(rows, name)
         if match is not None:
-            if match.pk not in scheduled and match.pk not in constraints.required_destination_ids:
-                constraints.required_destination_ids.append(match.pk)
-            checks.append({**base, 'status': 'exists' if match.pk in scheduled else 'catalog'})
+            constraints.required_destination_ids.append(match.pk)
+            checks.append({**base, 'status': 'catalog'})
         else:
-            missing.append(ConsultPlace(query=name))
+            if verify:
+                missing.append(ConsultPlace(query=name))
+            else:
+                checks.append({**base, **copy_chat_place(trip, constraints, name)})
     checks.extend(check_unresolved(trip, constraints, missing, resolver=resolver, origin='recommendation'))
     return checks
 
@@ -571,7 +614,9 @@ class DraftView(ConsultView):
         conditions = stored_conditions(session)
         if data['expected_plan_version'] != trip.plan_version:
             raise PlanConflict()
-        if not has_travel_conditions(conditions):
+        chat_names = recommended_names(session)
+        verify_names = data['verify_recommended_places'] or bool(data['confirmed_places'])
+        if not has_travel_conditions(conditions) and not chat_names:
             raise serializers.ValidationError({'conditions': '먼저 원하는 관광지 유형이나 가고 싶은 장소, 여행 속도 같은 조건을 알려 주세요.'})
         constraints, unresolved = build_constraints(trip, conditions)
         allowed_names = {place.query for place in unresolved} | set(recommended_names(session))
@@ -579,9 +624,10 @@ class DraftView(ConsultView):
         if any(row['query'] not in allowed_names or row['city_id'] not in allowed_cities for row in data['confirmed_places']):
             raise serializers.ValidationError({'conditions': '현재 상담 장소와 여행 도시에 대해서만 위치를 확인할 수 있어요.'})
         resolver = OverseasResolver(data['confirmed_places'])
-        checks = check_unresolved(trip, constraints, unresolved, resolver=resolver)
-        checks.extend(add_recommendations(trip, session, constraints, resolver=resolver, skip=data['skip_recommended_places']))
-        failed = [check for check in checks if check['status'] not in ('added', 'exists', 'catalog', 'excluded')]
+        checks = check_unresolved(trip, constraints, unresolved, resolver=resolver,
+                                  copy_names=chat_names if not verify_names else ())
+        checks.extend(add_recommendations(trip, session, constraints, resolver=resolver, skip=data['skip_recommended_places'], verify=verify_names))
+        failed = [check for check in checks if check['status'] not in ('added', 'exists', 'catalog', 'excluded', 'copied', 'deferred')]
         if failed:
             raise PlaceResolutionFailure(failed)
         try:
@@ -589,7 +635,8 @@ class DraftView(ConsultView):
         except UnmatchedConditions:
             # Explicit, verified overseas places remain usable when this city's
             # local catalog has no entries for a selected menu theme.
-            if any(place.google_place_id for place in constraints.manual_places) and all(note in MENU_THEMES for note in conditions.notes):
+            if ((chat_names and not verify_names and (constraints.manual_places or constraints.required_destination_ids))
+                    or (any(place.google_place_id for place in constraints.manual_places) and all(note in MENU_THEMES for note in conditions.notes))):
                 place_filter = Q(pk__in=[])
             else:
                 raise serializers.ValidationError({'conditions': CLARIFY_CONDITIONS}) from None
@@ -611,7 +658,8 @@ class DraftView(ConsultView):
 
         proposal = generate_proposal(trip, request_type, reason, constraints, data["expected_plan_version"],
                                      on_created=attach, place_filter=place_filter,
-                                     interest_filters=selected_theme_filters(conditions.notes), external_checked=True)
+                                     interest_filters=selected_theme_filters(conditions.notes), external_checked=True,
+                                     recommended_only=bool(chat_names) and not verify_names)
         session.refresh_from_db()
         return Response({"proposal": self.get_serializer(proposal).data, "place_checks": checks,
                          "conditions": represent(session, trip, request.user)}, status=status.HTTP_201_CREATED)
