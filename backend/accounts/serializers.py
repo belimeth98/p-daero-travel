@@ -20,6 +20,19 @@ from .models import TravelProfile
 
 User = get_user_model()
 USERNAME_TAKEN = "이미 사용 중인 아이디예요."
+NICKNAME_TAKEN = "이미 사용 중인 닉네임이에요."
+
+
+def ensure_nickname_free(nickname, user=None):
+    """Case-insensitive, and deactivated accounts keep their name. Accounts that already share one keep it."""
+    others = User.objects.filter(nickname__iexact=nickname)
+    if user is not None:
+        if nickname == user.nickname:
+            return nickname
+        others = others.exclude(pk=user.pk)
+    if others.exists():
+        raise serializers.ValidationError(NICKNAME_TAKEN, code="unique")
+    return nickname
 
 
 class SignupSerializer(serializers.ModelSerializer):
@@ -44,6 +57,9 @@ class SignupSerializer(serializers.ModelSerializer):
         if User.objects.filter(username=username).exists():
             raise serializers.ValidationError(USERNAME_TAKEN, code="unique")
         return username
+
+    def validate_nickname(self, value):
+        return ensure_nickname_free(value)
 
     def validate(self, attrs):
         user = User(username=attrs["username"], nickname=attrs["nickname"], email=attrs.get("email", ""))
@@ -97,6 +113,9 @@ class MyAccountSerializer(RejectDisallowedFieldsMixin, serializers.ModelSerializ
             return None
         version = Path(user.avatar.name).stem
         return f"{reverse('accounts:avatar')}?v={version}"
+
+    def validate_nickname(self, value):
+        return ensure_nickname_free(value, self.instance)
 
     def update(self, instance, validated_data):
         for field, value in validated_data.items():

@@ -392,3 +392,8 @@
 - `GET destinations/recommendations/`: 도시·국가를 지정하지 않으면 찜하거나 방문한 도시의 장소를 우선한다. 그 지역 후보가 `limit` 이상이면 그 안에서만 추천한다. `reasons`에 지역 이유가 붙고, 지역만 일치해도 `personalized`가 true다. `score`는 기존 유형 기준 그대로다. 정렬 점수가 같으면 소개·사진이 준비된 장소가 먼저다.
 - `POST trips/{tid}/checklist-recommendations/`: 응답에 `season`(계절 이름 문자열, 출발일이 없으면 null)과 `notes`(문자열 배열)를 추가했다. AI에는 기존 값에 계절 이름을 더해 보낸다(출발일은 보내지 않는다).
 - 추천과 `checklist/bulk-add/`는 뜻이 같은 준비물(예: 신분증 / 여권 대신 신분증)을 중복으로 본다.
+
+## 2026-12-23 · 닉네임 중복 차단
+
+- `POST auth/signup/`과 `PATCH accounts/me/`는 다른 계정이 쓰는 `nickname`을 400 `error.fields.nickname`("이미 사용 중인 닉네임이에요.")으로 거절한다. 대소문자를 구분하지 않고 앞뒤 공백을 뺀 값으로 비교하며, 비활성(탈퇴) 계정의 닉네임도 포함한다.
+- 이미 중복된 기존 계정은 그대로 두며, 자기 닉네임을 그대로 다시 저장하는 요청은 허용한다. 요청·응답 필드와 DB 모델은 바꾸지 않았다.
