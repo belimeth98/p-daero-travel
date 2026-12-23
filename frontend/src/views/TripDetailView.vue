@@ -229,7 +229,8 @@ const showOverseasMap = computed(() => trip.value.cities.some(c => c.country_cod
 const selectedPlaceMapLabel = computed(() => placeMapLabel(cities.value.find(entry => entry.city_id === selected.value?.city_id)?.country_code))
 
 function cityName(cityId) {
-  return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? '일정 도시'
+  const departure = cityId === trip.value?.departure_city_id ? trip.value.departure_city_name : null
+  return cities.value.find((city) => city.city_id === cityId)?.name_ko ?? departure ?? '일정 도시'
 }
 
 function itineraryName(id) {

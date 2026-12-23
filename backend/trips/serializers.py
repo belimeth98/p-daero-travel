@@ -50,6 +50,7 @@ class TripSerializer(serializers.ModelSerializer):
     cities = TripCitySerializer(many=True, read_only=True)
     end_date = serializers.DateField(read_only=True)
     trip_type = serializers.SerializerMethodField()
+    departure_city_name = serializers.SerializerMethodField()
     allowed_modes = serializers.ListField(child=serializers.ChoiceField(choices=list(Mode)), required=False)
     priority = PriorityField()
 
@@ -57,11 +58,15 @@ class TripSerializer(serializers.ModelSerializer):
         model = Trip
         fields = [
             "id", "title", "start_date", "end_date", "duration_days", "party_size", "departure_city_id",
+            "departure_city_name",
             "base_currency_code", "budget", "allowed_modes", "priority",
             "fuel_efficiency_km_per_l", "fuel_type", "status", "city_ids", "cities", "trip_type",
             "plan_version", "routes_need_recalculation", "created_at", "updated_at",
         ]
         read_only_fields = ["plan_version", "routes_need_recalculation"]
+
+    def get_departure_city_name(self, trip):
+        return trip.departure_city.name_ko if trip.departure_city_id else None
 
     def get_trip_type(self, trip):
         departure_country = trip.departure_city.country_id if trip.departure_city_id else "KR"

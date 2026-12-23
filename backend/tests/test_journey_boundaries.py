@@ -134,3 +134,14 @@ class JourneyBoundaryTests(TripApiTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['title'], '출국 · 항공편 확인하기')
         self.assertEqual(response.data['journey_boundary'], 'OUTBOUND')
+
+    def test_a_saved_international_flight_replaces_only_the_matching_placeholder(self):
+        self.assertEqual(self.approve(self.proposal()).status_code, 200)
+        response = self.client.post(reverse('trip-flight-list', args=[self.tid]), {
+            'city_id': self.seoul.pk, 'arrival_city_id': self.tokyo.pk, 'departure_airport': 'ICN',
+            'arrival_airport': 'NRT', 'day_index': 1, 'end_day_index': 1, 'sort_order': 9,
+            'local_start_time': '06:00', 'local_end_time': '08:30', 'expected_plan_version': 2}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        rows = self.rows()
+        self.assertEqual([row['title'] for row in rows], ['ICN → NRT', self.place.name, '입국'])
+        self.assertEqual(response.data['sort_order'], rows[0]['sort_order'])

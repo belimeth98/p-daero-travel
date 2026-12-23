@@ -88,6 +88,7 @@ onBeforeUnmount(() => close())
 .place-mention { display: inline; padding: 0 .15rem; border: 0; border-bottom: 2px solid #7bb04d; border-radius: .2rem; background: #e4f0d0; color: inherit; font: inherit; font-weight: 700; cursor: help; white-space: normal; text-align: left; }
 .place-mention:hover, .place-mention:focus-visible, .place-mention[aria-expanded='true'] { background: #cfe5ac; }
 .place-card-pop { position: fixed; z-index: 1080; max-height: calc(100vh - 16px); overflow-y: auto; padding: .8rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--white); box-shadow: 0 12px 28px rgb(38 49 58 / 18%); font-size: .85rem; white-space: normal; }
+.place-card-pop > a { display: block; margin-top: .4rem; }
 .place-card-pop :deep(.destination-photo) { margin-top: .5rem; }
 .place-card-pop :deep(.destination-photo__frame) { height: 150px; }
 .pop-text { margin: .5rem 0; line-height: 1.55; }
