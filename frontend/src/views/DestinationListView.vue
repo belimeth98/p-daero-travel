@@ -7,6 +7,7 @@ import { externalPlaceSearch } from '../api/catalogFallback.js'
 import { clampPage, pageNumbers } from '../api/pagination.js'
 import { tripPlaceEntry } from '../api/trips.js'
 import AppSidebar from '../components/AppSidebar.vue'
+import BetaBadge from '../components/BetaBadge.vue'
 import DestinationImage from '../components/DestinationImage.vue'
 import CitySearchSelect from '../components/CitySearchSelect.vue'
 import { api } from '../api/client'
@@ -162,7 +163,7 @@ onMounted(async () => {
       <SceneBanner variant="explore" />
     </header>
     <form v-if="mode !== 'favorites'" class="filter-panel row g-3 mb-4" @submit.prevent="applyFilters">
-      <div class="col-md-3"><label for="country" class="form-label">국가</label><select id="country" v-model="country" class="form-select" @change="city = ''"><option value="">모든 국가</option><option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option></select></div>
+      <div class="col-md-3"><label for="country" class="form-label">국가<BetaBadge v-if="country && country !== 'KR'" /></label><select id="country" v-model="country" class="form-select" @change="city = ''"><option value="">모든 국가</option><option v-for="item in countries" :key="item.code" :value="item.code">{{ item.name_ko }}</option></select></div>
       <div class="col-md-3"><label for="city" class="form-label">도시</label><CitySearchSelect id="city" ref="cityPicker" v-model="city" :cities="cities" :loading="citiesLoading" :disabled="!country || citiesLoading || !cities.length" /></div>
       <div class="col-md-2"><label for="category" class="form-label">유형</label><select id="category" v-model="category" class="form-select"><option value="">모든 유형</option><option v-for="(name, code) in categoryNames" :key="code" :value="code">{{ name }}</option></select></div>
       <div class="col-md-4"><label for="search" class="form-label">도시·장소명·주소</label><div class="input-group"><input id="search" v-model="search" maxlength="200" class="form-control" placeholder="도쿄, 궁궐, 박물관…"><button class="btn btn-pdaero" :disabled="loading">찾기</button></div></div>
@@ -195,7 +196,7 @@ onMounted(async () => {
       <p v-if="mode === 'browse' && filters.category" class="text-secondary small">같은 유형에서는 사진·소개가 있는 곳부터 보여드려요.</p>
       <div class="row g-4"><div v-for="place in places" :key="place.id" class="col-md-6 col-xl-4"><article class="place-card h-100">
         <div class="d-flex justify-content-between align-items-start gap-2"><span class="badge category-badge">{{ categoryNames[place.category_code] || '관광지' }}</span><button class="btn btn-sm" :class="place.is_favorite ? 'btn-pdaero' : 'btn-outline-secondary'" :disabled="pending.has(place.id)" :aria-pressed="!!place.is_favorite" :aria-label="`${place.name} ${place.is_favorite ? '찜 해제' : '찜하기'}`" @click="toggle(place)">{{ place.is_favorite ? '찜 해제' : '찜하기' }}</button></div>
-        <DestinationImage v-if="!place.unavailable" :place="place" /><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
+        <DestinationImage v-if="!place.unavailable" :place="place" /><h2 class="h5 mt-4"><RouterLink v-if="!place.unavailable" :to="{ path: `/destinations/${place.id}`, query: mode === 'browse' ? filters : {} }" class="place-title stretched-link">{{ place.name }}</RouterLink><span v-else>{{ place.name }}</span></h2>
         <p v-if="place.description" class="destination-summary small text-secondary">{{ place.description }}</p>
         <p class="text-secondary small mb-2">{{ place.city_name }}</p><p class="small">{{ place.address || '주소 정보가 없어요.' }}</p>
         <p v-if="place.menu_info" class="small text-secondary">메뉴 · {{ place.menu_info.slice(0, 80) }}{{ place.menu_info.length > 80 ? '…' : '' }}</p>

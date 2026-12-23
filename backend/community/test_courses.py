@@ -88,6 +88,20 @@ class CourseTests(APITestCase):
         self.assertEqual(self.client.get(f"/api/v1/trips/{copy.pk}/checklist-summary/").data["source_course_id"],
                          self.course["id"])
 
+    def test_copy_keeps_the_shared_course_length_on_every_read(self):
+        # TC-014: 가져온 여행의 일차 수가 읽을 때마다 같아야 한다. 원본을 나중에 줄여도 이미 가져온 사본은 바뀌지 않는다.
+        self.publish()
+        data = self.copy()
+        copy_url = f"/api/v1/trips/{data['id']}/"
+        self.assertEqual(data["duration_days"], 3)
+        self.assertEqual(self.course["duration_days"], 3)
+        for _ in range(3):
+            self.assertEqual(self.client.get(copy_url).data["duration_days"], 3)
+        Trip.objects.filter(pk=self.trip.pk).update(duration_days=1)
+        self.assertEqual(self.client.get(copy_url).data["duration_days"], 3)
+        self.assertEqual(self.copy(200)["duration_days"], 3)
+        self.assertEqual(self.client.get(self.url).data["duration_days"], 3)
+
     def test_expired_place_is_redacted_after_publication_without_affecting_existing_copy(self):
         place = Destination.objects.create(provider="WIKIDATA", external_id="Q999999999",
                                            name="합성 전망대", city=self.city)

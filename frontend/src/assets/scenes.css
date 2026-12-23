@@ -43,7 +43,6 @@ main { overflow-x: clip; }
 .page-heading:has(.pd-banner) { flex-wrap: wrap; }
 .profile-heading:has(.pd-banner) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-content: end; }
 .profile-heading .pd-banner { grid-column: 2; grid-row: 1 / span 2; }
-.pd-city-art { display: block; width: 100%; height: auto; }
 
 /* 카드 */
 .place-card,

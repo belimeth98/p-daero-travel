@@ -5,6 +5,7 @@ import AppIcon from './components/AppIcon.vue'
 import AppSidebar from './components/AppSidebar.vue'
 import BrandLogo from './components/BrandLogo.vue'
 import BackToTop from './components/BackToTop.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import IntroLoader from './components/IntroLoader.vue'
 import SceneFilters from './components/scenes/SceneFilters.vue'
 import { useAuthStore } from './stores/auth.js'
@@ -194,6 +195,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', placeUnderline))
     </RouterView>
   </main>
   <BackToTop v-if="!$route.meta.hideBackToTop" />
+  <ConfirmDialog />
   <footer class="shell site-footer">
     <BrandLogo /><span>P들을 위한 여행가이드</span>
   </footer>
