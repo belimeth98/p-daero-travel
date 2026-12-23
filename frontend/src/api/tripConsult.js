@@ -34,9 +34,11 @@ export async function sendConsultMessage(sessionId, content, purpose = 'GENERATE
   return data
 }
 
-export async function createDraft(sessionId, revision, planVersion, purpose = 'GENERATE') {
+export async function createDraft(sessionId, revision, planVersion, purpose = 'GENERATE', skipRecommendedPlaces = [], confirmedPlaces = []) {
   const { data } = await writeTrip('post', `${sessionUrl(sessionId)}draft/`, {
-    version: planVersion, data: { expected_revision: revision, purpose },
+    version: planVersion, data: { expected_revision: revision, purpose,
+      ...(skipRecommendedPlaces.length ? { skip_recommended_places: skipRecommendedPlaces } : {}),
+      ...(confirmedPlaces.length ? { confirmed_places: confirmedPlaces } : {}) },
   })
   return data
 }
@@ -121,6 +123,7 @@ function group(rows) {
 // affected row says what changes; an approved or absent draft shows the saved itinerary as it is.
 // 장소 미리보기에 필요한 값. 항공·이동 일정은 장소가 아니어서 강조하지 않는다.
 const placeFields = (item) => ({
+  ...(item.google_place_id ? { googlePlaceId: item.google_place_id } : {}),
   ...(item.destination_id ? { destinationId: item.destination_id } : {}),
   ...(['FLIGHT', 'MOVE'].includes(item.kind) ? { notPlace: true } : {}),
 })
@@ -138,7 +141,8 @@ export function scheduleView(items, candidate, names = {}, changedIds = []) {
       added.push({
         key: `add-${index}`, day: change.day_index, order: change.sort_order, time: hhmm(change.start), change: 'ADD',
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
-        unverified: Boolean(change.manual_place), destinationId: change.destination_id ?? null,
+        unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id,
+        googlePlaceId: change.manual_place?.google_place_id ?? null, destinationId: change.destination_id ?? null,
       })
       continue
     }
@@ -184,11 +188,30 @@ const checkLabels = {
   unavailable: '카카오맵 확인이 지연돼 초안에서 제외했어요. 다시 만들면 한 번 더 확인해요',
   unsupported: '이 여행 도시는 장소 확인을 지원하지 않아 제외했어요',
   skipped: '한 번에 넣을 수 있는 장소 수를 넘어 제외했어요',
+  catalog: '등록된 관광지를 초안에 연결했어요',
+  excluded: '선택에 따라 이 추천은 제외했어요',
+  ambiguous: '동일한 이름의 장소가 여러 곳이라 확인이 필요해요',
+  name_confirmation: '검색된 장소의 이름 표기가 달라 확인이 필요해요',
+  wrong_city: '여행 도시의 장소인지 확인하지 못했어요',
+  limit: '한 번에 확인할 수 있는 장소 수를 넘었어요. 일부 추천을 제외한 뒤 다시 검색해 주세요',
 }
 
 // One line per place that was not in the catalog, telling whether the live map check put it in the draft.
 export function placeCheckNotes(checks = []) {
-  return checks.map(({ query, status }) => `${query}: ${checkLabels[status] ?? checkLabels.not_found}`)
+  return checks.map(({ query, status, provider }) => `${query}: ${provider === 'GOOGLE_PLACES' && status === 'added'
+    ? 'Google Maps에서 확인해 같은 장소를 초안에 연결했어요' : checkLabels[status] ?? checkLabels.not_found}`)
+}
+
+export function placeResolutionIssues(error) {
+  if (error.response?.data?.error?.code !== 'PLACE_RESOLUTION_FAILED') return []
+  const checks = error.response?.data?.error?.fields?.place_checks
+  return Array.isArray(checks) ? checks.filter(row => typeof row?.query === 'string' && typeof row?.status === 'string') : []
+}
+
+export function googlePlaceLink(name, identifier) {
+  if (typeof identifier !== 'string' || !/^[A-Za-z0-9_-]{1,255}$/.test(identifier)) return ''
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name || '장소')
+    + '&query_place_id=' + encodeURIComponent(identifier)
 }
 
 // --- Editable draft -------------------------------------------------------------------------------
@@ -216,7 +239,9 @@ export function draftRows(items, candidate, names = {}) {
       added.push({
         key: `add-${index}`, source: { index }, ...values, original: values, change: 'ADD', movable: true, removed: false,
         title: change.manual_place?.name ?? names[change.destination_id] ?? `관광지 ${change.destination_id}`,
-        unverified: Boolean(change.manual_place), cityId: change.manual_place?.city_id ?? null, destinationId: change.destination_id ?? null,
+        unverified: Boolean(change.manual_place) && !change.manual_place?.google_place_id,
+        googlePlaceId: change.manual_place?.google_place_id ?? null,
+        cityId: change.manual_place?.city_id ?? null, destinationId: change.destination_id ?? null,
       })
       continue
     }

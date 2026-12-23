@@ -39,6 +39,7 @@ class PlaceQuery:
     radius_m: int = 1000
     limit: int = 10
     place_id: str = ""
+    language_code: str = "ko"
 
 
 def valid_place_id(value):
@@ -75,6 +76,8 @@ class GooglePlacesAdapter(DomesticAdapter):
     def fetch_data(self, query, now):
         if query.country_code not in self.countries:
             raise AdapterFailure(ErrorCode.INVALID_REQUEST)
+        if query.language_code not in ('ko', 'en', 'ja', 'zh-TW'):
+            raise AdapterFailure(ErrorCode.INVALID_REQUEST)
         text = query.text.strip()
         if (sum([bool(text), query.center is not None, bool(query.place_id)]) != 1
                 or type(query.limit) is not int or not 1 <= query.limit <= 20 or len(text) > 200):
@@ -85,17 +88,17 @@ class GooglePlacesAdapter(DomesticAdapter):
             if not valid_place_id(query.place_id):
                 raise AdapterFailure(ErrorCode.INVALID_REQUEST)
             url = self.url + "/" + query.place_id
-            params = {"languageCode": "ko"}
+            params = {"languageCode": query.language_code}
         elif text:
             url = self.url + ":searchText"
-            body = {"textQuery": text, "languageCode": "ko", "regionCode": query.country_code,
+            body = {"textQuery": text, "languageCode": query.language_code, "regionCode": query.country_code,
                     "pageSize": query.limit}
         else:
             if type(query.radius_m) is not int or not 1 <= query.radius_m <= 50000:
                 raise AdapterFailure(ErrorCode.INVALID_REQUEST)
             url = self.url + ":searchNearby"
             circle = {"center": query.center.model_dump(), "radius": query.radius_m}
-            body = {"languageCode": "ko", "maxResultCount": query.limit, "locationRestriction": {"circle": circle}}
+            body = {"languageCode": query.language_code, "maxResultCount": query.limit, "locationRestriction": {"circle": circle}}
         prefix = "" if query.place_id else "places."
         headers = {"X-Goog-Api-Key": self.key, "X-Goog-FieldMask": ",".join(prefix + name for name in FIELDS)}
         payload = self.client.request(url, params=params, headers=headers, body=body)

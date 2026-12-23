@@ -13,6 +13,7 @@ from trips.versioning import PlanConflict, change_plan
 from .models import AIProposal
 from .proposal_schema import Constraints
 from .proposals import eligible_trip, evaluate_candidate, proposal_status
+from .overseas_places import verify_references
 
 
 class ProposalConflict(PlanConflict):
@@ -161,6 +162,7 @@ def approve_proposal(trip, proposal, key, version, edits=()):
         if chosen is not None:
             changes = with_edits(chosen['changes'], edits) if edits else chosen['changes']
             constraints = released(trip, Constraints.model_validate(proposal.constraints), chosen['changes'], edits)
+            verify_references(trip, constraints.manual_places)
             candidate = evaluate_candidate(trip, constraints, changes)
             if not candidate.issues:
                 validation = validate_trip_schedule(trip, candidate.items.values())
