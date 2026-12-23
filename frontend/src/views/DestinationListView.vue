@@ -204,6 +204,7 @@ onMounted(async () => {
           <span>소개 준비 중</span>
         </div>
         <p v-for="reason in place.reasons || []" :key="reason" class="recommendation-reason">{{ reason }}</p>
+        <p v-if="place.description_license" class="small mb-1 position-relative z-2"><a :href="place.description_source_url" target="_blank" rel="noopener noreferrer" class="text-secondary">소개 · 위키백과</a> · <a :href="place.description_license_url" target="_blank" rel="noopener noreferrer" class="text-secondary">{{ place.description_license }}</a></p>
         <p v-if="place.attribution" class="small text-secondary mt-auto mb-0">출처 · {{ place.attribution }}</p>
       </article></div></div>
       <nav v-if="mode !== 'recommendations'" class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-4" aria-label="검색 결과 페이지">

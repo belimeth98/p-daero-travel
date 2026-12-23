@@ -1714,3 +1714,11 @@ Python 3.11.7, Django 5.2.20, DRF 3.18.3, Pydantic 2.14.4, Node.js 24.18.0, npm 
 - TC-032 잔여(겉옷 중복) 수정, TC-028 경복궁 검색 확인. 성산일출봉·전주한옥마을·화성행궁은 검색되지 않음(관광지 데이터 담당 공유 필요).
 - 병합된 항공편 기능 화면 테스트 완료(결과는 qa-test-2026-12-23-3.md 6절).
 - 다른 도시·가상 장소 처리, 일정 자동 이동, 제목 줄바꿈 수정. 백엔드 649개·프론트 117개·빌드 통과.
+
+## 2026-12-23 · 해외 장소 소개글·사진 추가
+
+- `sync_wikimedia_content` 명령, `destinations/wikimedia.py`, `fixtures/wikimedia_content.json`과 manifest를 추가했다. 상세·목록·장소 미리보기에 출처와 라이선스를 표시한다.
+- 대상 423곳 중 소개글 332곳, 사진 401곳을 저장했다. 한국어 문서가 없는 곳의 영어 소개글 번역은 하지 않았다.
+- 정책 차이: [API 데이터 이용 및 저장 정책](https://app.notion.com/p/432d8af2d4a2801a8578cfbe2b274ca2)은 Commons 사진과 Wikipedia 글을 기본 미저장으로 둔다. 파일·문서별 라이선스를 확인하는 조건으로 저장하도록 구현했으며, Notion 문서 갱신과 팀 공유가 남아 있다.
+- 공통 영향: DestinationContent 검증, 관광지 응답 필드, 상담 미리보기 응답이 바뀌었다. 마이그레이션은 없다. 기존 DB는 `loaddata fixtures/wikimedia_content.json`이 필요하다.
+- `sync_destination_content`의 내보내기는 TourAPI 콘텐츠만 담도록 고쳤다.
