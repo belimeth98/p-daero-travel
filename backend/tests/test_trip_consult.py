@@ -835,3 +835,56 @@ class KakaoPlaceCheckTests(TripConsultTests):
         self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 1)
         self.client.force_login(self.other)
         self.assertEqual(self.arrange([{"itinerary_id": first.pk, "day_index": 1, "sort_order": 9, "start": None, "end": None}]).status_code, 404)
+
+    def condition_places(self, response):
+        return [place["query"] for place in response.data["conditions"]["places"]]
+
+    def test_removed_places_stay_out_of_the_draft_even_after_the_chat_recommended_them(self):
+        self.provider.reply.return_value = consult_reply(
+            "[[해운대]], [[가상 수중도시]], [[합성 야경길]]을 넣어 볼게요.",
+            places=[{"query": "해운대"}, {"query": "가상 수중도시"}])
+        self.consult("해운대랑 가상 수중도시 가고 싶어")
+        self.provider.reply.return_value = consult_reply(
+            "[[가상 수중도시]]와 [[합성 야경길]]은 뺄게요.", places=[{"query": "해운대"}],
+            removed_places=["합성 야경길"])
+        response = self.consult("가상 수중도시랑 합성 야경길은 빼줘")
+        self.assertEqual(self.condition_places(response), ["해운대"])
+        self.assertEqual([row["query"] for row in response.data["conditions"]["recommendation_candidates"]], ["해운대"])
+        with patch("assistant.proposals.request_reply", return_value=self.proposal_output()):
+            drafted = self.draft()
+        self.assertEqual(drafted.status_code, 201, drafted.data)
+        self.assertNotIn("가상 수중도시", str(drafted.data["proposal"]))
+        self.assertNotIn("합성 야경길", str(drafted.data["proposal"]))
+        # 다시 요청하면 제외 목록에서 빠진다.
+        self.provider.reply.return_value = consult_reply(
+            "다시 넣을게요.", places=[{"query": "해운대"}, {"query": "가상 수중도시"}])
+        response = self.consult("가상 수중도시 다시 넣어줘")
+        self.assertIn("가상 수중도시",
+                      [row["query"] for row in response.data["conditions"]["recommendation_candidates"]])
+
+    def test_removing_a_condition_chip_also_drops_the_recommended_name(self):
+        self.provider.reply.return_value = consult_reply(
+            "[[해운대]]를 넣을게요.", places=[{"query": "해운대"}])
+        revision = self.consult("해운대 가고 싶어").data["conditions"]["revision"]
+        response = self.client.patch(self.conditions_url(), {"expected_revision": revision, "places": []},
+                                     format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["recommendation_candidates"], [])
+
+    def test_declining_or_asking_keeps_the_reply_instead_of_the_input_error(self):
+        self.consult()
+        for content, note in [("절은 가기 싫어", "절 제외"), ("회는 못 먹어. 빼줘", "회 제외"),
+                              ("해운대 몇 시까지 해?", "해운대 운영 시간 문의")]:
+            self.provider.reply.return_value = consult_reply("알겠어요.", notes=["여유로운 일정", note])
+            with self.subTest(content=content):
+                response = self.consult(content)
+                self.assertEqual(response.data["assistant_message"]["content"], "알겠어요.")
+                self.assertEqual(response.data["conditions"]["notes"], ["여유로운 일정"])
+
+    def test_removal_is_applied_when_the_model_also_adds_an_unreadable_note(self):
+        self.consult()
+        self.provider.reply.return_value = consult_reply("해운대는 뺄게요.", places=[],
+                                                         notes=["여유로운 일정", "해운대 제외"])
+        response = self.consult("해운대는 빼줘")
+        self.assertEqual(response.data["assistant_message"]["content"], "해운대는 뺄게요.")
+        self.assertEqual(self.condition_places(response), [])
