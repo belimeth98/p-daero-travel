@@ -16,7 +16,7 @@ import {
   arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, toggleRemove, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
   listTripSessions, mealLabels, noMatchingPlacesFeedback, paceChipLabels, placeInput, saveConditions, scheduleView, startTripSession, withoutChip,
 } from '../api/tripConsult.js'
-import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalMessages } from '../api/tripProposals.js'
+import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalNotes } from '../api/tripProposals.js'
 
 function draftPlaceLink(row) {
   if (row.googlePlaceId) return googlePlaceLink(row.title, row.googlePlaceId)
@@ -29,7 +29,7 @@ const replan = computed(() => props.purpose === 'REPLAN')
 const emit = defineEmits(['changed', 'busy', 'session-expired', 'packing', 'transport'])
 const route = useRoute()
 
-const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null)
+const sessions = ref([]), session = ref(null), conditions = ref(null), proposal = ref(null), earlier = ref(null)
 const chosen = ref(''), placeNames = ref({}), scheduleValidation = ref(null)
 const loading = ref(true), operation = ref(''), error = ref(''), notice = ref(''), dateNotice = ref(false)
 const placeNotes = ref([]), arranging = ref(false), working = ref([]), editingKey = ref(''), editNotice = ref('')
@@ -62,7 +62,7 @@ const days = computed(() => (editing.value
 const edits = computed(() => (editing.value ? buildEdits(working.value) : []))
 const messages = computed(() => {
   const source = candidate.value ?? (status.value === 'REJECTED' ? proposal.value?.candidates?.[0] : null)
-  return [...new Set([...(source?.issues ?? []), ...(source?.warnings ?? [])])].map((code) => proposalMessages[code] ?? '일부 일정 조건을 확인하지 못했어요.')
+  return proposalNotes([...(source?.issues ?? []), ...(source?.warnings ?? [])])
 })
 // The editable list is rebuilt only when a different draft (or candidate) is shown, never while it is being edited.
 watch(() => [candidate.value?.key, proposal.value?.id, props.trip.plan_version, arranging.value], resetWorking, { immediate: true })
@@ -103,6 +103,18 @@ const dayOptions = computed(() => Array.from({ length: Math.min(props.trip.durat
 
 onBeforeUnmount(() => { disposed = true; readRequest.abort(); clearInterval(clock); emit('busy', false) })
 
+// 조건을 바꾸거나 새 초안을 만들어도 직전 초안은 남겨 두어, 비교하거나 되돌릴 수 있게 한다.
+function keepEarlier() {
+  const row = proposal.value
+  if (row && row.candidates?.length && !['APPROVED', 'CANCELLED'].includes(row.status)) earlier.value = row
+}
+function swapEarlier() {
+  const row = earlier.value
+  if (!row) return
+  earlier.value = proposal.value && proposal.value.candidates?.length ? proposal.value : null
+  proposal.value = row; chosen.value = row.selected_key ?? firstSelectable(row); placeFeedback.value = ''; notice.value = ''
+}
+
 function fail(issue, describe = consultError) {
   if (disposed) return
   if (operation.value === 'draft') {
@@ -114,7 +126,7 @@ function fail(issue, describe = consultError) {
     if (operation.value === 'edit') { noteError.value = feedback; return }
     placeFeedback.value = feedback
     if (operation.value === 'draft') {
-      proposal.value = null; chosen.value = ''; arranging.value = false
+      keepEarlier(); proposal.value = null; chosen.value = ''; arranging.value = false
     }
     return
   }
@@ -142,6 +154,7 @@ async function checkSavedSchedule() {
 }
 
 async function loadProposal(id) {
+  if (proposal.value && proposal.value.id !== id) keepEarlier()
   proposal.value = null; chosen.value = ''; placeFeedback.value = ''
   if (!id) return
   const row = await getTripProposal(props.trip.id, id, readRequest.signal)
@@ -166,7 +179,7 @@ async function open(entry) {
   confirmedPlaces.value = []
   placeIssues.value = []; excludedRecommendations.value = []
   const mine = ++token
-  session.value = entry; conditions.value = null; proposal.value = null; placeFeedback.value = ''; noteError.value = ''; dateNotice.value = false; themesOpen.value = false
+  session.value = entry; conditions.value = null; proposal.value = null; earlier.value = null; placeFeedback.value = ''; noteError.value = ''; dateNotice.value = false; themesOpen.value = false
   try {
     const data = await getConditions(entry.id, readRequest.signal)
     if (disposed || mine !== token) return
@@ -207,7 +220,7 @@ function onConditions(next) {
   placeIssues.value = []; excludedRecommendations.value = []
   conditions.value = next; placeFeedback.value = ''; noteError.value = ''
   if (proposal.value && next.last_proposal_id !== proposal.value.id) {
-    proposal.value = null; chosen.value = ''; notice.value = ''
+    keepEarlier(); proposal.value = null; chosen.value = ''; notice.value = ''
   }
 }
 function onConversationBusy(value) {
@@ -276,7 +289,7 @@ async function apply() {
   await run('apply', async () => {
     const result = await approveTripProposal(props.trip.id, proposal.value.id, props.trip.plan_version, chosen.value, edits.value)
     if (disposed) return
-    proposal.value = result
+    proposal.value = result; earlier.value = null
     await checkSavedSchedule()
     emit('changed')
   }, (issue) => editError(issue) ?? proposalError(issue))
@@ -420,6 +433,10 @@ watch(() => props.trip.id, load, { immediate: true })
         <p v-if="arranging" class="small text-secondary consult-lead">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
         <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
         <p v-else class="small text-secondary consult-lead">승인 전에 시간 겹침과 이동시간을 다시 확인해요. 이동시간 미확인 구간은 직접 확인해 주세요.</p>
+        <p v-if="earlier && !operation" class="small consult-lead" role="status">
+          {{ proposal ? '직전에 만든 초안이 남아 있어요.' : '조건을 바꿔서 이전 초안을 닫았어요.' }}
+          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" :disabled="locked" @click="swapEarlier">{{ proposal ? '이전 초안과 바꿔 보기' : '이전 초안 다시 보기' }}</button>
+        </p>
         <p v-if="candidate && items.length" class="small text-secondary">‘기존’은 저장된 일정이고, 연두색은 이번 초안에서 추가하거나 바꾸는 일정이에요.</p>
 
         <p v-if="stale" class="notice-panel consult-notice">여행 일정이 바뀌었거나 승인 기한이 지났어요. 조건을 확인하고 초안을 다시 만들어 주세요.</p>
@@ -445,7 +462,7 @@ watch(() => props.trip.id, load, { immediate: true })
                   <a v-if="row.googlePlaceId" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer">{{ row.title }}</a>
                   <PlaceMention v-else-if="!row.notPlace && (row.destinationId || session)" :key="`${row.destinationId}-${row.title}`" :session-id="session?.id ?? null" :destination-id="row.destinationId ?? null" :name="row.title" />
                   <template v-else>{{ row.title }}</template>
-                  <em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
+                  <span v-if="row.change" class="visually-hidden"> — </span><em v-if="row.change" class="consult-change">{{ changeLabels[row.change] }}</em>
                   <small v-else-if="candidate" class="consult-existing">기존</small>
                   <small v-if="row.from" class="d-block text-secondary">기존 {{ row.from }}</small>
                   <small v-if="row.unverified" class="d-block text-secondary">위치와 운영 여부 미확인</small>
@@ -505,6 +522,7 @@ watch(() => props.trip.id, load, { immediate: true })
             <button v-if="!candidate && days.length" type="button" class="btn btn-outline-secondary w-100 mt-2" :disabled="locked" @click="startArranging">
               {{ approved ? '일정 다시 수정하기' : '저장된 일정 수정하기' }}
             </button>
+            <button v-if="!approved && !candidate && days.length && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">교통편 등록하기</button>
             <button v-if="approved && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('transport')">다음 단계 · 교통편 정하기</button>
             <button v-if="approved && !replan" type="button" class="btn btn-guide-outline w-100 mt-2" :disabled="locked" @click="emit('packing')">다음 단계 · 준비물 추천</button>
           </template>

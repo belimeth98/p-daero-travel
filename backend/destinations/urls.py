@@ -7,6 +7,7 @@ urlpatterns = [
     path("destinations/", search.DestinationList.as_view(), name="destination-list"),
     path("destinations/recommendations/", search.DestinationRecommendations.as_view(), name="recommendations"),
     path("destinations/<int:pk>/", search.DestinationDetail.as_view(), name="destination-detail"),
+    path("destinations/<int:pk>/nearby/", search.DestinationNearby.as_view(), name="destination-nearby"),
     path("destinations/<int:pk>/photo/", photo.DestinationPhoto.as_view(), name="destination-photo"),
     path("destinations/<int:pk>/favorite/", search.FavoriteToggle.as_view(), name="favorite-toggle"),
     path("accounts/me/favorites/", search.FavoriteList.as_view(), name="favorite-list"),

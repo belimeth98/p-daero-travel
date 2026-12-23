@@ -20,6 +20,7 @@ import ChecklistView from '../views/ChecklistView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
 import PostEditorView from '../views/PostEditorView.vue'
 import TransportSearchView from '../views/TransportSearchView.vue'
+import NotFoundView from '../views/NotFoundView.vue'
 import { assistantQuery } from '../api/assistant.js'
 import { requireAccount } from '../api/authNavigation.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -128,6 +129,7 @@ const router = createRouter({
     },
     { path: '/mypage/security', name: 'account-security', component: AccountSecurityView, meta: { area: 'profile' } },
     { path: '/mypage/travel-settings', name: 'travel-settings', component: TravelSettingsView, meta: { area: 'profile' } },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
   ],
 })
 

@@ -58,6 +58,8 @@ class Constraints(ProposalSchema):
     not_before: datetime | None = None
     day_hints: list[DayHint] = Field(default_factory=list, max_length=12)
     minimize_walking: bool = False
+    # 사용자가 일찍 마무리하고 싶다고 한 일차. 새로 배치하는 일정이 EARLY_END_BY 안에 끝나야 한다.
+    early_end_days: list[Day] = Field(default_factory=list, max_length=31)
 
     @field_validator("not_before")
     @classmethod
@@ -65,6 +67,11 @@ class Constraints(ProposalSchema):
         if value is not None and (value.tzinfo is None or value.utcoffset() is None):
             raise ValueError("timezone-aware cutoff required")
         return value
+
+    @field_validator("early_end_days")
+    @classmethod
+    def sort_early_days(cls, days):
+        return sorted(set(days))
 
     @field_validator("required_destination_ids")
     @classmethod

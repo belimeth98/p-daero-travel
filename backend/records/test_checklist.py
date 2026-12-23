@@ -1,5 +1,5 @@
 import os
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -53,7 +53,42 @@ class ChecklistTests(APITestCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.root + "/").status_code, 401)
 
+    def set_departure(self, day):
+        Trip.objects.filter(pk=self.trip.pk).update(start_date=day)
+
+    def labels(self, **payload):
+        return [row["label"] for row in self.client.post(self.root + "-recommendations/", payload, format="json").data["items"]]
+
+    def test_recommendations_follow_the_departure_season(self):
+        self.set_departure(date(2027, 1, 10))
+        winter = self.client.post(self.root + "-recommendations/", {"activities": ["WATER"]}, format="json")
+        self.assertEqual(winter.data["season"], "겨울")
+        self.assertIn("핫팩", [row["label"] for row in winter.data["items"]])
+        self.assertNotIn("수영복", [row["label"] for row in winter.data["items"]])
+        self.assertTrue(any("물놀이" in note for note in winter.data["notes"]))
+        self.set_departure(date(2027, 7, 20))
+        summer = self.labels(activities=["WATER"])
+        self.assertIn("수영복", summer)
+        self.assertIn("선크림", summer)
+        self.assertNotIn("핫팩", summer)
+        self.set_departure(None)
+        self.assertEqual(self.client.post(self.root + "-recommendations/", {}, format="json").data["season"], None)
+
+    def test_similar_items_are_not_suggested_or_added_twice(self):
+        self.set_departure(date(2027, 7, 20))
+        self.client.post(self.root + "/", {"label": "여권 대신 신분증"}, format="json")
+        self.client.post(self.root + "/", {"label": "여벌 옷"}, format="json")
+        suggested = self.labels()
+        self.assertNotIn("신분증", suggested)
+        self.assertNotIn("갈아입을 옷", suggested)
+        self.assertIn("여권 유효기간 확인", suggested)
+        added = self.client.post(self.root + "/bulk-add/", {"items": [
+            {"label": "신분증"}, {"label": "갈아입을 옷"}, {"label": "휴대폰 충전기"}, {"label": "충전기"}]}, format="json")
+        self.assertEqual(added.data["duplicates"], ["신분증", "갈아입을 옷", "충전기"])
+        self.assertEqual([row["label"] for row in added.data["items"]], ["휴대폰 충전기"])
+
     def test_only_selected_saved_and_bulk_is_atomic(self):
+        self.set_departure(date(2027, 7, 20))
         res = self.client.post(self.root + "-recommendations/", {"activities": ["WATER"]}, format="json")
         self.assertTrue(res.data["international"])
         self.assertIn("수영복", [row["label"] for row in res.data["items"]])

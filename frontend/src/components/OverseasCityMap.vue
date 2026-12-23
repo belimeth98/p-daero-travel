@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../api/client'
 import { loadCityMap } from '../api/cityMap'
 import { writeTrip, tripError } from '../api/trips'
+import BetaBadge from './BetaBadge.vue'
 
 const props = defineProps({ trip: { type: Object, required: true }, day: Number })
 const canvas = ref(null), data = ref(null), message = ref(''), busy = ref(false), opened = ref(false)
@@ -151,7 +152,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="d-grid gap-2">
-    <h3 class="h6">{{ stops.length ? '해외 관광지 방문 순서' : '해외 도시 방문 순서' }}</h3>
+    <h3 class="h6">{{ stops.length ? '해외 관광지 방문 순서' : '해외 도시 방문 순서' }}<BetaBadge /></h3>
     <div v-if="opened" ref="canvas" class="city-map" aria-label="해외 일정 지도"></div>
     <button v-if="configured && points.length && !opened" class="btn btn-outline-secondary" @click="open">Google 지도 표시</button>
     <p v-if="busy || routing" role="status">불러오는 중…</p>

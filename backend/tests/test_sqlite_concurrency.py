@@ -15,8 +15,6 @@ from destinations.models import City, Country, Currency, Destination
 from transport.models import RouteSegment
 from trips.models import Itinerary, Trip
 
-from .transport_fixtures import NOW, route_option, successful, transport_stub
-
 
 class SQLiteConcurrencyTests(TransactionTestCase):
     @classmethod
@@ -120,21 +118,12 @@ class SQLiteConcurrencyTests(TransactionTestCase):
             for order in (1, 2)
         ]
         body = {"from_itinerary_id": start.pk, "to_itinerary_id": end.pk, "expected_plan_version": 1,
-                "query": {"origin": {"name": "출발", "location_type": "STATION", "provider": "TAGO", "external_id": "A"},
-                          "destination": {"name": "도착", "location_type": "STATION", "provider": "TAGO",
-                                          "external_id": "B"}, "allowed_modes": ["RAIL"], "departure_at": NOW.isoformat()}}
-        adapter = transport_stub({})
-        adapter.search.side_effect = lambda _, query: successful([route_option(query, "train", mode="RAIL")])
-        with patch("transport.search.DomesticTransport", return_value=adapter):
-            search = self.logged_in_client().post(reverse("trip-route-search", args=[self.trip.pk]), body,
-                                                 format="json")
-            self.assertEqual(search.status_code, 200, search.data)
-            body["option_id"] = search.data["options"][0]["option_id"]
-            edit, selection = self.race(
-                ("patch", reverse("itinerary-detail", args=[self.trip.pk, start.pk]),
-                 {"local_start_time": "10:00", "local_end_time": "11:00", "expected_plan_version": 1}, 'UPDATE "trip"'),
-                ("put", reverse("trip-route-selection", args=[self.trip.pk]), body, 'UPDATE "trip"'),
-            )
+                "mode": "RAIL", "duration_min": 30}
+        edit, selection = self.race(
+            ("patch", reverse("itinerary-detail", args=[self.trip.pk, start.pk]),
+             {"local_start_time": "10:00", "local_end_time": "11:00", "expected_plan_version": 1}, 'UPDATE "trip"'),
+            ("put", reverse("trip-route-selection", args=[self.trip.pk]), body, 'UPDATE "trip"'),
+        )
         self.assertEqual(sorted((edit.status_code, selection.status_code)), [200, 409])
         self.trip.refresh_from_db()
         start.refresh_from_db()

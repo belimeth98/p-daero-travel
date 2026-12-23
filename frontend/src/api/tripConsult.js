@@ -81,6 +81,8 @@ export function conditionChips(conditions) {
   const chips = []
   if (conditions.walk_less) chips.push({ key: 'walk', label: '도보 적게', kind: 'walk' })
   if (conditions.pace) chips.push({ key: 'pace', label: paceChipLabels[conditions.pace], kind: 'pace' })
+  const early = conditions.early_end_by ? `${conditions.early_end_by}까지 마무리` : '일찍 마무리'
+  for (const day of conditions.early_end_days ?? []) chips.push({ key: `early-${day}`, label: `${day}일차 ${early}`, kind: 'early', day })
   conditions.places.forEach((place, index) => {
     const parts = [place.day_index ? `${place.day_index}일차` : '', place.name || place.query, mealLabels[place.meal] || '']
     chips.push({ key: `place-${index}`, label: parts.filter(Boolean).join(' '), kind: 'place', index, unresolved: !place.destination_id })
@@ -96,6 +98,7 @@ export function conditionChips(conditions) {
 export function withoutChip(conditions, chip) {
   if (chip.kind === 'walk') return { walk_less: false }
   if (chip.kind === 'pace') return { pace: null }
+  if (chip.kind === 'early') return { early_end_days: (conditions.early_end_days ?? []).filter((day) => day !== chip.day) }
   if (chip.kind === 'place') return { places: conditions.places.filter((_, index) => index !== chip.index).map(placeInput) }
   return { notes: conditions.notes.filter((_, index) => index !== chip.index) }
 }
@@ -159,7 +162,7 @@ export function scheduleView(items, candidate, names = {}, changedIds = []) {
   return group([...rows.values(), ...added])
 }
 
-export const changeLabels = { ADD: '추가', MOVE: '이동', REMOVE: '삭제', SAVED: '반영됨' }
+export const changeLabels = { ADD: '새 일정', MOVE: '이동', REMOVE: '삭제', SAVED: '반영됨' }
 
 export function firstSelectable(proposal) {
   return proposal?.candidates.find((candidate) => candidate.selectable)?.key ?? ''

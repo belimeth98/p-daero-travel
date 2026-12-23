@@ -22,6 +22,8 @@ from trips.versioning import PlanConflict
 from .chat import request_reply
 from .candidate_selection import OTHER, balanced_queue, ranked_candidates
 from .models import AIProposal
+from .schedule_hints import (EARLY_END_TIME, VISIT_MINUTES, DEFAULT_VISIT_MINUTES, area_numbers, far_apart_days,
+                             target_per_day)
 from .proposal_schema import ManualPlace, ModelOutput
 from .overseas_places import verify_references
 
@@ -37,7 +39,13 @@ SYSTEM_PROMPT = (
     "Every change needs action and ref. REMOVE has no other fields. Preserve protected items and required places. "
     "day_index and sort_order MUST be positive integers starting at 1, never 0. Use free positive order slots for each day. "
     'Example of one change: {"action":"ADD","ref":"D1","day_index":1,"sort_order":1,"start":"09:00","end":"10:00"}. '
-    "Unless a meal or longer activity clearly needs more time, make each added visit one hour long (end = start + 1 hour). Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
+    "Give each added visit the visit_minutes of its place (end = start + visit_minutes) instead of a flat hour. "
+    "Respect pace, max_additions_per_day and not_before. Never change an item marked editable=false. "
+    "Fill each planned day up to target_additions_per_day new places when enough places are supplied, never above max_additions_per_day; "
+    "do not leave a day with only two places while others are free. Start days between 09:00 and 10:00, vary the start times "
+    "between days, leave 20-30 minutes between consecutive places and schedule places whose category is FOOD at a meal time. "
+    "Places with the same area number are close to each other: keep places of one area on the same day and do not mix distant areas "
+    "on one day. When early_end_days lists a day, every new place that day must end by early_end_by, so give that day fewer places. "
     "A place with preferred_day should be scheduled on that day; with meal, at a fitting meal time "
     "(BREAKFAST 07:30-09:30, LUNCH 11:30-14:00, DINNER 17:30-20:00). "
     "When minimize_walking is true, group places of the same city_slot on the same day and avoid packed days. "
@@ -130,6 +138,7 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
                 chosen.append(place)
                 chosen_ids.add(place.pk)
     priorities = {place.pk: place.preference_tier + 1 for place in pool if place.preference_tier < OTHER}
+    areas = area_numbers(chosen)
     place_refs = {f"D{index}": place.pk for index, place in enumerate(chosen, 1)}
     item_refs = {f"I{index}": item.pk for index, item in enumerate(items, 1)}
     known_refs = {place_id: ref for ref, place_id in place_refs.items()}
@@ -141,6 +150,9 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
     place_data = [
         {"ref": ref, "city_slot": city_slots[place.city_id],
          "required": place.pk in constraints.required_destination_ids,
+         "category": place.category_code,
+         "visit_minutes": VISIT_MINUTES.get(place.category_code, DEFAULT_VISIT_MINUTES),
+         **({"area": areas[place.pk]} if place.pk in areas else {}),
          **({'interest_slots': [index for index, ids in enumerate(interest_ids, 1) if place.pk in ids]} if interest_ids else {}),
          **({"priority": priorities[place.pk]} if place.pk in priorities else {}),
          **({"preferred_day": hints[place.pk].day_index, "meal": hints[place.pk].meal} if place.pk in hints else {})}
@@ -165,6 +177,10 @@ def generation_context(trip, constraints, items, *, place_filter=None, interest_
                                   for visit in trip.cities.select_related("city")},
                "from_day_index": constraints.from_day_index, "pace": constraints.pace,
                "max_additions_per_day": {"RELAXED": 3, "BALANCED": 5, "ACTIVE": 8}[constraints.pace],
+               "target_additions_per_day": target_per_day(
+                   constraints.pace, trip.duration_days - constraints.from_day_index + 1),
+               **({"early_end_days": constraints.early_end_days, "early_end_by": EARLY_END_TIME.strftime("%H:%M")}
+                  if constraints.early_end_days else {}),
                "not_before": constraints.not_before.isoformat() if constraints.not_before else None,
                "minimize_walking": constraints.minimize_walking,
                "places": place_data, "items": item_data}
@@ -281,6 +297,15 @@ def evaluate_candidate(trip, constraints, changes):
                    and (not place.google_place_id or item.google_place_id == place.google_place_id)
                    and item.status != Itinerary.Status.CANCELLED for item in candidate.items.values()):
             candidate.issues.append("REQUIRED_MANUAL_PLACE_MISSING")
+    for current, values in candidate.changes:
+        if (values["day_index"] in constraints.early_end_days and values.get("local_end_time") is not None
+                and values["local_end_time"] > EARLY_END_TIME):
+            candidate.warnings.append("EARLY_END_NOT_MET")
+            break
+    added = [(change["day_index"], places[change["destination_id"]]) for change in changes
+             if change["action"] == "ADD" and change.get("destination_id") in places]
+    if far_apart_days(added, constraints.minimize_walking):
+        candidate.warnings.append("FAR_APART_SAME_DAY")
     for hint in constraints.day_hints:
         placed = [item for item in candidate.items.values()
                   if item.destination_id == hint.destination_id and item.status != Itinerary.Status.CANCELLED]

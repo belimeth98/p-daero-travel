@@ -1,3 +1,5 @@
+from math import cos, radians
+
 from django.db.models import Case, F, IntegerField, Q, Value, When, Window
 from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
@@ -8,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import TravelProfile
+from common.geo import distance_km
 from records.models import VisitRecord
 
 from .catalog import CATEGORIES, catalog_queryset, counts_by_category, public_place
@@ -141,6 +144,17 @@ class DestinationRecommendations(APIView):
             trip__user=request.user, destination_id__isnull=False
         ).order_by().values("destination_id")
         candidates = filtered_places(request.user, data).exclude(favorites__user=request.user).exclude(pk__in=visited)
+        # 찜하거나 방문한 도시(방문 기록은 장소 연결이 없어도 도시가 있다)가 있으면 그 지역을 먼저 추천한다.
+        related_cities = set(Favorite.objects.filter(user=request.user, destination__city_id__isnull=False)
+                             .values_list("destination__city_id", flat=True))
+        related_cities |= set(VisitRecord.objects.filter(trip__user=request.user).values_list("city_id", flat=True))
+        if related_cities and not data.get("city_id") and not data.get("country_code"):
+            regional = candidates.filter(city_id__in=related_cities)
+            # 같은 지역 후보가 충분하면 그 안에서만, 부족하면 다른 지역으로 채운다.
+            if regional.count() >= data["limit"]:
+                candidates = regional
+        region_bonus = (Case(When(city_id__in=related_cities, then=Value(2)), default=Value(0),
+                             output_field=IntegerField()) if related_cities else Value(0, output_field=IntegerField()))
         # Use distinct catalog entries, never private labels or free-text notes.
         visit_counts = counts_by_category(catalog_queryset().filter(pk__in=visited))
         category_counts = counts_by_category(catalog_queryset().filter(favorites__user=request.user))
@@ -151,10 +165,14 @@ class DestinationRecommendations(APIView):
                   for category in CATEGORIES}
         ranking = Case(*[When(category_code=category, then=Value(score))
                          for category, score in scores.items()], default=Value(0), output_field=IntegerField())
-        places = candidates.annotate(recommendation_score=ranking).order_by("-recommendation_score", "name", "id")[:data["limit"]]
+        # 점수가 같으면 소개·사진이 준비된 장소를 먼저 보여 '소개 준비 중' 장소가 앞서지 않게 한다.
+        # 공개 점수(score)는 유형 기준 그대로 두고, 같은 지역 가산점은 정렬에만 쓴다.
+        places = with_display_readiness(candidates).annotate(
+            recommendation_score=ranking, sort_score=ranking + region_bonus,
+        ).order_by("-sort_score", "-display_readiness", "name", "id")[:data["limit"]]
         results = []
         for place in places:
-            personalized = place.recommendation_score > 0
+            personalized = place.recommendation_score > 0 or place.city_id in related_cities
             result = public_place(place)
             reasons = []
             if place.category_code in preferred:
@@ -164,8 +182,37 @@ class DestinationRecommendations(APIView):
                 reasons.append(f"찜한 관광지 중 같은 유형이 {favorite_count}개 있어요.")
             if visit_count := visit_counts.get(place.category_code):
                 reasons.append(f"직접 방문한 장소 중 같은 유형이 {visit_count}곳 있어요.")
+            if place.city_id in related_cities:
+                # 유형 이유 뒤에 지역 이유를 붙여, 왜 이 지역 장소인지 함께 알려 준다.
+                reasons.append(f"찜하거나 방문한 {place.city.name_ko} 지역의 장소예요.")
             result.update(score=place.recommendation_score,
                           reasons=reasons or ["선택한 지역과 검색 조건에 맞는 관광지예요."],
                           personalized=personalized)
             results.append(result)
         return Response({"results": results, "count": len(results)}, headers={"Cache-Control": "private, no-store"})
+
+
+class DestinationNearby(APIView):
+    """Places close to one catalog place, nearest first. Distances are computed here; nothing is stored."""
+    permission_classes = [AllowAny]
+    RADIUS_KM = 5
+    LIMIT = 6
+
+    def get(self, request, pk):
+        place = get_object_or_404(catalog_queryset(request.user), pk=pk)
+        if place.latitude is None or place.longitude is None:
+            return Response({"results": [], "count": 0})
+        origin = (float(place.latitude), float(place.longitude))
+        lat_span = self.RADIUS_KM / 111
+        lon_span = self.RADIUS_KM / (111 * max(cos(radians(origin[0])), 0.2))
+        rows = catalog_queryset(request.user).exclude(pk=pk).filter(
+            latitude__range=(origin[0] - lat_span, origin[0] + lat_span),
+            longitude__range=(origin[1] - lon_span, origin[1] + lon_span))
+        found = []
+        for other in rows[:400]:
+            km = distance_km(origin, (float(other.latitude), float(other.longitude)))
+            if km <= self.RADIUS_KM:
+                found.append((km, other.pk, other))
+        found.sort(key=lambda row: row[:2])
+        results = [{**public_place(other), "distance_m": round(km * 1000)} for km, _, other in found[:self.LIMIT]]
+        return Response({"results": results, "count": len(results)})

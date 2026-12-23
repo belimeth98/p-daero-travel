@@ -14,6 +14,7 @@ import { useAuthStore } from '../stores/auth'
 import ApiNotice from '../components/ApiNotice.vue'
 import AppIcon from '../components/AppIcon.vue'
 import PostCarousel from '../components/PostCarousel.vue'
+import { confirmAction } from '../api/confirm'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,16 +85,16 @@ function like() {
   })
 }
 
-function removePost() {
-  if (!window.confirm('게시글과 댓글을 모두 삭제할까요?')) return
+async function removePost() {
+  if (!(await confirmAction('게시글과 댓글을 모두 삭제할까요?'))) return
   action(async (ticket) => {
     await write('delete', id.value + '/')
     if (ticket === version) await router.replace(backToList.value)
   })
 }
 
-function changeComment(method, comment) {
-  if (method === 'delete' && !window.confirm('이 댓글을 삭제할까요?')) return
+async function changeComment(method, comment) {
+  if (method === 'delete' && !(await confirmAction('이 댓글을 삭제할까요?'))) return
   const path = id.value + '/comments/' + (comment ? comment.id + '/' : '')
   const body = method === 'patch' ? revision.value.trim() : draft.value.trim()
   action(async (ticket) => {
@@ -162,6 +163,7 @@ function startEditing(comment) {
         <div v-if="item.visibility === 'PUBLIC'" class="mb-3">
           <span v-if="item.is_author" class="text-secondary">
             <AppIcon name="heart" :size="18" /> 좋아요 {{ item.like_count }}
+            <small class="ms-2">내 글에는 좋아요를 누를 수 없어요.</small>
           </span>
           <button v-else-if="auth.account" class="btn" :class="item.liked ? 'btn-accent' : 'btn-outline-secondary'"
             :disabled="busy" :aria-pressed="item.liked" @click="like">
