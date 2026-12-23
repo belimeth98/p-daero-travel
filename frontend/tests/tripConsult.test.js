@@ -303,3 +303,14 @@ test('일차 탭은 여행 일수와 항상 같고 일정이 없는 일차도 �
   assert.deepEqual(dayTabsFor({ duration_days: 15 }), [])
   assert.deepEqual(dayTabsFor(null), [])
 })
+
+test('하루의 끝에서 화살표를 누르면 옆 일차의 빈 시간으로 옮긴다', () => {
+  const visit = (id, day, order, start, end) => ({ id, title: `장소${id}`, kind: 'PLACE', status: 'PLANNED',
+    day_index: day, sort_order: order, local_start_time: start, local_end_time: end })
+  const rows = draftRows([visit(1, 1, 1, '09:00', '10:00'), visit(2, 1, 2, '10:30', '11:30'), visit(3, 2, 1, '09:00', '10:00')], null)
+  const where = (result, key) => result.rows.filter((r) => r.key === key).map((r) => [r.day, r.start, r.end])[0]
+  assert.deepEqual(where(moveRow(rows, 'item-3', -1, 2), 'item-3'), [1, '11:30', '12:30'])
+  assert.deepEqual(where(moveRow(rows, 'item-2', 1, 2), 'item-2'), [2, '10:30', '11:30'])
+  assert.equal(moveRow(rows, 'item-1', -1, 2).rows, rows)
+  assert.equal(moveRow(rows, 'item-3', 1, 2).rows, rows)
+})

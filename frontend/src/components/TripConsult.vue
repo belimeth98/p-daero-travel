@@ -84,7 +84,7 @@ function applyEdit(result) {
   working.value = result.rows
   editNotice.value = result.blocked ?? ''
 }
-const shift = (row, direction) => applyEdit(moveRow(working.value, row.key, direction))
+const shift = (row, direction) => applyEdit(moveRow(working.value, row.key, direction, dayOptions.value.length))
 const retime = (row, values) => applyEdit(retimeRow(working.value, row.key, values))
 function removeRow(row) {
   scheduleValidation.value = null
@@ -530,8 +530,8 @@ watch(() => props.trip.id, load, { immediate: true })
                   <a v-if="row.unverified && draftPlaceLink(row)" :href="draftPlaceLink(row)" target="_blank" rel="noopener noreferrer" class="small d-block mt-1">{{ placeMapLabel(rowCountry(row)) }}에서 장소 확인 ↗</a>
                 </span>
                 <span v-if="editing && row.movable && !row.removed" class="consult-move">
-                  <button type="button" :disabled="locked || position === 0" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>
-                  <button type="button" :disabled="locked || position === group.rows.length - 1" :aria-label="`${row.title} 아래로`" @click="shift(row, 1)">↓</button>
+                  <button type="button" :disabled="locked || (position === 0 && group.day === 1)" :aria-label="`${row.title} 위로`" @click="shift(row, -1)">↑</button>
+                  <button type="button" :disabled="locked || (position === group.rows.length - 1 && group.day === dayOptions.length)" :aria-label="`${row.title} 아래로`" @click="shift(row, 1)">↓</button>
                   <button type="button" class="consult-remove" :disabled="locked" :aria-label="`${row.title} 일정 빼기`" title="이 일정 빼기" @click="removeRow(row)">×</button>
                 </span>
                 <span v-else-if="editing && row.userRemoved" class="consult-move">

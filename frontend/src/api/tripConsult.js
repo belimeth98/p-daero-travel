@@ -310,13 +310,30 @@ export function groupRows(rows, names = {}) {
   return [...days].map(([day, list]) => ({ day, rows: list }))
 }
 
-export function moveRow(rows, key, direction) {
+// The arrows also cross into the neighbouring day. The visit keeps its start time when that slot is free,
+// and otherwise takes the first free slot of the day from 09:00.
+function moveToDay(rows, row, day) {
+  if (!row.start) return retimeRow(rows, row.key, { day })
+  const length = row.end ? minutes(row.end) - minutes(row.start) : 60
+  const busy = live(rows).filter((entry) => entry.day === day && entry.start)
+    .map((entry) => [minutes(entry.start), entry.end ? minutes(entry.end) : minutes(entry.start) + 60])
+  const later = [minutes('09:00'), ...busy.map(([, end]) => end)].filter((time) => time >= minutes('09:00')).sort((a, b) => a - b)
+  const start = [minutes(row.start), ...later]
+    .find((time) => time + length < 1440 && busy.every(([from, to]) => time + length <= from || time >= to))
+  if (start === undefined) return { rows, blocked: `${day}일차에는 넣을 빈 시간이 없어요.` }
+  return retimeRow(rows, row.key, { day, start: clock(start), end: clock(start + length) })
+}
+
+export function moveRow(rows, key, direction, lastDay = 0) {
   const row = rows.find((entry) => entry.key === key)
   if (!row || row.removed || !row.movable) return { rows }
   const list = sortRows(live(rows).filter((entry) => entry.day === row.day))
   const at = list.findIndex((entry) => entry.key === key)
   const other = list[at + direction]
-  if (!other) return { rows }
+  if (!other) {
+    const day = row.day + direction
+    return day >= 1 && day <= lastDay ? moveToDay(rows, row, day) : { rows }
+  }
   if (!other.movable) return { rows, blocked: '고정된 일정과는 순서를 바꿀 수 없어요.' }
   // Only the two rows involved change; every other item keeps its saved order and times.
   // The two rows trade places and trade start times, each keeping its own length.
