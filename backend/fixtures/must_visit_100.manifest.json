@@ -1,0 +1,2659 @@
+{
+  "selection": "2025~2026 한국관광 100선",
+  "selection_count": 100,
+  "reviewed_place_count": 146,
+  "created_destination_count": 74,
+  "created_city_count": 0,
+  "database_total_before": 8455,
+  "database_total_after": 8529,
+  "fixture_sha256": "78274630f45f6514cd38ca2e89aa5a9ba8cbd3f78af5b5088b407b2256d21499",
+  "excluded_categories": [
+    "FOOD"
+  ],
+  "scope_note": "기존 음식점을 삭제하지 않고 이번 보강에서 음식점만 제외. 선정된 전통시장은 관광지로 분류.",
+  "selection_sources": [
+    "https://korean.visitkorea.or.kr/kor/bz15/mustgo100/mustgo100_list.jsp",
+    "https://tour.gwangju.go.kr/home/board/B0048.cs?act=read&articleId=7078&m=343",
+    "https://www.korea.kr/news/policyNewsView.do?newsId=148938769"
+  ],
+  "place_sources": [
+    "https://www.data.go.kr/data/15101578/openapi.do",
+    "https://www.wikidata.org/wiki/Q2656801",
+    "https://www.gijang.go.kr/tour/index.gijang?menuCd=DOM_000000306003000000"
+  ],
+  "field_policy": "TourAPI 저장 허용 사실 필드, Wikidata CC0 이름·식별자, 지자체 공식 명칭·권역·URL만 사용. 원본 응답·설명문·사진·키 미보관.",
+  "review": [
+    {
+      "group": 1,
+      "selection": "청와대 앞길 & 서촌마을",
+      "area": "서울",
+      "requested": "청와대 앞길",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126533",
+        "name": "청와대 앞길",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 1,
+      "selection": "청와대 앞길 & 서촌마을",
+      "area": "서울",
+      "requested": "서촌마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2037020",
+        "name": "서촌마을",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 2,
+      "selection": "5대 고궁",
+      "area": "서울",
+      "requested": "경복궁",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126508",
+        "name": "경복궁",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 2,
+      "selection": "5대 고궁",
+      "area": "서울",
+      "requested": "창덕궁",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127642",
+        "name": "창덕궁과 후원 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 2,
+      "selection": "5대 고궁",
+      "area": "서울",
+      "requested": "창경궁",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126511",
+        "name": "창경궁",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 2,
+      "selection": "5대 고궁",
+      "area": "서울",
+      "requested": "덕수궁",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126509",
+        "name": "덕수궁",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 2,
+      "selection": "5대 고궁",
+      "area": "서울",
+      "requested": "경희궁",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126484",
+        "name": "경희궁",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 3,
+      "selection": "광화문광장 & 청계광장",
+      "area": "서울",
+      "requested": "광화문광장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "775394",
+        "name": "광화문광장",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 3,
+      "selection": "광화문광장 & 청계광장",
+      "area": "서울",
+      "requested": "청계광장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2765510",
+        "name": "청계광장",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 4,
+      "selection": "홍대 레드로드",
+      "area": "서울",
+      "requested": "홍대 레드로드",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "4096093",
+        "name": "홍대 레드로드",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 5,
+      "selection": "N서울타워",
+      "area": "서울",
+      "requested": "남산서울타워",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126535",
+        "name": "남산서울타워",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 6,
+      "selection": "성수동 거리 & 서울숲",
+      "area": "서울",
+      "requested": "성수동 거리",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2930901",
+        "name": "성수동 카페거리",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 6,
+      "selection": "성수동 거리 & 서울숲",
+      "area": "서울",
+      "requested": "서울숲",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128611",
+        "name": "서울숲",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 7,
+      "selection": "한강공원",
+      "area": "서울",
+      "requested": "한강공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1059479",
+        "name": "여의도한강공원",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      },
+      "note": "여러 공원 중 실제 방문 지점인 여의도한강공원을 대표로 연결"
+    },
+    {
+      "group": 8,
+      "selection": "국립중앙박물관",
+      "area": "서울",
+      "requested": "국립중앙박물관",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "129703",
+        "name": "국립중앙박물관",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "CULTURE",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 9,
+      "selection": "서울스카이 & 롯데월드 & 석촌호수",
+      "area": "서울",
+      "requested": "서울스카이",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2492348",
+        "name": "롯데월드타워 서울스카이",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 9,
+      "selection": "서울스카이 & 롯데월드 & 석촌호수",
+      "area": "서울",
+      "requested": "롯데월드 어드벤처",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126498",
+        "name": "롯데월드 어드벤처",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 9,
+      "selection": "서울스카이 & 롯데월드 & 석촌호수",
+      "area": "서울",
+      "requested": "석촌호수",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "754052",
+        "name": "석촌호수",
+        "city": [
+          "KR",
+          "kr-seoul"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 10,
+      "selection": "임진각 & 파주 DMZ",
+      "area": "파주",
+      "requested": "임진각",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127548",
+        "name": "파주 임진각(평화누리공원)",
+        "city": [
+          "KR",
+          "kr-local-66af9deabd1b"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 10,
+      "selection": "임진각 & 파주 DMZ",
+      "area": "파주",
+      "requested": "파주 DMZ",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "252560",
+        "name": "도라전망대",
+        "city": [
+          "KR",
+          "kr-local-66af9deabd1b"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      },
+      "note": "권역 내 실제 방문 지점인 도라전망대로 연결"
+    },
+    {
+      "group": 11,
+      "selection": "교동도",
+      "area": "인천",
+      "requested": "교동도",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "973055",
+        "name": "교동도(강화)",
+        "city": [
+          "KR",
+          "kr-incheon"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 12,
+      "selection": "헤이리 예술마을",
+      "area": "파주",
+      "requested": "헤이리 예술마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128168",
+        "name": "헤이리 예술마을",
+        "city": [
+          "KR",
+          "kr-local-66af9deabd1b"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 13,
+      "selection": "개항장문화지구·인천차이나타운·송월동 동화마을",
+      "area": "인천",
+      "requested": "인천 개항장 문화지구",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "947611",
+        "name": "개항장 거리",
+        "city": [
+          "KR",
+          "kr-incheon"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 13,
+      "selection": "개항장문화지구·인천차이나타운·송월동 동화마을",
+      "area": "인천",
+      "requested": "인천 차이나타운",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "264512",
+        "name": "인천 차이나타운",
+        "city": [
+          "KR",
+          "kr-incheon"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 13,
+      "selection": "개항장문화지구·인천차이나타운·송월동 동화마을",
+      "area": "인천",
+      "requested": "송월동 동화마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1938168",
+        "name": "송월동 동화마을",
+        "city": [
+          "KR",
+          "kr-incheon"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 14,
+      "selection": "송도 센트럴파크",
+      "area": "인천",
+      "requested": "송도 센트럴파크",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2465107",
+        "name": "송도 센트럴파크",
+        "city": [
+          "KR",
+          "kr-incheon"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 15,
+      "selection": "제부도 & 제부도해상케이블카",
+      "area": "화성",
+      "requested": "제부도",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125503",
+        "name": "제부도",
+        "city": [
+          "KR",
+          "kr-local-3c414fd6b9cf"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 15,
+      "selection": "제부도 & 제부도해상케이블카",
+      "area": "화성",
+      "requested": "제부도 해상케이블카",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2945376",
+        "name": "서해랑 제부도 해상케이블카",
+        "city": [
+          "KR",
+          "kr-local-3c414fd6b9cf"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 16,
+      "selection": "광명동굴",
+      "area": "광명",
+      "requested": "광명동굴",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2649975",
+        "name": "광명동굴",
+        "city": [
+          "KR",
+          "kr-local-9b8f10596f9d"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 17,
+      "selection": "서울대공원·서울랜드·국립현대미술관 과천·국립과천과학관",
+      "area": "과천",
+      "requested": "서울대공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126712",
+        "name": "서울대공원",
+        "city": [
+          "KR",
+          "kr-local-b82ad137fb84"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 17,
+      "selection": "서울대공원·서울랜드·국립현대미술관 과천·국립과천과학관",
+      "area": "과천",
+      "requested": "서울랜드",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126719",
+        "name": "서울랜드",
+        "city": [
+          "KR",
+          "kr-local-b82ad137fb84"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 17,
+      "selection": "서울대공원·서울랜드·국립현대미술관 과천·국립과천과학관",
+      "area": "과천",
+      "requested": "국립현대미술관 과천",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "129764",
+        "name": "국립현대미술관 과천",
+        "city": [
+          "KR",
+          "kr-local-b82ad137fb84"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 17,
+      "selection": "서울대공원·서울랜드·국립현대미술관 과천·국립과천과학관",
+      "area": "과천",
+      "requested": "국립과천과학관",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "660722",
+        "name": "국립과천과학관",
+        "city": [
+          "KR",
+          "kr-local-b82ad137fb84"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 18,
+      "selection": "수원화성",
+      "area": "수원",
+      "requested": "수원화성",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125555",
+        "name": "수원 화성 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-suwon"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 19,
+      "selection": "한국민속촌",
+      "area": "용인",
+      "requested": "한국민속촌",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125578",
+        "name": "한국민속촌",
+        "city": [
+          "KR",
+          "kr-yongin"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 20,
+      "selection": "에버랜드 & 캐리비안베이",
+      "area": "용인",
+      "requested": "에버랜드",
+      "place": {
+        "provider": "KR_TOURIST_SITE",
+        "external_id": "035c9048034b5cf4f05cabd6",
+        "name": "에버랜드",
+        "city": [
+          "KR",
+          "kr-yongin"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 20,
+      "selection": "에버랜드 & 캐리비안베이",
+      "area": "용인",
+      "requested": "캐리비안베이",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127889",
+        "name": "캐리비안베이",
+        "city": [
+          "KR",
+          "kr-yongin"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 21,
+      "selection": "두물머리",
+      "area": "양평",
+      "requested": "두물머리",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128918",
+        "name": "양평 두물머리",
+        "city": [
+          "KR",
+          "kr-local-0e2ccb4d8d4f"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 22,
+      "selection": "아침고요수목원",
+      "area": "가평",
+      "requested": "아침고요수목원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126668",
+        "name": "아침고요수목원",
+        "city": [
+          "KR",
+          "kr-local-dc02537ec662"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 23,
+      "selection": "철원 한탄강 주상절리길",
+      "area": "철원",
+      "requested": "철원 한탄강 주상절리길",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2760361",
+        "name": "철원 한탄강 주상절리길(잔도)",
+        "city": [
+          "KR",
+          "kr-local-c6ac69dff776"
+        ],
+        "category": "LEISURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 24,
+      "selection": "남이섬",
+      "area": "춘천",
+      "requested": "남이섬",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128019",
+        "name": "남이섬",
+        "city": [
+          "KR",
+          "kr-chuncheon"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 25,
+      "selection": "뮤지엄산 & 간현관광지",
+      "area": "원주",
+      "requested": "뮤지엄산",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2633832",
+        "name": "뮤지엄산",
+        "city": [
+          "KR",
+          "kr-local-05e1d6ed69a3"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 25,
+      "selection": "뮤지엄산 & 간현관광지",
+      "area": "원주",
+      "requested": "간현관광지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126644",
+        "name": "간현관광지",
+        "city": [
+          "KR",
+          "kr-local-05e1d6ed69a3"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 26,
+      "selection": "설악산국립공원",
+      "area": "강원",
+      "requested": "설악산국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127586",
+        "name": "설악산 국립공원(외설악)",
+        "city": [
+          "KR",
+          "kr-local-52ab1d169e89"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 27,
+      "selection": "속초관광수산시장",
+      "area": "속초",
+      "requested": "속초관광수산시장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1260275",
+        "name": "속초관광수산시장",
+        "city": [
+          "KR",
+          "kr-local-52ab1d169e89"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 28,
+      "selection": "원대리 자작나무숲",
+      "area": "인제",
+      "requested": "원대리 자작나무숲",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1818945",
+        "name": "원대리 자작나무 숲 (속삭이는 자작나무 숲)",
+        "city": [
+          "KR",
+          "kr-local-d4a1fca44a91"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 29,
+      "selection": "대관령",
+      "area": "평창",
+      "requested": "대관령",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1957499",
+        "name": "대관령 관광특구",
+        "city": [
+          "KR",
+          "kr-local-5eb2f1b014e9"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 30,
+      "selection": "발왕산",
+      "area": "평창",
+      "requested": "발왕산",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "3302532",
+        "name": "발왕산 천년주목숲길",
+        "city": [
+          "KR",
+          "kr-local-5eb2f1b014e9"
+        ],
+        "category": "LEISURE",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 31,
+      "selection": "정동심곡 바다부채길",
+      "area": "강릉",
+      "requested": "정동심곡 바다부채길",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2494745",
+        "name": "정동심곡 바다부채길",
+        "city": [
+          "KR",
+          "kr-gangneung"
+        ],
+        "category": "LEISURE",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 32,
+      "selection": "도째비골 스카이밸리 & 해랑전망대",
+      "area": "동해",
+      "requested": "도째비골 스카이밸리",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2711035",
+        "name": "도째비골스카이밸리",
+        "city": [
+          "KR",
+          "kr-local-c4a570415b10"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 32,
+      "selection": "도째비골 스카이밸리 & 해랑전망대",
+      "area": "동해",
+      "requested": "도째비골 해랑전망대",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2776829",
+        "name": "도째비골 해랑전망대",
+        "city": [
+          "KR",
+          "kr-local-c4a570415b10"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 33,
+      "selection": "무릉계곡 & 무릉별유천지",
+      "area": "동해",
+      "requested": "무릉계곡",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125677",
+        "name": "무릉계곡",
+        "city": [
+          "KR",
+          "kr-local-c4a570415b10"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 33,
+      "selection": "무릉계곡 & 무릉별유천지",
+      "area": "동해",
+      "requested": "무릉별유천지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2820546",
+        "name": "무릉별유천지",
+        "city": [
+          "KR",
+          "kr-local-c4a570415b10"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 34,
+      "selection": "울릉도 & 독도",
+      "area": "울릉",
+      "requested": "울릉도",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126101",
+        "name": "울릉도",
+        "city": [
+          "KR",
+          "kr-local-fce61bfddffb"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 34,
+      "selection": "울릉도 & 독도",
+      "area": "울릉",
+      "requested": "독도",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126106",
+        "name": "독도",
+        "city": [
+          "KR",
+          "kr-local-fce61bfddffb"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 35,
+      "selection": "도담삼봉",
+      "area": "단양",
+      "requested": "도담삼봉",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125913",
+        "name": "도담삼봉",
+        "city": [
+          "KR",
+          "kr-local-d104dee51881"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 36,
+      "selection": "청풍호",
+      "area": "제천",
+      "requested": "청풍호반케이블카",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2606296",
+        "name": "청풍호반케이블카",
+        "city": [
+          "KR",
+          "kr-local-2c714fd27c9e"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 37,
+      "selection": "만천하스카이워크 & 단양강 잔도",
+      "area": "단양",
+      "requested": "만천하스카이워크",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2519536",
+        "name": "만천하 스카이워크",
+        "city": [
+          "KR",
+          "kr-local-d104dee51881"
+        ],
+        "category": "LEISURE",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 37,
+      "selection": "만천하스카이워크 & 단양강 잔도",
+      "area": "단양",
+      "requested": "단양강 잔도",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2604656",
+        "name": "단양강 잔도",
+        "city": [
+          "KR",
+          "kr-local-d104dee51881"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 38,
+      "selection": "법주사 & 속리산테마파크",
+      "area": "보은",
+      "requested": "법주사",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125906",
+        "name": "보은 법주사 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-local-874d6ee958e8"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 38,
+      "selection": "법주사 & 속리산테마파크",
+      "area": "보은",
+      "requested": "속리산테마파크",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "3536364",
+        "name": "속리산 테마파크",
+        "city": [
+          "KR",
+          "kr-local-874d6ee958e8"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 39,
+      "selection": "청남대",
+      "area": "청주",
+      "requested": "청남대",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127916",
+        "name": "청남대",
+        "city": [
+          "KR",
+          "kr-local-ee7996dd1696"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 40,
+      "selection": "국립세종수목원",
+      "area": "세종",
+      "requested": "국립세종수목원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2675068",
+        "name": "국립세종수목원",
+        "city": [
+          "KR",
+          "kr-sejong"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 41,
+      "selection": "장태산자연휴양림",
+      "area": "대전",
+      "requested": "장태산자연휴양림",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "129438",
+        "name": "장태산자연휴양림",
+        "city": [
+          "KR",
+          "kr-daejeon"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 42,
+      "selection": "독립기념관",
+      "area": "천안",
+      "requested": "독립기념관",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "129790",
+        "name": "독립기념관",
+        "city": [
+          "KR",
+          "kr-local-e35f38d7cec6"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 43,
+      "selection": "현충사",
+      "area": "아산",
+      "requested": "현충사",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125945",
+        "name": "현충사",
+        "city": [
+          "KR",
+          "kr-local-2acbec1457b7"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 44,
+      "selection": "해미읍성",
+      "area": "서산",
+      "requested": "서산 해미읍성",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125990",
+        "name": "서산 해미읍성",
+        "city": [
+          "KR",
+          "kr-local-651c334754ef"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 45,
+      "selection": "예당관광지",
+      "area": "예산",
+      "requested": "예당관광지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128054",
+        "name": "예당관광지",
+        "city": [
+          "KR",
+          "kr-local-c7b0b56abc60"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 45,
+      "selection": "예당관광지",
+      "area": "예산",
+      "requested": "예당호 출렁다리",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2606199",
+        "name": "예당호 출렁다리(음악분수)",
+        "city": [
+          "KR",
+          "kr-local-c7b0b56abc60"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 45,
+      "selection": "예당관광지",
+      "area": "예산",
+      "requested": "예당호 모노레일",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "3080441",
+        "name": "예당호 모노레일",
+        "city": [
+          "KR",
+          "kr-local-c7b0b56abc60"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 46,
+      "selection": "공주 백제유적지",
+      "area": "공주",
+      "requested": "공주 공산성",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125949",
+        "name": "공주 공산성 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-local-6173ff0a36da"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 46,
+      "selection": "공주 백제유적지",
+      "area": "공주",
+      "requested": "공주 무령왕릉과 왕릉원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126681",
+        "name": "공주 무령왕릉과 왕릉원[유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-local-6173ff0a36da"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 47,
+      "selection": "부여 백제유적지",
+      "area": "부여",
+      "requested": "부소산성",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125988",
+        "name": "관북리유적과 부소산성 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-local-08be2f757afc"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 47,
+      "selection": "부여 백제유적지",
+      "area": "부여",
+      "requested": "궁남지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "125984",
+        "name": "서동공원과 궁남지",
+        "city": [
+          "KR",
+          "kr-local-08be2f757afc"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 48,
+      "selection": "꽃지해수욕장",
+      "area": "태안",
+      "requested": "꽃지해수욕장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126695",
+        "name": "꽃지해수욕장",
+        "city": [
+          "KR",
+          "kr-local-cece918add10"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 49,
+      "selection": "대천해수욕장",
+      "area": "보령",
+      "requested": "대천해수욕장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127866",
+        "name": "대천해수욕장",
+        "city": [
+          "KR",
+          "kr-local-12fb787885e8"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 50,
+      "selection": "국립백두대간수목원",
+      "area": "봉화",
+      "requested": "국립백두대간수목원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2508220",
+        "name": "국립백두대간수목원",
+        "city": [
+          "KR",
+          "kr-local-3012e0c37acb"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 51,
+      "selection": "안동 하회마을",
+      "area": "안동",
+      "requested": "안동 하회마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "894027",
+        "name": "안동 하회마을 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-local-8f25d3e1634b"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 52,
+      "selection": "주왕산국립공원 & 주산지",
+      "area": "청송",
+      "requested": "주왕산국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126020",
+        "name": "주왕산국립공원",
+        "city": [
+          "KR",
+          "kr-local-77fb6c7076c5"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 52,
+      "selection": "주왕산국립공원 & 주산지",
+      "area": "청송",
+      "requested": "주산지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126223",
+        "name": "주산지(청송 국가지질공원)",
+        "city": [
+          "KR",
+          "kr-local-77fb6c7076c5"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 53,
+      "selection": "스페이스워크",
+      "area": "포항",
+      "requested": "스페이스워크",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2784715",
+        "name": "환호공원 스페이스워크",
+        "city": [
+          "KR",
+          "kr-local-4b56fb65404f"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 54,
+      "selection": "대릉원·동궁과 월지·첨성대·황리단길·월정교",
+      "area": "경주",
+      "requested": "경주 대릉원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1492402",
+        "name": "경주 대릉원 일원",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 54,
+      "selection": "대릉원·동궁과 월지·첨성대·황리단길·월정교",
+      "area": "경주",
+      "requested": "경주 동궁과 월지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128526",
+        "name": "경주 동궁과 월지",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 54,
+      "selection": "대릉원·동궁과 월지·첨성대·황리단길·월정교",
+      "area": "경주",
+      "requested": "첨성대",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126207",
+        "name": "경주 첨성대",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 54,
+      "selection": "대릉원·동궁과 월지·첨성대·황리단길·월정교",
+      "area": "경주",
+      "requested": "황리단길",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2658227",
+        "name": "경주 황리단길",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 54,
+      "selection": "대릉원·동궁과 월지·첨성대·황리단길·월정교",
+      "area": "경주",
+      "requested": "월정교",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2603509",
+        "name": "월정교",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 55,
+      "selection": "불국사 & 석굴암",
+      "area": "경주",
+      "requested": "불국사",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126166",
+        "name": "경주 불국사 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 55,
+      "selection": "불국사 & 석굴암",
+      "area": "경주",
+      "requested": "석굴암",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126216",
+        "name": "경주 석굴암 [유네스코 세계유산]",
+        "city": [
+          "KR",
+          "kr-gyeongju"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 56,
+      "selection": "사유원",
+      "area": "대구",
+      "requested": "사유원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2815446",
+        "name": "사유원",
+        "city": [
+          "KR",
+          "kr-daegu"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 57,
+      "selection": "팔공산국립공원",
+      "area": "대구",
+      "requested": "팔공산국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127659",
+        "name": "팔공산국립공원(동화사지구)",
+        "city": [
+          "KR",
+          "kr-daegu"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 58,
+      "selection": "서문시장 & 동성로",
+      "area": "대구",
+      "requested": "서문시장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "132532",
+        "name": "대구 서문시장 & 서문시장 야시장",
+        "city": [
+          "KR",
+          "kr-daegu"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 58,
+      "selection": "서문시장 & 동성로",
+      "area": "대구",
+      "requested": "동성로",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2599899",
+        "name": "대구 동성로거리",
+        "city": [
+          "KR",
+          "kr-daegu"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 59,
+      "selection": "오성한옥마을",
+      "area": "완주",
+      "requested": "오성한옥마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2686588",
+        "name": "오성한옥마을",
+        "city": [
+          "KR",
+          "kr-local-adad61304142"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 60,
+      "selection": "반디랜드 & 태권도원",
+      "area": "무주",
+      "requested": "반디랜드",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "129561",
+        "name": "무주 반디랜드",
+        "city": [
+          "KR",
+          "kr-local-b8093bb64d1f"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 60,
+      "selection": "반디랜드 & 태권도원",
+      "area": "무주",
+      "requested": "태권도원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1904335",
+        "name": "태권도원",
+        "city": [
+          "KR",
+          "kr-local-b8093bb64d1f"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 61,
+      "selection": "전주한옥마을",
+      "area": "전주",
+      "requested": "전주한옥마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "264284",
+        "name": "전북 전주 한옥마을 [슬로시티]",
+        "city": [
+          "KR",
+          "kr-jeonju"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 62,
+      "selection": "마이산도립공원",
+      "area": "진안",
+      "requested": "마이산도립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126235",
+        "name": "마이산도립공원",
+        "city": [
+          "KR",
+          "kr-local-74f5205eb022"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 63,
+      "selection": "변산반도국립공원",
+      "area": "부안",
+      "requested": "변산반도국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126239",
+        "name": "변산반도국립공원",
+        "city": [
+          "KR",
+          "kr-local-e91b7b90f087"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 64,
+      "selection": "내장산국립공원",
+      "area": "정읍",
+      "requested": "내장산국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126237",
+        "name": "내장산국립공원",
+        "city": [
+          "KR",
+          "kr-local-334f9f2655ff"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 65,
+      "selection": "강천산군립공원",
+      "area": "순창",
+      "requested": "강천산군립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126249",
+        "name": "강천산 군립공원",
+        "city": [
+          "KR",
+          "kr-local-334f9f2655ff"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 66,
+      "selection": "남원관광단지 & 광한루원",
+      "area": "남원",
+      "requested": "남원관광단지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126431",
+        "name": "남원관광단지",
+        "city": [
+          "KR",
+          "kr-local-3b4ea0781ed2"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 66,
+      "selection": "남원관광단지 & 광한루원",
+      "area": "남원",
+      "requested": "광한루원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126397",
+        "name": "광한루원",
+        "city": [
+          "KR",
+          "kr-local-3b4ea0781ed2"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 67,
+      "selection": "영남알프스",
+      "area": "울산",
+      "requested": "영남알프스 간월재",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2723688",
+        "name": "간월재",
+        "city": [
+          "KR",
+          "kr-ulsan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 68,
+      "selection": "태화강국가정원",
+      "area": "울산",
+      "requested": "태화강국가정원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128202",
+        "name": "태화강 국가정원",
+        "city": [
+          "KR",
+          "kr-ulsan"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 69,
+      "selection": "대왕암공원",
+      "area": "울산",
+      "requested": "대왕암공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127515",
+        "name": "대왕암공원",
+        "city": [
+          "KR",
+          "kr-ulsan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 70,
+      "selection": "동의보감촌",
+      "area": "산청",
+      "requested": "동의보감촌",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2620990",
+        "name": "산청 동의보감촌",
+        "city": [
+          "KR",
+          "kr-local-492758cd69f7"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 71,
+      "selection": "우포늪",
+      "area": "창녕",
+      "requested": "우포늪",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126737",
+        "name": "창녕 우포늪",
+        "city": [
+          "KR",
+          "kr-local-1cc569cc8e59"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 72,
+      "selection": "통도사",
+      "area": "양산",
+      "requested": "통도사",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126186",
+        "name": "통도사(양산)",
+        "city": [
+          "KR",
+          "kr-local-eeaacd7cf8ba"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 73,
+      "selection": "쌍계사 & 화개장터",
+      "area": "하동",
+      "requested": "하동 쌍계사",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128146",
+        "name": "쌍계사(하동)",
+        "city": [
+          "KR",
+          "kr-local-2b547c9afa37"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 73,
+      "selection": "쌍계사 & 화개장터",
+      "area": "하동",
+      "requested": "화개장터",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "132146",
+        "name": "하동 화개장터",
+        "city": [
+          "KR",
+          "kr-local-2b547c9afa37"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 74,
+      "selection": "진주성",
+      "area": "진주",
+      "requested": "진주성",
+      "place": {
+        "provider": "KR_TOURIST_SITE",
+        "external_id": "0411e5bba8de8a416d61847a",
+        "name": "진주성",
+        "city": [
+          "KR",
+          "kr-jinju"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 75,
+      "selection": "사천바다케이블카 & 아라마루 아쿠아리움",
+      "area": "사천",
+      "requested": "사천바다케이블카",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2606216",
+        "name": "사천바다 케이블카",
+        "city": [
+          "KR",
+          "kr-local-6bc5880fe416"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 75,
+      "selection": "사천바다케이블카 & 아라마루 아쿠아리움",
+      "area": "사천",
+      "requested": "아라마루 아쿠아리움",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2725759",
+        "name": "아라마루 아쿠아리움",
+        "city": [
+          "KR",
+          "kr-local-6bc5880fe416"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 76,
+      "selection": "디피랑",
+      "area": "통영",
+      "requested": "디피랑",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2679716",
+        "name": "디피랑(DPIRANG)",
+        "city": [
+          "KR",
+          "kr-local-e751d6398eb5"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 77,
+      "selection": "독일마을",
+      "area": "남해",
+      "requested": "남해 독일마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "129489",
+        "name": "남해독일마을",
+        "city": [
+          "KR",
+          "kr-local-fd752fe54ef9"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 78,
+      "selection": "거제식물원",
+      "area": "거제",
+      "requested": "거제식물원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2648073",
+        "name": "거제식물원",
+        "city": [
+          "KR",
+          "kr-geoje"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 79,
+      "selection": "죽녹원 & 관방제림",
+      "area": "담양",
+      "requested": "죽녹원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128834",
+        "name": "죽녹원",
+        "city": [
+          "KR",
+          "kr-local-0efff8018116"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 79,
+      "selection": "죽녹원 & 관방제림",
+      "area": "담양",
+      "requested": "관방제림",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128981",
+        "name": "관방제림",
+        "city": [
+          "KR",
+          "kr-local-0efff8018116"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 80,
+      "selection": "섬진강기차마을",
+      "area": "곡성",
+      "requested": "섬진강기차마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "128578",
+        "name": "섬진강기차마을",
+        "city": [
+          "KR",
+          "kr-local-a96014de5c36"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 81,
+      "selection": "광양 매화마을 & 청매실농원",
+      "area": "광양",
+      "requested": "광양 매화마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126669",
+        "name": "광양 매화마을",
+        "city": [
+          "KR",
+          "kr-local-24ef12b263f6"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 81,
+      "selection": "광양 매화마을 & 청매실농원",
+      "area": "광양",
+      "requested": "청매실농원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127040",
+        "name": "홍쌍리 청매실농원",
+        "city": [
+          "KR",
+          "kr-local-24ef12b263f6"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 82,
+      "selection": "퍼플섬",
+      "area": "신안",
+      "requested": "퍼플섬",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "578024",
+        "name": "반월도·박지도",
+        "city": [
+          "KR",
+          "kr-local-b39387457cd1"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 83,
+      "selection": "목포근대역사문화공간 & 목포해상케이블카",
+      "area": "목포",
+      "requested": "목포근대역사문화공간",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127334",
+        "name": "목포 근대역사문화공간",
+        "city": [
+          "KR",
+          "kr-local-8d41b56cf93c"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 83,
+      "selection": "목포근대역사문화공간 & 목포해상케이블카",
+      "area": "목포",
+      "requested": "목포 해상케이블카",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2606207",
+        "name": "목포 해상케이블카",
+        "city": [
+          "KR",
+          "kr-local-8d41b56cf93c"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 84,
+      "selection": "정남진 편백숲 우드랜드",
+      "area": "장흥",
+      "requested": "정남진 편백숲 우드랜드",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2033464",
+        "name": "정남진 편백숲 우드랜드",
+        "city": [
+          "KR",
+          "kr-local-71581013d2fc"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 85,
+      "selection": "순천만국가정원 & 순천만습지",
+      "area": "순천",
+      "requested": "순천만국가정원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1919548",
+        "name": "순천만국가정원",
+        "city": [
+          "KR",
+          "kr-local-3cd28007aba7"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 85,
+      "selection": "순천만국가정원 & 순천만습지",
+      "area": "순천",
+      "requested": "순천만습지",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126730",
+        "name": "순천만습지",
+        "city": [
+          "KR",
+          "kr-local-3cd28007aba7"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 86,
+      "selection": "엑스포해양공원",
+      "area": "여수",
+      "requested": "엑스포해양공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2037308",
+        "name": "엑스포해양공원",
+        "city": [
+          "KR",
+          "kr-local-0272bc7e0aab"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 87,
+      "selection": "무등산국립공원",
+      "area": "광주",
+      "requested": "무등산국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127575",
+        "name": "무등산국립공원(광주)",
+        "city": [
+          "KR",
+          "kr-gwangju"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 88,
+      "selection": "국립아시아문화전당",
+      "area": "광주",
+      "requested": "국립아시아문화전당",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2009775",
+        "name": "국립아시아문화전당",
+        "city": [
+          "KR",
+          "kr-gwangju"
+        ],
+        "category": "CULTURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 89,
+      "selection": "해동용궁사 & 오시리아관광단지",
+      "area": "부산",
+      "requested": "해동용궁사",
+      "place": {
+        "provider": "KR_TOURIST_SITE",
+        "external_id": "671671c9e11a182834b289d0",
+        "name": "해동용궁사",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 89,
+      "selection": "해동용궁사 & 오시리아관광단지",
+      "area": "부산",
+      "requested": "오시리아관광단지",
+      "place": {
+        "provider": "OFFICIAL",
+        "external_id": "kr100-2025-2026-osiria",
+        "name": "오시리아관광단지",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": false
+      },
+      "note": "기장군 공식 명칭·권역·URL만 확인. 임의의 개별 시설 좌표로 대체하지 않음"
+    },
+    {
+      "group": 90,
+      "selection": "해운대 & 송정해수욕장",
+      "area": "부산",
+      "requested": "해운대해수욕장",
+      "place": {
+        "provider": "KR_TOURIST_SITE",
+        "external_id": "07fb40d93900ad3388e19ab0",
+        "name": "해운대해수욕장",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 90,
+      "selection": "해운대 & 송정해수욕장",
+      "area": "부산",
+      "requested": "송정해수욕장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126080",
+        "name": "송정해수욕장",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 91,
+      "selection": "부산엑스더스카이 & 그린레일웨이",
+      "area": "부산",
+      "requested": "부산엑스더스카이",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2668973",
+        "name": "부산엑스더스카이",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 91,
+      "selection": "부산엑스더스카이 & 그린레일웨이",
+      "area": "부산",
+      "requested": "그린레일웨이",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2822343",
+        "name": "해운대 그린레일웨이 (미포~송정 구간)",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 92,
+      "selection": "광안리해변 & SUP존",
+      "area": "부산",
+      "requested": "광안리해수욕장",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126078",
+        "name": "광안리해수욕장",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 92,
+      "selection": "광안리해변 & SUP존",
+      "area": "부산",
+      "requested": "광안리 SUP존",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "4180739",
+        "name": "광안리 SUP Zone",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "LEISURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 93,
+      "selection": "태종대유원지",
+      "area": "부산",
+      "requested": "태종대",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126658",
+        "name": "태종대",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 94,
+      "selection": "감천문화마을",
+      "area": "부산",
+      "requested": "부산 감천문화마을",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "1997221",
+        "name": "부산 감천문화마을",
+        "city": [
+          "KR",
+          "kr-busan"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 95,
+      "selection": "제주올레길",
+      "area": "제주",
+      "requested": "제주올레길",
+      "place": {
+        "provider": "WIKIDATA",
+        "external_id": "Q2656801",
+        "name": "제주올레길",
+        "city": [
+          "KR",
+          "kr-jeju"
+        ],
+        "category": "LEISURE",
+        "new": true,
+        "coordinates_verified": false
+      },
+      "note": "제주 전역을 잇는 길의 대표 항목. 특정 코스의 시작점 좌표로 대체하지 않음"
+    },
+    {
+      "group": 96,
+      "selection": "한라산국립공원",
+      "area": "제주",
+      "requested": "한라산국립공원",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127635",
+        "name": "한라산",
+        "city": [
+          "KR",
+          "kr-seogwipo"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 97,
+      "selection": "머체왓숲길",
+      "area": "서귀포",
+      "requested": "머체왓숲길",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "2662724",
+        "name": "머체왓숲길",
+        "city": [
+          "KR",
+          "kr-seogwipo"
+        ],
+        "category": "LEISURE",
+        "new": false,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 98,
+      "selection": "비자림",
+      "area": "제주",
+      "requested": "비자림",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126472",
+        "name": "비자림",
+        "city": [
+          "KR",
+          "kr-jeju"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 99,
+      "selection": "성산일출봉",
+      "area": "서귀포",
+      "requested": "성산일출봉",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "126435",
+        "name": "성산일출봉 [유네스코 세계자연유산]",
+        "city": [
+          "KR",
+          "kr-seogwipo"
+        ],
+        "category": "ATTRACTION",
+        "new": true,
+        "coordinates_verified": true
+      }
+    },
+    {
+      "group": 100,
+      "selection": "우도",
+      "area": "제주",
+      "requested": "우도",
+      "place": {
+        "provider": "TOURAPI",
+        "external_id": "127336",
+        "name": "우도",
+        "city": [
+          "KR",
+          "kr-jeju"
+        ],
+        "category": "ATTRACTION",
+        "new": false,
+        "coordinates_verified": true
+      }
+    }
+  ]
+}

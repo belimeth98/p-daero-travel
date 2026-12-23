@@ -1,0 +1,2075 @@
+[
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.228Z",
+    "updated_at": "2026-12-23T08:05:20.228Z",
+    "provider": "OFFICIAL",
+    "external_id": "kr100-2025-2026-osiria",
+    "city": [
+      "KR",
+      "kr-busan"
+    ],
+    "name": "오시리아관광단지",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "부산광역시 기장군 기장읍 대변리·시랑리 일원",
+    "latitude": null,
+    "longitude": null,
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "OFFICIAL",
+    "website_url": "https://www.gijang.go.kr/tour/index.gijang?menuCd=DOM_000000306003000000",
+    "fetched_at": "2026-12-23T08:03:22.198Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.178Z",
+    "updated_at": "2026-12-23T08:05:20.178Z",
+    "provider": "TOURAPI",
+    "external_id": "1059479",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "여의도한강공원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 영등포구 여의동로 330 (여의도동)",
+    "latitude": "37.526348",
+    "longitude": "126.933595",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.182Z",
+    "updated_at": "2026-12-23T08:05:20.182Z",
+    "provider": "TOURAPI",
+    "external_id": "125677",
+    "city": [
+      "KR",
+      "kr-local-c4a570415b10"
+    ],
+    "name": "무릉계곡",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "강원특별자치도 동해시 삼화로 538 (삼화동)",
+    "latitude": "37.463117",
+    "longitude": "129.019319",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.182Z",
+    "updated_at": "2026-12-23T08:05:20.182Z",
+    "provider": "TOURAPI",
+    "external_id": "125913",
+    "city": [
+      "KR",
+      "kr-local-d104dee51881"
+    ],
+    "name": "도담삼봉",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청북도 단양군 매포읍 삼봉로 644 (매포읍)",
+    "latitude": "37.000295",
+    "longitude": "128.344801",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.184Z",
+    "updated_at": "2026-12-23T08:05:20.184Z",
+    "provider": "TOURAPI",
+    "external_id": "125984",
+    "city": [
+      "KR",
+      "kr-local-08be2f757afc"
+    ],
+    "name": "서동공원과 궁남지",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청남도 부여군 부여읍 궁남로 52",
+    "latitude": "36.269703",
+    "longitude": "126.912311",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.184Z",
+    "updated_at": "2026-12-23T08:05:20.184Z",
+    "provider": "TOURAPI",
+    "external_id": "126020",
+    "city": [
+      "KR",
+      "kr-local-77fb6c7076c5"
+    ],
+    "name": "주왕산국립공원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 청송군 주왕산면 공원길 169-7",
+    "latitude": "36.393872",
+    "longitude": "129.142064",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.181Z",
+    "updated_at": "2026-12-23T08:05:20.181Z",
+    "provider": "TOURAPI",
+    "external_id": "1260275",
+    "city": [
+      "KR",
+      "kr-local-52ab1d169e89"
+    ],
+    "name": "속초관광수산시장",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "강원특별자치도 속초시 중앙로147번길 12",
+    "latitude": "38.203936",
+    "longitude": "128.590523",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "126080",
+    "city": [
+      "KR",
+      "kr-busan"
+    ],
+    "name": "송정해수욕장",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "부산광역시 해운대구 송정동 712-2",
+    "latitude": "35.178728",
+    "longitude": "129.199722",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.184Z",
+    "updated_at": "2026-12-23T08:05:20.184Z",
+    "provider": "TOURAPI",
+    "external_id": "126223",
+    "city": [
+      "KR",
+      "kr-local-77fb6c7076c5"
+    ],
+    "name": "주산지(청송 국가지질공원)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 청송군 주왕산면 주산지리 73",
+    "latitude": "36.362720",
+    "longitude": "129.189822",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.187Z",
+    "updated_at": "2026-12-23T08:05:20.187Z",
+    "provider": "TOURAPI",
+    "external_id": "126235",
+    "city": [
+      "KR",
+      "kr-local-74f5205eb022"
+    ],
+    "name": "마이산도립공원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전북특별자치도 진안군 진안읍 마이산로 130",
+    "latitude": "35.775509",
+    "longitude": "127.417859",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.187Z",
+    "updated_at": "2026-12-23T08:05:20.187Z",
+    "provider": "TOURAPI",
+    "external_id": "126237",
+    "city": [
+      "KR",
+      "kr-local-334f9f2655ff"
+    ],
+    "name": "내장산국립공원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전북특별자치도 순창군 복흥면 봉덕리 산122",
+    "latitude": "35.471054",
+    "longitude": "126.867030",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.187Z",
+    "updated_at": "2026-12-23T08:05:20.187Z",
+    "provider": "TOURAPI",
+    "external_id": "126431",
+    "city": [
+      "KR",
+      "kr-local-3b4ea0781ed2"
+    ],
+    "name": "남원관광단지",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전북특별자치도 남원시 양림길 12 (어현동) (어현동)",
+    "latitude": "35.402481",
+    "longitude": "127.386137",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "126435",
+    "city": [
+      "KR",
+      "kr-seogwipo"
+    ],
+    "name": "성산일출봉 [유네스코 세계자연유산]",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "제주특별자치도 서귀포시 성산읍 일출로 284-12",
+    "latitude": "33.458080",
+    "longitude": "126.941500",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "126472",
+    "city": [
+      "KR",
+      "kr-jeju"
+    ],
+    "name": "비자림",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "제주특별자치도 제주시 구좌읍 비자숲길 55",
+    "latitude": "33.486222",
+    "longitude": "126.807476",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.178Z",
+    "updated_at": "2026-12-23T08:05:20.178Z",
+    "provider": "TOURAPI",
+    "external_id": "126498",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "롯데월드 어드벤처",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 송파구 올림픽로 240",
+    "latitude": "37.511297",
+    "longitude": "127.097884",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.176Z",
+    "updated_at": "2026-12-23T08:05:20.176Z",
+    "provider": "TOURAPI",
+    "external_id": "126533",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "청와대 앞길",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 종로구 궁정동",
+    "latitude": "37.583486",
+    "longitude": "126.973752",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.178Z",
+    "updated_at": "2026-12-23T08:05:20.178Z",
+    "provider": "TOURAPI",
+    "external_id": "126535",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "남산서울타워",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 용산구 남산공원길 105",
+    "latitude": "37.551055",
+    "longitude": "126.987882",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "126730",
+    "city": [
+      "KR",
+      "kr-local-3cd28007aba7"
+    ],
+    "name": "순천만습지",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 순천시 순천만길 513-25",
+    "latitude": "34.885802",
+    "longitude": "127.509283",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.190Z",
+    "updated_at": "2026-12-23T08:05:20.190Z",
+    "provider": "TOURAPI",
+    "external_id": "127040",
+    "city": [
+      "KR",
+      "kr-local-24ef12b263f6"
+    ],
+    "name": "홍쌍리 청매실농원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 광양시 다압면 지막1길 55",
+    "latitude": "35.075507",
+    "longitude": "127.716671",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.190Z",
+    "updated_at": "2026-12-23T08:05:20.190Z",
+    "provider": "TOURAPI",
+    "external_id": "127334",
+    "city": [
+      "KR",
+      "kr-local-8d41b56cf93c"
+    ],
+    "name": "목포 근대역사문화공간",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 목포시 중앙동2가 일원",
+    "latitude": "34.786212",
+    "longitude": "126.382664",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.179Z",
+    "updated_at": "2026-12-23T08:05:20.179Z",
+    "provider": "TOURAPI",
+    "external_id": "127548",
+    "city": [
+      "KR",
+      "kr-local-66af9deabd1b"
+    ],
+    "name": "파주 임진각(평화누리공원)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경기도 파주시 문산읍 임진각로 177",
+    "latitude": "37.889536",
+    "longitude": "126.740186",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "127575",
+    "city": [
+      "KR",
+      "kr-gwangju"
+    ],
+    "name": "무등산국립공원(광주)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 동구 동산길7번길 5 (운림동)",
+    "latitude": "35.131472",
+    "longitude": "126.947893",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.181Z",
+    "updated_at": "2026-12-23T08:05:20.181Z",
+    "provider": "TOURAPI",
+    "external_id": "127586",
+    "city": [
+      "KR",
+      "kr-local-52ab1d169e89"
+    ],
+    "name": "설악산 국립공원(외설악)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "강원특별자치도 속초시 설악산로 833 (설악동)",
+    "latitude": "38.167524",
+    "longitude": "128.516800",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.186Z",
+    "updated_at": "2026-12-23T08:05:20.186Z",
+    "provider": "TOURAPI",
+    "external_id": "127659",
+    "city": [
+      "KR",
+      "kr-daegu"
+    ],
+    "name": "팔공산국립공원(동화사지구)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "대구광역시 동구 동화사1길 1 (도학동)",
+    "latitude": "36.002678",
+    "longitude": "128.703038",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.183Z",
+    "updated_at": "2026-12-23T08:05:20.183Z",
+    "provider": "TOURAPI",
+    "external_id": "128054",
+    "city": [
+      "KR",
+      "kr-local-c7b0b56abc60"
+    ],
+    "name": "예당관광지",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청남도 예산군 응봉면 예당관광로 148",
+    "latitude": "36.636939",
+    "longitude": "126.799713",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.179Z",
+    "updated_at": "2026-12-23T08:05:20.179Z",
+    "provider": "TOURAPI",
+    "external_id": "128168",
+    "city": [
+      "KR",
+      "kr-local-66af9deabd1b"
+    ],
+    "name": "헤이리 예술마을",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경기도 파주시 탄현면 헤이리마을길 70-21",
+    "latitude": "37.788009",
+    "longitude": "126.699298",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.189Z",
+    "updated_at": "2026-12-23T08:05:20.189Z",
+    "provider": "TOURAPI",
+    "external_id": "128202",
+    "city": [
+      "KR",
+      "kr-ulsan"
+    ],
+    "name": "태화강 국가정원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "울산광역시 중구 샛강남길 5 (태화동)",
+    "latitude": "35.547800",
+    "longitude": "129.296200",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.190Z",
+    "updated_at": "2026-12-23T08:05:20.190Z",
+    "provider": "TOURAPI",
+    "external_id": "128578",
+    "city": [
+      "KR",
+      "kr-local-a96014de5c36"
+    ],
+    "name": "섬진강기차마을",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 곡성군 오곡면 기차마을로 232",
+    "latitude": "35.277531",
+    "longitude": "127.308280",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.180Z",
+    "updated_at": "2026-12-23T08:05:20.180Z",
+    "provider": "TOURAPI",
+    "external_id": "128918",
+    "city": [
+      "KR",
+      "kr-local-0e2ccb4d8d4f"
+    ],
+    "name": "양평 두물머리",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경기도 양평군 양서면 두물머리길 145",
+    "latitude": "37.533623",
+    "longitude": "127.317472",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.183Z",
+    "updated_at": "2026-12-23T08:05:20.183Z",
+    "provider": "TOURAPI",
+    "external_id": "129438",
+    "city": [
+      "KR",
+      "kr-daejeon"
+    ],
+    "name": "장태산자연휴양림",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "대전광역시 서구 장안로 461",
+    "latitude": "36.215911",
+    "longitude": "127.341257",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.187Z",
+    "updated_at": "2026-12-23T08:05:20.187Z",
+    "provider": "TOURAPI",
+    "external_id": "129561",
+    "city": [
+      "KR",
+      "kr-local-b8093bb64d1f"
+    ],
+    "name": "무주 반디랜드",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전북특별자치도 무주군 설천면 무설로 1324",
+    "latitude": "36.012245",
+    "longitude": "127.761484",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.178Z",
+    "updated_at": "2026-12-23T08:05:20.178Z",
+    "provider": "TOURAPI",
+    "external_id": "129703",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "국립중앙박물관",
+    "name_local": null,
+    "category_code": "CULTURE",
+    "address": "서울특별시 용산구 서빙고로 137 (용산동6가)",
+    "latitude": "37.521117",
+    "longitude": "126.979112",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.189Z",
+    "updated_at": "2026-12-23T08:05:20.189Z",
+    "provider": "TOURAPI",
+    "external_id": "132146",
+    "city": [
+      "KR",
+      "kr-local-2b547c9afa37"
+    ],
+    "name": "하동 화개장터",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상남도 하동군 화개면 쌍계로 15",
+    "latitude": "35.187989",
+    "longitude": "127.624066",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.186Z",
+    "updated_at": "2026-12-23T08:05:20.186Z",
+    "provider": "TOURAPI",
+    "external_id": "132532",
+    "city": [
+      "KR",
+      "kr-daegu"
+    ],
+    "name": "대구 서문시장 & 서문시장 야시장",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "대구광역시 중구 큰장로26길 45",
+    "latitude": "35.868878",
+    "longitude": "128.580760",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.185Z",
+    "updated_at": "2026-12-23T08:05:20.185Z",
+    "provider": "TOURAPI",
+    "external_id": "1492402",
+    "city": [
+      "KR",
+      "kr-gyeongju"
+    ],
+    "name": "경주 대릉원 일원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 경주시 황남동 31-1",
+    "latitude": "35.838200",
+    "longitude": "129.212800",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.181Z",
+    "updated_at": "2026-12-23T08:05:20.181Z",
+    "provider": "TOURAPI",
+    "external_id": "1818945",
+    "city": [
+      "KR",
+      "kr-local-d4a1fca44a91"
+    ],
+    "name": "원대리 자작나무 숲 (속삭이는 자작나무 숲)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "강원특별자치도 인제군 인제읍 자작나무숲길 760 안내소~자작나무숲",
+    "latitude": "38.009210",
+    "longitude": "128.194282",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.179Z",
+    "updated_at": "2026-12-23T08:05:20.179Z",
+    "provider": "TOURAPI",
+    "external_id": "1938168",
+    "city": [
+      "KR",
+      "kr-incheon"
+    ],
+    "name": "송월동 동화마을",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "인천광역시 제물포구 송월동3가 17-1",
+    "latitude": "37.477600",
+    "longitude": "126.620600",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.181Z",
+    "updated_at": "2026-12-23T08:05:20.181Z",
+    "provider": "TOURAPI",
+    "external_id": "1957499",
+    "city": [
+      "KR",
+      "kr-local-5eb2f1b014e9"
+    ],
+    "name": "대관령 관광특구",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "강원특별자치도 평창군 대관령면 대관령마루길 강릉시, 동해시, 삼척시, 횡성군, 평창군 일원",
+    "latitude": "37.648694",
+    "longitude": "128.686614",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "2033464",
+    "city": [
+      "KR",
+      "kr-local-71581013d2fc"
+    ],
+    "name": "정남진 편백숲 우드랜드",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 장흥군 장흥읍 우드랜드길 180",
+    "latitude": "34.668313",
+    "longitude": "126.933989",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.177Z",
+    "updated_at": "2026-12-23T08:05:20.177Z",
+    "provider": "TOURAPI",
+    "external_id": "2037020",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "서촌마을",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 종로구 필운대로 45 (누하동)",
+    "latitude": "37.580193",
+    "longitude": "126.968508",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "2037308",
+    "city": [
+      "KR",
+      "kr-local-0272bc7e0aab"
+    ],
+    "name": "엑스포해양공원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 여수시 박람회길 1",
+    "latitude": "34.752187",
+    "longitude": "127.746499",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.178Z",
+    "updated_at": "2026-12-23T08:05:20.178Z",
+    "provider": "TOURAPI",
+    "external_id": "2492348",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "롯데월드타워 서울스카이",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 송파구 올림픽로 300 (신천동) 117~123층",
+    "latitude": "37.512525",
+    "longitude": "127.102322",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.182Z",
+    "updated_at": "2026-12-23T08:05:20.182Z",
+    "provider": "TOURAPI",
+    "external_id": "2494745",
+    "city": [
+      "KR",
+      "kr-gangneung"
+    ],
+    "name": "정동심곡 바다부채길",
+    "name_local": null,
+    "category_code": "LEISURE",
+    "address": "강원특별자치도 강릉시 강동면 심곡리 114-3",
+    "latitude": "37.666200",
+    "longitude": "129.054200",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.183Z",
+    "updated_at": "2026-12-23T08:05:20.183Z",
+    "provider": "TOURAPI",
+    "external_id": "2519536",
+    "city": [
+      "KR",
+      "kr-local-d104dee51881"
+    ],
+    "name": "만천하 스카이워크",
+    "name_local": null,
+    "category_code": "LEISURE",
+    "address": "충청북도 단양군 적성면 옷바위길 10",
+    "latitude": "36.977605",
+    "longitude": "128.337097",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.186Z",
+    "updated_at": "2026-12-23T08:05:20.186Z",
+    "provider": "TOURAPI",
+    "external_id": "2599899",
+    "city": [
+      "KR",
+      "kr-daegu"
+    ],
+    "name": "대구 동성로거리",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "대구광역시 중구 동성로2길 27",
+    "latitude": "35.870170",
+    "longitude": "128.594059",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.185Z",
+    "updated_at": "2026-12-23T08:05:20.185Z",
+    "provider": "TOURAPI",
+    "external_id": "2603509",
+    "city": [
+      "KR",
+      "kr-gyeongju"
+    ],
+    "name": "월정교",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 경주시 교동 274",
+    "latitude": "35.829300",
+    "longitude": "129.218100",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.183Z",
+    "updated_at": "2026-12-23T08:05:20.183Z",
+    "provider": "TOURAPI",
+    "external_id": "2604656",
+    "city": [
+      "KR",
+      "kr-local-d104dee51881"
+    ],
+    "name": "단양강 잔도",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청북도 단양군 적성면 애곡리 산18-15",
+    "latitude": "36.977999",
+    "longitude": "128.339798",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.183Z",
+    "updated_at": "2026-12-23T08:05:20.183Z",
+    "provider": "TOURAPI",
+    "external_id": "2606199",
+    "city": [
+      "KR",
+      "kr-local-c7b0b56abc60"
+    ],
+    "name": "예당호 출렁다리(음악분수)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청남도 예산군 응봉면 예당관광로 161",
+    "latitude": "36.639523",
+    "longitude": "126.802323",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.190Z",
+    "updated_at": "2026-12-23T08:05:20.190Z",
+    "provider": "TOURAPI",
+    "external_id": "2606207",
+    "city": [
+      "KR",
+      "kr-local-8d41b56cf93c"
+    ],
+    "name": "목포 해상케이블카",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 목포시 해양대학로 240",
+    "latitude": "34.799377",
+    "longitude": "126.370042",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.189Z",
+    "updated_at": "2026-12-23T08:05:20.189Z",
+    "provider": "TOURAPI",
+    "external_id": "2606216",
+    "city": [
+      "KR",
+      "kr-local-6bc5880fe416"
+    ],
+    "name": "사천바다 케이블카",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상남도 사천시 사천대로 18 (대방동)",
+    "latitude": "34.933811",
+    "longitude": "128.053267",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.182Z",
+    "updated_at": "2026-12-23T08:05:20.182Z",
+    "provider": "TOURAPI",
+    "external_id": "2606296",
+    "city": [
+      "KR",
+      "kr-local-2c714fd27c9e"
+    ],
+    "name": "청풍호반케이블카",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청북도 제천시 청풍면 문화재길 166",
+    "latitude": "37.001264",
+    "longitude": "128.166781",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.189Z",
+    "updated_at": "2026-12-23T08:05:20.189Z",
+    "provider": "TOURAPI",
+    "external_id": "2620990",
+    "city": [
+      "KR",
+      "kr-local-492758cd69f7"
+    ],
+    "name": "산청 동의보감촌",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상남도 산청군 금서면 동의보감로555번길 45-6",
+    "latitude": "35.441066",
+    "longitude": "127.829359",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.187Z",
+    "updated_at": "2026-12-23T08:05:20.187Z",
+    "provider": "TOURAPI",
+    "external_id": "264284",
+    "city": [
+      "KR",
+      "kr-jeonju"
+    ],
+    "name": "전북 전주 한옥마을 [슬로시티]",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전북특별자치도 전주시 완산구 기린대로 99 (남노송동)",
+    "latitude": "35.818273",
+    "longitude": "127.153613",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.190Z",
+    "updated_at": "2026-12-23T08:05:20.190Z",
+    "provider": "TOURAPI",
+    "external_id": "2648073",
+    "city": [
+      "KR",
+      "kr-geoje"
+    ],
+    "name": "거제식물원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상남도 거제시 거제면 거제남서로 3595",
+    "latitude": "34.856821",
+    "longitude": "128.578099",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.185Z",
+    "updated_at": "2026-12-23T08:05:20.185Z",
+    "provider": "TOURAPI",
+    "external_id": "2658227",
+    "city": [
+      "KR",
+      "kr-gyeongju"
+    ],
+    "name": "경주 황리단길",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 경주시 포석로 1080 (황남동)",
+    "latitude": "35.837408",
+    "longitude": "129.209954",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "2668973",
+    "city": [
+      "KR",
+      "kr-busan"
+    ],
+    "name": "부산엑스더스카이",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "부산광역시 해운대구 달맞이길 30",
+    "latitude": "35.161342",
+    "longitude": "129.168014",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.189Z",
+    "updated_at": "2026-12-23T08:05:20.189Z",
+    "provider": "TOURAPI",
+    "external_id": "2679716",
+    "city": [
+      "KR",
+      "kr-local-e751d6398eb5"
+    ],
+    "name": "디피랑(DPIRANG)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상남도 통영시 남망공원길 29 (동호동)",
+    "latitude": "34.842061",
+    "longitude": "128.428478",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.187Z",
+    "updated_at": "2026-12-23T08:05:20.187Z",
+    "provider": "TOURAPI",
+    "external_id": "2686588",
+    "city": [
+      "KR",
+      "kr-local-adad61304142"
+    ],
+    "name": "오성한옥마을",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전북특별자치도 완주군 소양면 송광수만로 472-23",
+    "latitude": "35.903070",
+    "longitude": "127.243284",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.177Z",
+    "updated_at": "2026-12-23T08:05:20.177Z",
+    "provider": "TOURAPI",
+    "external_id": "2765510",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "청계광장",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 중구 태평로1가 1",
+    "latitude": "37.569100",
+    "longitude": "126.977500",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.185Z",
+    "updated_at": "2026-12-23T08:05:20.185Z",
+    "provider": "TOURAPI",
+    "external_id": "2784715",
+    "city": [
+      "KR",
+      "kr-local-4b56fb65404f"
+    ],
+    "name": "환호공원 스페이스워크",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 포항시 북구 환호공원길 30 (환호동)",
+    "latitude": "36.065200",
+    "longitude": "129.390300",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.186Z",
+    "updated_at": "2026-12-23T08:05:20.186Z",
+    "provider": "TOURAPI",
+    "external_id": "2815446",
+    "city": [
+      "KR",
+      "kr-daegu"
+    ],
+    "name": "사유원",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "대구광역시 군위군 부계면 치산효령로 1150",
+    "latitude": "36.095558",
+    "longitude": "128.686011",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.182Z",
+    "updated_at": "2026-12-23T08:05:20.182Z",
+    "provider": "TOURAPI",
+    "external_id": "2820546",
+    "city": [
+      "KR",
+      "kr-local-c4a570415b10"
+    ],
+    "name": "무릉별유천지",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "강원특별자치도 동해시 이기로 97 (삼화동)",
+    "latitude": "37.475956",
+    "longitude": "129.033043",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "TOURAPI",
+    "external_id": "2822343",
+    "city": [
+      "KR",
+      "kr-busan"
+    ],
+    "name": "해운대 그린레일웨이 (미포~송정 구간)",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "부산광역시 해운대구 청사포로 116 (중동)",
+    "latitude": "35.161248",
+    "longitude": "129.191400",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.178Z",
+    "updated_at": "2026-12-23T08:05:20.178Z",
+    "provider": "TOURAPI",
+    "external_id": "2930901",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "성수동 카페거리",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 성동구 성수동2가",
+    "latitude": "37.543198",
+    "longitude": "127.056598",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.180Z",
+    "updated_at": "2026-12-23T08:05:20.180Z",
+    "provider": "TOURAPI",
+    "external_id": "2945376",
+    "city": [
+      "KR",
+      "kr-local-3c414fd6b9cf"
+    ],
+    "name": "서해랑 제부도 해상케이블카",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경기도 화성시 만세구 서신면 전곡항로 1-10",
+    "latitude": "37.183896",
+    "longitude": "126.650046",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.184Z",
+    "updated_at": "2026-12-23T08:05:20.184Z",
+    "provider": "TOURAPI",
+    "external_id": "3080441",
+    "city": [
+      "KR",
+      "kr-local-c7b0b56abc60"
+    ],
+    "name": "예당호 모노레일",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청남도 예산군 응봉면 예당관광로 158",
+    "latitude": "36.637383",
+    "longitude": "126.799641",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.181Z",
+    "updated_at": "2026-12-23T08:05:20.181Z",
+    "provider": "TOURAPI",
+    "external_id": "3302532",
+    "city": [
+      "KR",
+      "kr-local-5eb2f1b014e9"
+    ],
+    "name": "발왕산 천년주목숲길",
+    "name_local": null,
+    "category_code": "LEISURE",
+    "address": "강원특별자치도 평창군 대관령면 올림픽로 715",
+    "latitude": "37.650945",
+    "longitude": "128.705557",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.183Z",
+    "updated_at": "2026-12-23T08:05:20.183Z",
+    "provider": "TOURAPI",
+    "external_id": "3536364",
+    "city": [
+      "KR",
+      "kr-local-874d6ee958e8"
+    ],
+    "name": "속리산 테마파크",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "충청북도 보은군 속리산로 596 바이오 산림 휴양밸리",
+    "latitude": "36.497988",
+    "longitude": "127.792234",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.177Z",
+    "updated_at": "2026-12-23T08:05:20.177Z",
+    "provider": "TOURAPI",
+    "external_id": "4096093",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "홍대 레드로드",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 마포구 와우산로 90-1 (서교동) R1~R10",
+    "latitude": "37.552434",
+    "longitude": "126.924012",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.190Z",
+    "updated_at": "2026-12-23T08:05:20.190Z",
+    "provider": "TOURAPI",
+    "external_id": "578024",
+    "city": [
+      "KR",
+      "kr-local-b39387457cd1"
+    ],
+    "name": "반월도·박지도",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "전남광주통합특별시 신안군 안좌면",
+    "latitude": "34.710178",
+    "longitude": "126.111813",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.179Z",
+    "updated_at": "2026-12-23T08:05:20.179Z",
+    "provider": "TOURAPI",
+    "external_id": "754052",
+    "city": [
+      "KR",
+      "kr-seoul"
+    ],
+    "name": "석촌호수",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "서울특별시 송파구 잠실동",
+    "latitude": "37.507916",
+    "longitude": "127.098944",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.184Z",
+    "updated_at": "2026-12-23T08:05:20.184Z",
+    "provider": "TOURAPI",
+    "external_id": "894027",
+    "city": [
+      "KR",
+      "kr-local-8f25d3e1634b"
+    ],
+    "name": "안동 하회마을 [유네스코 세계유산]",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "경상북도 안동시 풍천면 전서로 186-8",
+    "latitude": "36.550616",
+    "longitude": "128.528303",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.179Z",
+    "updated_at": "2026-12-23T08:05:20.179Z",
+    "provider": "TOURAPI",
+    "external_id": "947611",
+    "city": [
+      "KR",
+      "kr-incheon"
+    ],
+    "name": "개항장 거리",
+    "name_local": null,
+    "category_code": "ATTRACTION",
+    "address": "인천광역시 제물포구 관동1가",
+    "latitude": "37.472882",
+    "longitude": "126.620992",
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T07:59:36.075Z",
+    "expires_at": null,
+    "is_active": true
+  }
+},
+{
+  "model": "destinations.destination",
+  "fields": {
+    "created_at": "2026-12-23T08:05:20.191Z",
+    "updated_at": "2026-12-23T08:05:20.191Z",
+    "provider": "WIKIDATA",
+    "external_id": "Q2656801",
+    "city": [
+      "KR",
+      "kr-jeju"
+    ],
+    "name": "제주올레길",
+    "name_local": "Jeju Olle Trail",
+    "category_code": "LEISURE",
+    "address": null,
+    "latitude": null,
+    "longitude": null,
+    "price_info": "",
+    "menu_info": "",
+    "price_source_url": "",
+    "price_checked_at": null,
+    "details_provider": "",
+    "website_url": "",
+    "fetched_at": "2026-12-23T08:03:22.198Z",
+    "expires_at": null,
+    "is_active": true
+  }
+}
+]
+

@@ -24,7 +24,7 @@ python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/regions.json fixtures/kr_destinations.json fixtures/overseas_cities.json fixtures/overseas_destinations.json fixtures/catalog_enrichment.json fixtures/destination_content.json fixtures/overseas_places.json fixtures/domestic_landmarks.json fixtures/must_visit_100.json
 .\.venv\Scripts\python.exe manage.py check_destination_data --minimum 500
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
@@ -241,6 +241,18 @@ TourAPI의 최신 법정동 코드와 기본 사실 정보를 사용하며, 해�
 
 AI 일정은 필수 장소를 유지한 뒤 도시·유형을 순환해 최대 18곳의 후보를 고릅니다. 선호 유형은 먼저 고려하되 오래된 문화시설 ID만으로 후보를 채우지 않습니다. 장소명·주소·메뉴·요금의 AI 전송 정책은 그대로 유지합니다.
 
+
+## 한국관광 100선 누락 명소 보강
+
+`fixtures/must_visit_100.json`은 2025~2026 한국관광 100선의 100개 선정 항목을 146개 장소로 대조한 뒤 빠져 있던 74곳만 추가하는 fixture입니다. 기존 72곳은 원래 ID와 필드를 유지합니다. 새 관광지 69곳·문화시설 1곳·레포츠 4곳을 추가하며 음식점은 이번 보강에서 제외합니다. 선정된 전통시장 3곳은 관광지로 분류합니다.
+
+선정 출처와 장소별 연결 결과는 `fixtures/must_visit_100.manifest.json`, 범위와 확인 방법은 [보강 기록](docs/catalog-must-visit-100.md)에 있습니다. 성산일출봉·남산서울타워·해운대해수욕장 등을 검색할 수 있습니다. 여러 구역을 아우르는 한강공원·DMZ는 실제 방문 지점을 대표로 연결했으며, 제주올레길·오시리아관광단지는 임의의 좌표를 생성하지 않았습니다. 새 사진·소개문은 이 fixture에 포함하지 않습니다.
+
+기존 설치에는 아래 명령을 실행합니다. 전체 설치 명령에도 이 fixture가 포함되어 있습니다.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py loaddata fixtures/must_visit_100.json
+```
 
 ## 관광지 사진·소개문 (2026-12-21)
 
