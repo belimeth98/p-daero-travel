@@ -3,6 +3,7 @@ import TripBreadcrumb from '../components/TripBreadcrumb.vue'
 import TripExtras from '../components/TripExtras.vue'
 import BetaBadge from '../components/BetaBadge.vue'
 import TripConsult from '../components/TripConsult.vue'
+import FlightSearchPanel from '../components/FlightSearchPanel.vue'
 import TripPackingGuide from '../components/TripPackingGuide.vue'
 import TripDestinationPicker from '../components/TripDestinationPicker.vue'
 import ExternalPlaceRegistrationForm from '../components/ExternalPlaceRegistrationForm.vue'
@@ -94,6 +95,20 @@ async function openPacking() {
 function closePacking() {
   packingDialog.value?.close()
   packingOpen.value = false
+}
+const flightDialog = ref(null), flightSearchOpen = ref(false)
+async function openFlightSearch() {
+  flightSearchOpen.value = true
+  await nextTick()
+  flightDialog.value?.showModal()
+}
+function closeFlightSearch() {
+  flightDialog.value?.close()
+  flightSearchOpen.value = false
+}
+function addSearchedFlight() {
+  closeFlightSearch()
+  openSchedule(null, null, true)
 }
 const scheduleCityId = ref(null)
 const externalSelection = ref(null), externalDialog = ref(null), externalError = ref(''), externalConflict = ref(false)
@@ -532,6 +547,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
         <RouterLink v-if="manual" class="btn btn-guide-outline" :to="aiTarget()">AI 추천으로 돌아가기</RouterLink>
         <button v-else type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" @click="router.push(manualTarget())">직접 작성</button>
         <button v-if="!manual && phase === 'before'" type="button" class="btn btn-guide-outline" :disabled="deleting || activeItems.length < 2" :title="activeItems.length < 2 ? '일정을 먼저 반영해 주세요' : undefined" @click="openTransport()">교통편</button>
+        <button v-if="!manual && phase === 'before' && trip.trip_type === 'INTERNATIONAL'" type="button" class="btn btn-guide-outline" :disabled="writingPlan || deleting" @click="openFlightSearch">항공편 검색</button>
         <button v-if="!manual && phase === 'before'" type="button" class="btn btn-guide-outline" :disabled="deleting" @click="openPacking">준비물 추천</button>
         <RouterLink v-if="phase === 'after' || manual" class="btn btn-outline-secondary" :to="{ name: 'course-share', params: { id: trip.id } }">
           <AppIcon name="route" />공유하기</RouterLink
@@ -621,6 +637,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
               @click="checkSchedule">{{ checkingSchedule ? '확인 중…' : '일정 검증' }}</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule()"><AppIcon name="plus" :size="18" /> 일정 추가</button>
+            <button v-if="trip.trip_type === 'INTERNATIONAL'" type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting" @click="openFlightSearch">항공편 검색</button>
             <button v-if="trip.trip_type === 'INTERNATIONAL'" type="button" class="btn btn-outline-secondary btn-sm" :disabled="writingPlan || deleting || scheduleConflict || tripConflict"
               @click="openSchedule(null, null, true)"><AppIcon name="plane" :size="18" /> 수동 국제선 추가</button>
           </div>
@@ -785,6 +802,13 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
           </div>
         </div>
       </section>
+    </dialog>
+    <dialog v-if="trip && flightSearchOpen" ref="flightDialog" class="panel appointment-dialog" aria-labelledby="flight-dialog-title" @cancel.prevent="closeFlightSearch" @click.self="closeFlightSearch">
+      <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+        <h2 id="flight-dialog-title" class="h4 mb-0">항공편 검색</h2>
+        <button type="button" class="btn btn-outline-secondary btn-sm" @click="closeFlightSearch">닫기</button>
+      </div>
+      <FlightSearchPanel :trip="trip" :disabled="writingPlan || deleting || scheduleConflict || tripConflict" @add="addSearchedFlight" />
     </dialog>
     <dialog v-if="trip && !manual && packingOpen" ref="packingDialog" class="panel appointment-dialog" aria-labelledby="packing-dialog-title" @cancel.prevent="!writingPlan && closePacking()" @click.self="!writingPlan && closePacking()">
       <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
