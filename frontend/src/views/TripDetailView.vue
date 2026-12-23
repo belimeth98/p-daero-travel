@@ -20,7 +20,7 @@ import OverseasCityMap from '../components/OverseasCityMap.vue'
 import ItineraryPlaceMap from '../components/ItineraryPlaceMap.vue'
 import { kakaoPlaceSearchLink } from '../api/placeLinks.js'
 import { api } from '../api/client'
-import { allRows, serviceMessage } from '../api/viewHelpers'
+import { amount, allRows, serviceMessage } from '../api/viewHelpers'
 import { overlappingItems } from '../api/scheduleValidation.js'
 import { dayTabsFor, isProtectedItinerary, itineraryKinds, itineraryStatuses, tripPlaceEntry, tripError, tripLoginTarget, tripStatuses, writeTrip } from '../api/trips.js'
 import { activeItineraries, readTripSegments, routePlanConflict, tripRouteError } from '../api/tripTransport.js'
@@ -564,7 +564,7 @@ watch([() => trip.value?.id, () => route.query.phase, () => route.query.manual],
     </div>
     <template v-if="trip && !loading">
       <TripExtras v-if="!manual && phase === 'before'" :key="trip.id" :id="trip.id" />
-      <p class="small text-secondary">{{ trip.start_date ? `${shortDate(trip.start_date)} ~ ${shortDate(trip.end_date)}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명</p>
+      <p class="small text-secondary">{{ trip.start_date ? `${shortDate(trip.start_date)} ~ ${shortDate(trip.end_date)}` : '날짜 미정' }} · {{ trip.duration_days }}일 · {{ trip.party_size }}명<template v-if="trip.budget != null"> · 예산 {{ amount(trip.budget, trip.base_currency_code) }}</template></p>
       <nav v-if="!manual" class="trip-phase-tabs" aria-label="여행 단계">
         <button v-for="(label, key) in phaseLabels" :key="key" type="button" :class="{ selected: phase === key }" :aria-pressed="phase === key" :disabled="writingPlan || deleting" @click="choosePhase(key)"><strong>{{ label }}</strong><small>{{ key === 'before' ? '준비하기' : key === 'during' ? '오늘에 집중' : '기록 정리' }}</small></button>
       </nav>

@@ -21,7 +21,8 @@ const router = useRouter(),
   pickedCountry = ref(''),
   start = ref(''),
   end = ref(''),
-  party = ref(1)
+  party = ref(1),
+  budget = ref('')
 const countries = ref([]),
   error = ref(''),
   saving = ref(false),
@@ -81,6 +82,7 @@ async function load() {
     start.value = trip.value?.start_date ?? ''
     end.value = trip.value?.end_date ?? ''
     party.value = trip.value?.party_size ?? 1
+    budget.value = trip.value?.budget != null ? String(Number(trip.value.budget)) : ''
     status.value = trip.value?.status ?? 'PLANNED'
     const departureId = trip.value?.departure_city_id
     const existingCity = trip.value?.cities.find(({ city_id }) => city_id === departureId)
@@ -117,6 +119,7 @@ async function submit() {
       duration_days: days.value || trip.value?.duration_days,
       party_size: Number(party.value),
       departure_city_id: departure.value?.id ?? null,
+      budget: budget.value.trim() || null,
       status: status.value,
     }
     const previous = trip.value
@@ -264,6 +267,26 @@ async function submit() {
               </button>
             </div>
           </div>
+          <div class="form-row">
+            <label for="trip-budget" class="field-title"
+              ><span class="icon-tile"><AppIcon name="wallet" /></span>예산
+              (선택)</label
+            >
+            <div>
+              <input
+                id="trip-budget"
+                v-model="budget"
+                type="text"
+                inputmode="decimal"
+                pattern="[0-9]+([.][0-9]{1,4})?"
+                maxlength="14"
+                class="form-control"
+                placeholder="예산을 입력해 주세요"
+                aria-describedby="trip-budget-help"
+              />
+              <p id="trip-budget-help" class="small text-secondary mt-1 mb-0">여행 통화 기준의 전체 예산이에요.</p>
+            </div>
+          </div>
         </div>
         <aside class="panel">
           <div class="summary-heading">
@@ -280,6 +303,8 @@ async function submit() {
             <dd>{{ days > 0 ? `${days}일` : '-' }}</dd>
             <dt><AppIcon name="users" />여행 인원</dt>
             <dd>{{ party }}명</dd>
+            <dt><AppIcon name="wallet" />예산</dt>
+            <dd>{{ budget ? `${budget} ${trip?.base_currency_code ?? ''}` : '미설정' }}</dd>
           </dl>
           <div class="summary-note">
             <AppIcon name="info" />

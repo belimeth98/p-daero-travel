@@ -428,3 +428,13 @@
 ## 2026-12-23 · 닉네임 중복확인 (로그인 상태)
 
 - `GET auth/nickname-check/`를 로그인 상태에서 호출하면 본인 닉네임은 중복으로 보지 않는다(대소문자만 바꾸는 경우). 응답 형식은 같다.
+
+## 2026-12-23 · 예산·지출 복구와 직접 입력 교통비
+
+2026-12-22에 제거한 계약 가운데 아래만 되살렸다. DB 모델과 마이그레이션 변경은 없다.
+
+- 여행 `POST`·`PATCH`와 응답의 `budget`(선택, 0 이상, `null` 허용).
+- `trips/{id}/expenses/`(목록·생성·수정·삭제), `trips/{id}/expense-summary/`, `exchange-rates/`(참고용, 저장하지 않음).
+- 교통편 직접 저장 `PUT trips/{id}/route-segments/selection/`에 `fare`(선택, 전체 인원 합계, 여행 기준 통화, 통화의 소수 자릿수 이하). 구간 응답에 `amount`, `currency_code`를 추가했다.
+- 지출 요약의 `estimated_total`은 직접 입력한 `fare`만 더한다. 인원이나 통화가 바뀐 구간, 재확인이 필요한 구간은 `estimated_unknown_count`로 센다. `segment_estimated_total`, `flight_estimated_total`, `flight_unknown_count`는 되살리지 않았다.
+- 되살리지 않은 것: 필수 예산 상한, 외부 교통 조회의 요금, 항공비 입력, 관광지 요금 안내, 여행 취향의 예산·비용 우선순위.

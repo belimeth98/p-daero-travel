@@ -1,4 +1,5 @@
 <script setup>
+import { amount } from '../api/viewHelpers.js'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import KakaoMapFrame from './KakaoMapFrame.vue'
@@ -63,6 +64,7 @@ function openForm() {
     mode: modes.value.some(([mode]) => mode === saved?.mode) ? saved.mode : '',
     duration: saved?.duration_sec != null ? Math.ceil(saved.duration_sec / 60) : '',
     transfers: saved?.transfer_count ?? '',
+    fare: saved?.amount != null ? Number(saved.amount) : '',
     note: saved?.note ?? '',
   })
 }
@@ -112,6 +114,7 @@ async function save() {
         {{ transportMode(segment) }} · 소요 {{ transportDuration(segment.duration_sec) }}
         <template v-if="segment.distance_m != null"> ({{ transportDistance(segment.distance_m) }})</template>
         <template v-if="segment.transfer_count != null"> · 환승 {{ segment.transfer_count }}회</template>
+        <template v-if="segment.amount != null"> · 교통비 {{ amount(segment.amount, segment.currency_code) }}</template>
         <span v-if="segment.note" class="d-block">{{ segment.note }}</span>
       </small>
       <small v-else-if="loadingSegment" class="d-block text-secondary">저장된 교통편 확인 중…</small>
@@ -152,6 +155,9 @@ async function save() {
           </label>
           <label class="d-grid gap-1">환승 횟수(선택)
             <input v-model="draft.transfers" class="form-control" type="number" min="0" max="99" />
+          </label>
+          <label class="d-grid gap-1">교통비(선택, 전체 인원)
+            <input v-model="draft.fare" class="form-control" type="number" min="0" step="any" />
           </label>
         </div>
         <label class="d-grid gap-1">메모(선택)

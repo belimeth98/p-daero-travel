@@ -57,7 +57,7 @@ class TripSerializer(serializers.ModelSerializer):
         model = Trip
         fields = [
             "id", "title", "start_date", "end_date", "duration_days", "party_size", "departure_city_id",
-            "base_currency_code", "allowed_modes", "priority",
+            "base_currency_code", "budget", "allowed_modes", "priority",
             "fuel_efficiency_km_per_l", "fuel_type", "status", "city_ids", "cities", "trip_type",
             "plan_version", "routes_need_recalculation", "created_at", "updated_at",
         ]

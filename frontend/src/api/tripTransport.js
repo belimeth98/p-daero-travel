@@ -23,7 +23,9 @@ export function buildManualRoute(draft) {
   if (transfers !== null && (!Number.isInteger(transfers) || transfers < 0)) {
     throw new Error('환승 횟수를 확인해 주세요.')
   }
-  return { mode: draft.mode, duration_min: duration, transfer_count: transfers, note: draft.note.trim() }
+  const fare = String(draft.fare ?? '').trim() === '' ? null : Number(draft.fare)
+  if (fare !== null && (!Number.isFinite(fare) || fare < 0)) throw new Error('교통비를 확인해 주세요.')
+  return { mode: draft.mode, duration_min: duration, transfer_count: transfers, fare, note: draft.note.trim() }
 }
 
 export async function saveTripRoute(tripId, version, data) {

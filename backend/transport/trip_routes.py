@@ -1,3 +1,4 @@
+from decimal import Decimal
 from itertools import pairwise
 
 from django.db import transaction
@@ -27,17 +28,21 @@ class ManualSegmentSerializer(PairSerializer):
     mode = serializers.ChoiceField(choices=[mode.value for mode in Mode])
     duration_min = serializers.IntegerField(min_value=1, max_value=60 * 24 * 7)
     transfer_count = serializers.IntegerField(min_value=0, max_value=99, required=False, allow_null=True)
+    # The whole party's fare in the trip's currency.
+    fare = serializers.DecimalField(max_digits=15, decimal_places=4, min_value=Decimal(0), required=False, allow_null=True)
     note = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
 
 class SegmentSerializer(serializers.ModelSerializer):
+    amount = serializers.DecimalField(max_digits=18, decimal_places=4, read_only=True, allow_null=True)
+    currency_code = serializers.CharField(source="currency_id", read_only=True, allow_null=True)
     status = serializers.SerializerMethodField()
 
     class Meta:
         model = RouteSegment
         fields = [
             "id", "from_itinerary_id", "to_itinerary_id", "provider", "mode", "transport_service_type",
-            "time_type", "schedule_snapshot", "external_ref", "distance_m", "duration_sec", "transfer_count",
+            "time_type", "schedule_snapshot", "external_ref", "distance_m", "duration_sec", "transfer_count", "amount", "currency_code",
             "note", "party_size_snapshot", "includes_waiting", "fetched_at", "expires_at", "status",
         ]
 
@@ -60,14 +65,20 @@ def itinerary_pair(trip, data):
 
 def manual_values(trip, data):
     """Every column is written so nothing from an earlier selection stays behind."""
+    fare = data.get("fare")
+    if fare is not None and fare != fare.quantize(Decimal(1).scaleb(-trip.base_currency.minor_units)):
+        raise serializers.ValidationError(
+            {"fare": f"{trip.base_currency_id} 소수 자릿수는 최대 {trip.base_currency.minor_units}자리입니다."})
     return {
         "mode": data["mode"], "provider": "MANUAL", "duration_sec": data["duration_min"] * 60,
         "transfer_count": data.get("transfer_count"), "note": data.get("note", ""),
         "time_type": TimeType.ESTIMATED, "includes_waiting": True, "status": SegmentStatus.VALID,
         "party_size_snapshot": trip.party_size, "query_fingerprint": "manual",
         "transport_service_type": None, "external_ref": None, "schedule_snapshot": None, "distance_m": None,
-        "cost_components": None, "fuel_estimate_inputs": None, "amount": None, "currency": None,
-        "cost_status": AmountStatus.UNKNOWN, "cost_basis": CostBasis.UNKNOWN,
+        "cost_components": None, "fuel_estimate_inputs": None,
+        "amount": fare, "currency": None if fare is None else trip.base_currency,
+        "cost_status": AmountStatus.UNKNOWN if fare is None else AmountStatus.PROVIDED,
+        "cost_basis": CostBasis.UNKNOWN if fare is None else CostBasis.GROUP,
         "fetched_at": None, "expires_at": None,
     }
 

@@ -75,6 +75,26 @@ class TripRouteSelectionTests(TripRouteApiTestCase):
         self.assertEqual(response.status_code, 404)
 
 
+class TripRouteFareTests(TripRouteApiTestCase):
+    def test_typed_fare_is_saved_and_counted_as_the_expected_transport_cost(self):
+        response = self.client.put(self.selection_url, self.selection_body(fare=3000), format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual((response.data["amount"], response.data["currency_code"]), ("3000.0000", "KRW"))
+        url = f"/api/v1/trips/{self.trip['id']}/expense-summary/"
+        summary = self.client.get(url).data
+        self.assertEqual((summary["estimated_total"], summary["estimated_unknown_count"]), ("3000.0000", 0))
+        self.assertEqual(summary["actual_total"], "0.0000")
+        # A fare for another party size is not counted.
+        Trip.objects.filter(pk=self.trip["id"]).update(party_size=2)
+        self.assertIsNone(self.client.get(url).data["estimated_total"])
+
+    def test_invalid_fare_writes_nothing(self):
+        for fare in (-1, "1.5"):
+            response = self.client.put(self.selection_url, self.selection_body(fare=fare), format="json")
+            self.assertEqual(response.status_code, 400, fare)
+        self.assertFalse(RouteSegment.objects.exists())
+
+
 class TripRouteReadTests(TripRouteApiTestCase):
     def setUp(self):
         super().setUp()

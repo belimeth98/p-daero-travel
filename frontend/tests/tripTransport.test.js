@@ -21,7 +21,9 @@ test('저장 응답이 유실되면 최신 상태를 확인한다', () => {
 
 test('직접 입력한 교통편을 저장 형식으로 바꾼다', () => {
   const draft = { mode: 'TRANSIT', duration: 26, transfers: '', note: ' 202번 ' }
-  assert.deepEqual(buildManualRoute(draft), { mode: 'TRANSIT', duration_min: 26, transfer_count: null, note: '202번' })
+  assert.deepEqual(buildManualRoute(draft), { mode: 'TRANSIT', duration_min: 26, transfer_count: null, fare: null, note: '202번' })
+  assert.equal(buildManualRoute({ ...draft, fare: 1500 }).fare, 1500)
+  assert.throws(() => buildManualRoute({ ...draft, fare: -1 }), /교통비/)
   assert.equal(buildManualRoute({ ...draft, transfers: 0 }).transfer_count, 0)
   assert.throws(() => buildManualRoute({ ...draft, mode: '' }), /교통수단/)
   assert.throws(() => buildManualRoute({ ...draft, duration: 0 }), /소요 시간/)

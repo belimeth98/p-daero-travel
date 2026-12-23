@@ -11,6 +11,7 @@ import TravelSettingsView from '../views/TravelSettingsView.vue'
 import TripListView from '../views/TripListView.vue'
 import TripCreateView from '../views/TripCreateView.vue'
 import TripDetailView from '../views/TripDetailView.vue'
+import ExpenseView from '../views/ExpenseView.vue'
 import VisitsView from '../views/VisitsView.vue'
 import CommunityView from '../views/CommunityView.vue'
 import PublicProfileView from '../views/PublicProfileView.vue'
@@ -61,6 +62,12 @@ const router = createRouter({
       path: '/trips/:id(\\d+)',
       name: 'trip-detail',
       component: TripDetailView,
+      meta: { area: 'travel', sidebar: 'trip' },
+    },
+    {
+      path: '/trips/:id(\\d+)/expenses',
+      name: 'expenses',
+      component: ExpenseView,
       meta: { area: 'travel', sidebar: 'trip' },
     },
     {
