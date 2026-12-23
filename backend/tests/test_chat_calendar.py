@@ -52,7 +52,9 @@ class ChatCalendarTests(TripApiTestCase):
         approval = self.approve(proposal)
         self.assertEqual(approval.status_code, 200, approval.data)
         rows = self.client.get(reverse('itinerary-list', args=[self.tid])).data['results']
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 5)
+        self.assertEqual((rows[0]['journey_boundary'], rows[-1]['journey_boundary']), ('OUTBOUND', 'INBOUND'))
+        rows = [row for row in rows if not row['journey_boundary']]
         self.assertEqual({row['title'] for row in rows}, {self.first.name, self.second.name, self.manual_name})
         self.assertTrue(all(row['local_start_time'] and row['local_end_time'] for row in rows))
         self.assertEqual(Trip.objects.get(pk=self.tid).plan_version, 2)
@@ -78,8 +80,8 @@ class ChatCalendarTests(TripApiTestCase):
         self.assertEqual(approval.status_code, 200, approval.data)
         fixed.refresh_from_db()
         self.assertTrue(fixed.is_fixed)
-        self.assertEqual((fixed.sort_order, fixed.local_start_time.strftime('%H:%M'), fixed.local_end_time.strftime('%H:%M')), (1, '09:00', '11:00'))
-        self.assertEqual(Itinerary.objects.count(), 4)
+        self.assertEqual((fixed.sort_order, fixed.local_start_time.strftime('%H:%M'), fixed.local_end_time.strftime('%H:%M')), (2, '09:00', '11:00'))
+        self.assertEqual(Itinerary.objects.count(), 6)
         self.assertEqual(validate_schedule(Itinerary.objects.all())['conflicts'], [])
 
     def test_chat_manual_place_keeps_requested_day_and_lunch_time(self):
@@ -107,7 +109,7 @@ class ChatCalendarTests(TripApiTestCase):
         self.assertEqual(len(changes), 3)
         self.assertTrue(all(change['start'] is None for change in changes))
         self.assertEqual(self.approve(response.data['proposal']).status_code, 200)
-        self.assertEqual(Itinerary.objects.count(), 4)
+        self.assertEqual(Itinerary.objects.count(), 6)
 
     def test_replan_does_not_put_chat_places_on_past_days(self):
         Trip.objects.filter(pk=self.tid).update(start_date=timezone.localdate() - timedelta(days=1))
@@ -123,7 +125,7 @@ class ChatCalendarTests(TripApiTestCase):
         response = self.client.post(reverse('ai-consult-draft', args=[self.session.pk]),
             {'expected_revision': 0, 'expected_plan_version': 2}, format='json')
         self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(Itinerary.objects.count(), 3)
+        self.assertEqual(Itinerary.objects.count(), 5)
         self.assertEqual(response.data['proposal']['candidates'][0]['issues'], ['CHAT_NO_NEW_PLACES'])
         self.model.assert_not_called()
 
@@ -149,6 +151,8 @@ class ChatCalendarTests(TripApiTestCase):
         self.assertEqual(len(self.candidate_names(repeated)), 5)
         self.assertEqual(self.approve(repeated).status_code, 200)
         saved = self.client.get(reverse('itinerary-list', args=[self.tid])).data['results']
+        self.assertEqual(len(saved), 7)
+        saved = [row for row in saved if not row['journey_boundary']]
         self.assertEqual({row['title'] for row in saved}, old_names | {'합성 역사 박물관', '합성 문화관'})
         self.assertEqual(len(saved), 5)
         self.assertEqual(validate_schedule(Itinerary.objects.all())['conflicts'], [])
@@ -171,5 +175,5 @@ class ChatCalendarTests(TripApiTestCase):
         approval = self.client.post(reverse('ai-proposal-approval', args=[self.tid, proposal['id']]),
             {'selected_key': '1', 'expected_plan_version': 2}, format='json')
         self.assertEqual(approval.status_code, 200, approval.data)
-        self.assertEqual(Itinerary.objects.count(), 5)
+        self.assertEqual(Itinerary.objects.count(), 7)
         self.assertEqual(validate_schedule(Itinerary.objects.all())['conflicts'], [])

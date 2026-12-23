@@ -10,15 +10,18 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 
 from trips.scheduling import day_date
+from destinations.catalog import catalog_queryset
 
 from .schedule_hints import DEFAULT_VISIT_MINUTES, EARLY_END_TIME
+from .place_matching import key
+from .place_variety import place_kind
 
 
 MEALS = {'BREAKFAST': (8 * 60, 10 * 60), 'LUNCH': (11 * 60 + 30, 14 * 60),
          'DINNER': (17 * 60 + 30, 20 * 60)}
 
 
-def arrange_chat_places(trip, constraints, items, context, place_refs, manual_refs, validate):
+def arrange_chat_places(trip, constraints, items, context, place_refs, manual_refs, validate, *, recommendation_types=None, allow_similar=False):
     """Return actual ADD changes, including every required candidate that fits.
 
     When no safe timed slot fits, a future-day untimed calendar entry is used;
@@ -39,8 +42,15 @@ def arrange_chat_places(trip, constraints, items, context, place_refs, manual_re
     cutoff = max(constraints.not_before, timezone.now()) if constraints.not_before else timezone.now()
     maximum = {'RELAXED': 3, 'BALANCED': 5, 'ACTIVE': 8}[constraints.pace]
     missing_only = {'REQUIRED_DESTINATION_MISSING', 'REQUIRED_MANUAL_PLACE_MISSING'}
+    recommendation_types = recommendation_types or {}
+    catalog_kinds = {place.pk: place_kind(place.name, place.category_code)
+                     for place in catalog_queryset().filter(pk__in=place_refs.values())}
+    def identity_for(ref):
+        return ('D', place_refs[ref]) if ref in place_refs else ('M', key(manual_refs[ref]['name']))
+    day_kinds = Counter((item.day_index, place_kind(item.title,
+                         item.destination.category_code if item.destination_id else '')) for item in active)
 
-    for place in context['places']:
+    for place in sorted(context['places'], key=lambda place: identity_for(place['ref']) in recommendation_types):
         ref = place['ref']
         if ref not in place_refs and ref not in manual_refs:
             continue
@@ -59,10 +69,16 @@ def arrange_chat_places(trip, constraints, items, context, place_refs, manual_re
                 key=lambda day: (loads[day] + additions[day], day)))
         days = [day for day in days if constraints.from_day_index <= day <= trip.duration_days]
         identity = ({'destination_id': place_refs[ref]} if ref in place_refs else {'manual_place': manual_refs[ref]})
+        optional = identity_for(ref) in recommendation_types
+        kind = recommendation_types.get(identity_for(ref), '')
+        if not optional:
+            kind = place_kind(manual_refs[ref]['name']) if ref in manual_refs else catalog_kinds.get(place_refs[ref], '')
         chosen = None
         for timed in (True, False):
             for day in days:
                 if additions[day] >= maximum:
+                    continue
+                if optional and not allow_similar and kind and day_kinds[day, kind]:
                     continue
                 date = day_date(trip, day)
                 if date is None:
@@ -112,6 +128,7 @@ def arrange_chat_places(trip, constraints, items, context, place_refs, manual_re
             candidate, day, start_at, end_at = chosen
             changes.append(candidate)
             additions[day] += 1
+            day_kinds[day, kind] += 1
             orders[day] += 1
             if start_at:
                 busy.append((start_at, end_at))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { api } from '../src/api/client.js'
-import { placeCheckNotes } from '../src/api/tripConsult.js'
+import { placeCheckNotes, remainingRecommendations } from '../src/api/tripConsult.js'
 import { defaultEndTime } from '../src/api/trips.js'
 import { conditionFeedback, noMatchingPlacesFeedback } from '../src/api/tripConsult.js'
 import {
@@ -16,6 +16,34 @@ const conditions = {
     { query: '없는 곳', name: null, destination_id: null, day_index: null, meal: null },
   ],
 }
+
+test('반영된 출국·입국은 시각 미정이어도 일정 맨 앞과 뒤에 표시한다', () => {
+  const items = [
+    { id: 1, title: '출국', kind: 'MOVE', journey_boundary: 'OUTBOUND', day_index: 1, sort_order: 1 },
+    { id: 2, title: '관광지', kind: 'VISIT', day_index: 1, sort_order: 2, local_start_time: '10:00' },
+    { id: 3, title: '입국', kind: 'MOVE', journey_boundary: 'INBOUND', day_index: 1, sort_order: 3 },
+  ]
+  const rows = scheduleView(items, null)[0].rows
+  assert.deepEqual(rows.map(row => row.title), ['출국', '관광지', '입국'])
+  assert.equal(rows[0].notPlace, true)
+  assert.equal(rows[0].time, null)
+})
+
+test('다른 추천 후보는 저장·초안·필수 장소를 제외하며 새로 읽은 상담 조건으로 복원한다', () => {
+  const state = { recommendation_candidates: [
+    { query: '해변1', destination_id: null }, { query: '해변 2', destination_id: null },
+    { query: '이름이 다른 카탈로그', destination_id: 9 }, { query: '해변3', destination_id: null },
+    { query: '남은 해변', destination_id: null, type_label: '해변' },
+  ], places: [{ query: '해변3' }] }
+  const items = [{ title: '해변1', status: 'PLANNED' }]
+  const candidate = { changes: [
+    { action: 'ADD', manual_place: { name: '해변2' } }, { action: 'ADD', destination_id: 9 },
+  ] }
+  assert.deepEqual(remainingRecommendations(state, items, candidate), [state.recommendation_candidates[4]])
+  assert.deepEqual(remainingRecommendations(JSON.parse(JSON.stringify(state)), items, candidate), [state.recommendation_candidates[4]])
+  assert.deepEqual(remainingRecommendations(null), [])
+  assert.match(placeCheckNotes([{ query: '남은 해변', status: 'alternative' }])[0], /다른 추천 후보/)
+})
 
 test('여행 조건 입력 안내만 대화 피드백으로 분류한다', () => {
   const failure = (status, fields) => ({ response: { status, data: { error: { fields } } } })

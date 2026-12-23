@@ -3,7 +3,7 @@ import { tripError, writeTrip } from './trips.js'
 import { allRows } from './viewHelpers.js'
 
 export function activeItineraries(items) {
-  return items.filter((item) => item.status !== 'CANCELLED').sort((a, b) => (
+  return items.filter((item) => item.status !== 'CANCELLED' && !item.journey_boundary).sort((a, b) => (
     a.day_index - b.day_index || a.sort_order - b.sort_order || a.id - b.id
   ))
 }

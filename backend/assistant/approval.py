@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from transport.segments import invalidate_segments
 from trips.models import Itinerary
+from trips.journey_boundaries import ensure_journey_boundaries
 from trips.travel_validation import validate_trip_schedule
 from trips.versioning import PlanConflict, change_plan
 
@@ -147,7 +148,7 @@ def released(trip, constraints, changes, edits):
     })
 
 
-def approve_proposal(trip, proposal, key, version, edits=()):
+def approve_proposal(trip, proposal, key, version, edits=(), *, include_journey_boundaries=True):
     if proposal.status == AIProposal.Status.APPROVED:
         if proposal.selected_key == key:
             return proposal
@@ -186,6 +187,14 @@ def approve_proposal(trip, proposal, key, version, edits=()):
                     raise EditsRejected({"edits": sorted(set(candidate.issues))})
                 raise ProposalConflict()
             locked.before_snapshot, locked.after_snapshot = apply_candidate(trip, candidate)
+            if include_journey_boundaries:
+                shifted, boundary_ids = ensure_journey_boundaries(trip)
+                original_ids = {row['id'] for row in locked.before_snapshot['items']}
+                added_ids = {row['id'] for row in locked.after_snapshot['items']} - original_ids
+                locked.before_snapshot['items'].extend(snapshot([
+                    item for item in shifted if item.pk not in original_ids | added_ids])['items'])
+                affected = boundary_ids | {row['id'] for row in locked.after_snapshot['items']}
+                locked.after_snapshot = snapshot(trip.itineraries.filter(pk__in=affected))
             locked.approved_at = timezone.now()
             if locked.approved_at >= locked.expires_at:
                 raise ProposalConflict()

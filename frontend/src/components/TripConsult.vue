@@ -14,7 +14,7 @@ import { googlePlaceLink, placeResolutionIssues } from '../api/tripConsult.js'
 import { consultThemeGroups, hasTheme, maxSelectedThemes, selectedThemeCount, themeAvailable, toggleTheme } from '../api/consultThemes.js'
 import {
   arrangeSchedule, buildEdits, changeLabels, conditionChips, consultError, draftRows, editError, groupRows, moveRow, retimeRow, toggleRemove, consultPreview, createDraft, draftError, firstSelectable, getConditions, placeCheckNotes,
-  listTripSessions, mealLabels, noMatchingPlacesFeedback, paceChipLabels, placeInput, saveConditions, scheduleView, startTripSession, withoutChip,
+  listTripSessions, mealLabels, noMatchingPlacesFeedback, paceChipLabels, placeInput, remainingRecommendations, saveConditions, scheduleView, startTripSession, withoutChip,
 } from '../api/tripConsult.js'
 import { approveTripProposal, canApproveProposal, effectiveProposalStatus, getReplanHistory, getTripProposal, proposalError, proposalNotes } from '../api/tripProposals.js'
 
@@ -53,6 +53,7 @@ const pending = computed(() => !!operation.value || conversationBusy.value)
 const locked = computed(() => props.disabled || pending.value)
 const chips = computed(() => conditionChips(conditions.value))
 const selectedThemes = computed(() => selectedThemeCount(conditions.value?.notes))
+const alternatives = computed(() => remainingRecommendations(conditions.value, props.items, candidate.value))
 const status = computed(() => (proposal.value ? effectiveProposalStatus(proposal.value, now.value) : null))
 const preview = computed(() => consultPreview(proposal.value ? { ...proposal.value, status: status.value } : null))
 const stale = computed(() => status.value === 'VALIDATED' && proposal.value.base_plan_version !== props.trip.plan_version)
@@ -277,6 +278,17 @@ async function makeDraft() {
   // Conditions remain available for retry; failed condition validation clears the earlier draft.
 }
 
+async function prioritizeCandidate(place) {
+  if (locked.value) return
+  if (conditions.value.places.length >= 8) {
+    notice.value = '꼭 갈 장소는 최대 8곳이에요. 기존 장소 조건을 뺀 뒤 선택해 주세요.'
+    return
+  }
+  const revision = conditions.value.revision
+  await edit({ places: [...conditions.value.places.map(placeInput), { query: place.query, day_index: null, meal: null }] })
+  if (conditions.value.revision > revision) await makeDraft()
+}
+
 async function excludeRecommendation(query) {
   if (!placeIssues.value.some(row => row.query === query && row.origin === 'recommendation')) return
   excludedRecommendations.value = [...new Set([...excludedRecommendations.value, query])]
@@ -378,8 +390,9 @@ watch(() => props.trip.id, load, { immediate: true })
                       </select>
                     </label>
                     <label class="consult-check"><input type="checkbox" :checked="conditions.walk_less" :disabled="locked" @change="edit({ walk_less: $event.target.checked })"> 걷는 거리를 줄여요</label>
+                    <label class="consult-check"><input type="checkbox" :checked="conditions.allow_similar_places" :disabled="locked" @change="edit({ allow_similar_places: $event.target.checked })"> 같은 유형의 장소도 여러 곳 가고 싶어요</label>
                     <fieldset v-for="(place, index) in conditions.places" :key="`${place.query}-${index}`" class="consult-place">
-                      <legend>{{ place.name || place.query }}</legend>
+                      <legend>꼭 갈 장소 · {{ place.name || place.query }}</legend>
                       <label>일차
                         <select class="form-select form-select-sm" :value="place.day_index ?? ''" :disabled="locked" @change="changePlace(index, { day_index: $event.target.value ? Number($event.target.value) : null })">
                           <option value="">정하지 않음</option><option v-for="day in dayOptions" :key="day" :value="day">{{ day }}일차</option>
@@ -439,7 +452,8 @@ watch(() => props.trip.id, load, { immediate: true })
 
         <p v-if="arranging" class="small text-secondary consult-lead">AI 없이 지금 저장된 일정을 바로 고쳐요. 저장하면 여행 일정에 바로 반영돼요.</p>
         <p v-else-if="approved" class="small text-secondary consult-lead">여행 일정에 저장했어요. 변경 내용은 <RouterLink :to="{ name: 'trip-proposals', params: { id: trip.id } }">변경 이력</RouterLink>에서 확인할 수 있어요.</p>
-        <p v-else class="small text-secondary consult-lead">같은 상담에서 추천한 장소를 중복 없이 모아 초안을 만들어요. 승인 전에 시간 겹침과 이동시간을 확인해 주세요.</p>
+        <p v-else class="small text-secondary consult-lead">꼭 갈 장소를 먼저 넣고, AI 추천은 같은 유형이 하루에 반복되지 않게 골라요. 남은 장소는 다른 추천 후보로 보관해요.</p>
+        <p v-if="trip.trip_type === 'INTERNATIONAL' && candidate && !approved" class="small text-secondary">초안을 반영하면 첫날 출국·마지막 날 입국 준비 일정도 추가해요. 이미 등록된 항공 일정은 유지하며 항공편과 시각은 직접 정해 주세요.</p>
         <p v-if="earlier && !operation" class="small consult-lead" role="status">
           {{ proposal ? '직전에 만든 초안이 남아 있어요.' : '조건을 바꿔서 이전 초안을 닫았어요.' }}
           <button type="button" class="btn btn-link btn-sm p-0 align-baseline" :disabled="locked" @click="swapEarlier">{{ proposal ? '이전 초안과 바꿔 보기' : '이전 초안 다시 보기' }}</button>
@@ -453,6 +467,16 @@ watch(() => props.trip.id, load, { immediate: true })
         <ul v-if="placeNotes.length" class="small text-secondary ps-3 mb-2" role="status">
           <li v-for="note in placeNotes" :key="note">{{ note }}</li>
         </ul>
+        <details v-if="proposal && alternatives.length" class="mb-3">
+          <summary>다른 추천 후보 ({{ alternatives.length }}곳)</summary>
+          <p class="small text-secondary mt-2">원하는 장소를 꼭 갈 장소로 고르면 우선 반영해 초안을 다시 만들어요.</p>
+          <ul class="ps-3">
+            <li v-for="place in alternatives" :key="place.query" class="mb-2">
+              <span>{{ place.query }} <small class="text-secondary">{{ place.type_label }}</small></span>
+              <button type="button" class="btn btn-sm btn-guide-outline ms-2" :disabled="locked" @click="prioritizeCandidate(place)">꼭 갈 장소로 선택</button>
+            </li>
+          </ul>
+        </details>
         <div v-if="selectable.length > 1 && candidate" class="consult-options" role="group" aria-label="초안 후보">
           <button v-for="(row, index) in selectable" :key="row.key" type="button" :class="{ selected: chosen === row.key }" :aria-pressed="chosen === row.key" :disabled="locked" @click="chosen = row.key">안 {{ index + 1 }}</button>
         </div>

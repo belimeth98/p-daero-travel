@@ -12,6 +12,7 @@ from integrations.policies import DataUse
 from transport.segments import invalidate_segments
 
 from .models import Itinerary, TripCity
+from .journey_boundaries import journey_boundary
 from .scheduling import TIMING_FIELDS, day_date, default_end_time, resolve_times
 from .serializers import enabled_cities
 from .versioning import MAX_VERSION, OwnedTripView, change_plan, expected_version
@@ -27,6 +28,7 @@ class ItinerarySerializer(serializers.ModelSerializer):
     )
     google_place_id = serializers.CharField(read_only=True, allow_null=True)
     flight_id = serializers.IntegerField(source="flight.pk", read_only=True, allow_null=True)
+    journey_boundary = serializers.SerializerMethodField()
     title = serializers.CharField(max_length=200, required=False)
     end_day_index = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
     start_timezone = serializers.CharField(max_length=64, required=False)
@@ -46,11 +48,14 @@ class ItinerarySerializer(serializers.ModelSerializer):
             "end_day_index", "sort_order",
             "start_date", "end_date", "local_start_time", "local_end_time", "start_timezone", "end_timezone",
             "start_utc_offset_minutes", "end_utc_offset_minutes", "start_at", "end_at", "is_fixed", "status",
-            "private_note", "confirm",
+            "private_note", "confirm", "journey_boundary",
         ]
 
     def get_start_date(self, item):
         return day_date(item.trip, item.day_index)
+
+    def get_journey_boundary(self, item):
+        return journey_boundary(item)
 
     def get_end_date(self, item):
         return day_date(item.trip, item.end_day_index)
