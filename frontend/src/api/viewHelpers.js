@@ -22,6 +22,14 @@ export function amount(value, currency = 'KRW') {
     maximumFractionDigits: 4,
   }).format(value)
 }
+export const expenseCategories = {
+  TRANSPORT: '교통비',
+  LODGING: '숙박',
+  FOOD: '식비',
+  ACTIVITY: '관광·체험',
+  SHOPPING: '쇼핑',
+  OTHER: '기타',
+}
 
 export async function allRows(endpoint, { params = {}, signal, validatePage } = {}) {
   const result = []

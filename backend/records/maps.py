@@ -10,7 +10,7 @@ from destinations.catalog import catalog_queryset
 from integrations.adapters.overseas.places import COUNTRIES
 from integrations.adapters.overseas.routes import GoogleRoutesAdapter, ROUTES_POLICY
 from integrations.policies import DataUse
-from transport.segments import active_itineraries
+from transport.segments import active_itineraries, mode_allowed
 from trips.itineraries import DayFilterSerializer
 from trips.models import Itinerary
 from .views import PrivateView
@@ -96,7 +96,7 @@ class MapRoute(PrivateView):
         if not pair:
             raise serializers.ValidationError("현재 일정에서 연속된 두 해외 관광지를 선택해 주세요.")
         mode = Mode(args["mode"])
-        if trip.allowed_modes and mode.value not in trip.allowed_modes:
+        if not mode_allowed(mode.value, trip.allowed_modes):
             raise serializers.ValidationError("여행에서 허용한 이동 수단을 선택해 주세요.")
         key = os.environ.get("GOOGLE_MAPS_SERVER_KEY", "").strip()
         if not key or not ROUTES_POLICY.allows("geometry", DataUse.DISPLAY):

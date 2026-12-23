@@ -1,7 +1,8 @@
 from django.urls import path
 
-from .serializers import VisitSerializer
-from .views import RecordDetail, RecordList
+from .serializers import ExpenseSerializer, VisitSerializer
+from .views import ExpenseSummary, RecordDetail, RecordList
+from .rates import RateView
 from .maps import MapRoute, TripMap
 from . import checklist
 from .analysis import TravelAnalysis, TripAnalysis
@@ -16,8 +17,12 @@ urlpatterns = [
     path("trips/<int:tid>/checklist/bulk-add/", checklist.BulkAdd.as_view()),
     path("trips/<int:tid>/map/", TripMap.as_view()),
     path("trips/<int:tid>/map/route/", MapRoute.as_view()),
+    path("exchange-rates/", RateView.as_view()),
+    path("trips/<int:tid>/expense-summary/", ExpenseSummary.as_view()),
 ]
-urlpatterns += [
-    path("trips/<int:tid>/visits/", RecordList.as_view(), name="visits-list"),
-    path("trips/<int:tid>/visits/<int:pk>/", RecordDetail.as_view(), name="visits-detail"),
-]
+for slug, serializer in (("expenses", ExpenseSerializer), ("visits", VisitSerializer)):
+    root = f"trips/<int:tid>/{slug}/"
+    urlpatterns += [
+        path(root, RecordList.as_view(serializer_class=serializer), name=slug + "-list"),
+        path(root + "<int:pk>/", RecordDetail.as_view(serializer_class=serializer), name=slug + "-detail"),
+    ]

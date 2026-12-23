@@ -185,11 +185,14 @@ class ItineraryDetailView(ItineraryView):
             serializer = self.get_serializer(item, data=request.data, partial=True, context={"trip": trip})
             serializer.is_valid(raise_exception=True)
             route_fields = {*TIMING_FIELDS, "city", "trip_city", "destination", "kind", "is_fixed", "status", "sort_order"}
-            changes_route = any(getattr(item, field) != value
-                                for field, value in serializer.validated_data.items() if field in route_fields)
+            changed = {field for field, value in serializer.validated_data.items()
+                       if field in route_fields and getattr(item, field) != value}
+            # Marking a stop visited (or undoing it) does not unspend the fare paid to get there.
+            visit_only = changed == {"status"} and {item.status, serializer.validated_data["status"]} <= {
+                Itinerary.Status.PLANNED, Itinerary.Status.VISITED}
             serializer.save()
-            if changes_route:
-                invalidate_segments(trip, itinerary_id=item.pk)
+            if changed:
+                invalidate_segments(trip, itinerary_id=item.pk, keep_fares=visit_only)
                 trip.routes_need_recalculation = True
                 trip.save(update_fields=["routes_need_recalculation"])
             return self.respond_to_change(serializer, trip)

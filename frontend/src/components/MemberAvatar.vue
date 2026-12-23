@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
-import defaultAvatar from '../assets/default-avatar.svg'
+import defaultAvatar from '../assets/default-avatar.webp'
 
-const props = defineProps({ src: { type: String, default: null } })
+const props = defineProps({ src: { type: String, default: null }, size: { type: Number, default: 44 } })
 const failedSource = ref(null)
 const imageSource = computed(() => props.src && props.src !== failedSource.value ? props.src : defaultAvatar)
 function fallback(event) {
@@ -13,9 +13,9 @@ function fallback(event) {
 
 <template>
   <img :key="imageSource" :src="imageSource" class="member-avatar" alt="" aria-hidden="true"
-    width="44" height="44" loading="lazy" decoding="async" @error="fallback" />
+    :width="size" :height="size" :style="{ width: `${size}px`, height: `${size}px`, flexBasis: `${size}px` }" loading="lazy" decoding="async" @error="fallback" />
 </template>
 
 <style scoped>
-.member-avatar { width:44px; height:44px; flex:0 0 44px; border-radius:50%; object-fit:cover; background:#eef2e8 }
+.member-avatar { flex-grow:0; flex-shrink:0; border-radius:50%; object-fit:cover }
 </style>

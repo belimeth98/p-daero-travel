@@ -16,6 +16,7 @@ from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from common.exceptions import error_payload
@@ -26,9 +27,12 @@ from .serializers import (
     DeactivationSerializer,
     LoginSerializer,
     MyAccountSerializer,
+    NicknameCheckSerializer,
     PasswordChangeSerializer,
     SignupSerializer,
     TravelProfileSerializer,
+    UsernameCheckSerializer,
+    ensure_nickname_free,
 )
 
 
@@ -63,6 +67,46 @@ class SignupView(APIView):
         user = serializer.save()
         login(request._request, user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class NicknameCheckThrottle(AnonRateThrottle):
+    scope = "nickname-check"
+    rate = "30/min"
+
+
+@method_decorator(never_cache, name="dispatch")
+class NicknameCheckView(APIView):
+    """Lets the signup and account forms ask before submitting. Saving checks again."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [NicknameCheckThrottle]
+
+    def get(self, request):
+        serializer = NicknameCheckSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        try:
+            # A signed-in member may change only the letter case of their own nickname.
+            user = request.user if request.user.is_authenticated else None
+            ensure_nickname_free(serializer.validated_data["nickname"], user)
+        except ValidationError:
+            return Response({"available": False})
+        return Response({"available": True})
+
+
+class UsernameCheckThrottle(AnonRateThrottle):
+    scope = "username-check"
+    rate = "30/min"
+
+
+@method_decorator(never_cache, name="dispatch")
+class UsernameCheckView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [UsernameCheckThrottle]
+
+    def get(self, request):
+        serializer = UsernameCheckSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        return Response({"available": serializer.available})
 
 
 @method_decorator([never_cache, sensitive_post_parameters("password"), csrf_protect], name="dispatch")
@@ -194,6 +238,22 @@ class AvatarView(APIView):
         except FileNotFoundError:
             raise NotFound() from None
         return FileResponse(file, content_type="image/png")
+
+    def delete(self, request):
+        user = request.user
+        previous_name = user.avatar.name
+        if previous_name:
+            with transaction.atomic():
+                updated = User.objects.filter(
+                    pk=user.pk, is_active=True, avatar=previous_name,
+                ).update(avatar="")
+                if updated:
+                    transaction.on_commit(partial(user.avatar.storage.delete, previous_name), robust=True)
+            if not updated:
+                return Response(error_payload(status.HTTP_409_CONFLICT), status=status.HTTP_409_CONFLICT)
+            user.avatar = ""
+
+        return Response(MyAccountSerializer(user).data)
 
     def put(self, request):
         serializer = AvatarUploadSerializer(data=request.data)

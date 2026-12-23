@@ -1,10 +1,16 @@
+from decimal import Decimal
+
 from django.db import transaction
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.utils.functional import cached_property
 from rest_framework import generics, serializers
+from rest_framework.response import Response
 
-from trips.versioning import OwnedTripView
-from .serializers import VisitSerializer
+from common.enums import SegmentStatus
+from transport.segments import active_pairs, effective_status, trip_segments
+from trips.versioning import OwnedTripView, change_plan, expected_version
+from .serializers import ExpenseSerializer, VisitSerializer
 
 
 class PrivateView(OwnedTripView):
@@ -14,13 +20,7 @@ class PrivateView(OwnedTripView):
         return response
 
 
-class Period(serializers.Serializer):
-    start_date = serializers.DateField(required=False)
-    end_date = serializers.DateField(required=False)
-
-
 class Records(PrivateView):
-    serializer_class = VisitSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     @cached_property
@@ -37,7 +37,14 @@ class Records(PrivateView):
         serializer.save(trip=self.trip)
 
     def write(self, action, request, *args, **kwargs):
-        with transaction.atomic():
+        if self.serializer_class is ExpenseSerializer:
+            supplied = ("If-Match" in request.headers if request.method == "DELETE"
+                        else isinstance(request.data, dict) and "expected_plan_version" in request.data)
+            version = expected_version(request) if supplied else self.trip.plan_version
+            context = change_plan(self.trip, version)
+        else:
+            context = transaction.atomic()
+        with context:
             response = action(request, *args, **kwargs)
             if response.data is not None:
                 response.data["plan_version"] = self.trip.plan_version
@@ -46,7 +53,10 @@ class Records(PrivateView):
 
 class RecordList(Records, generics.ListCreateAPIView):
     def get_queryset(self):
-        return super().get_queryset().select_related("city")
+        query = super().get_queryset()
+        if self.serializer_class is VisitSerializer:
+            return query.select_related("city")
+        return expense_period(query, self.request.query_params)[0]
 
     def post(self, request, *args, **kwargs):
         return self.write(super().post, request, *args, **kwargs)
@@ -58,3 +68,57 @@ class RecordDetail(Records, generics.RetrieveUpdateDestroyAPIView):
 
     def delete(self, request, *args, **kwargs):
         return self.write(super().delete, request, *args, **kwargs)
+
+
+class Period(serializers.Serializer):
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+
+
+def expense_period(items, params):
+    period = Period(data=params)
+    period.is_valid(raise_exception=True)
+    dates = period.validated_data
+    if start := dates.get("start_date"):
+        items = items.filter(spent_on__gte=start)
+    if end := dates.get("end_date"):
+        if start and start > end:
+            raise serializers.ValidationError({"end_date": "종료일이 시작일보다 빠릅니다."})
+        items = items.filter(spent_on__lte=end)
+    return items, dates
+
+
+def transport_estimate(trip):
+    """Only fares the traveller typed in; a fare saved for another party size or currency counts as unknown."""
+    pairs = active_pairs(trip)
+    now = timezone.now()
+    known = [segment.amount for segment in trip_segments(trip)
+             if (segment.from_itinerary_id, segment.to_itinerary_id) in pairs
+             and effective_status(segment, now) != SegmentStatus.STALE
+             and segment.provider == "MANUAL" and segment.amount is not None
+             and segment.currency_id == trip.base_currency_id and segment.party_size_snapshot == trip.party_size]
+    return {
+        "estimated_total": str(sum(known)) if known else None,
+        "estimated_unknown_count": len(pairs) - len(known),
+    }
+
+
+class ExpenseSummary(PrivateView):
+    @transaction.atomic
+    def get(self, request, tid):
+        trip = self.get_trip()
+        items, dates = expense_period(trip.expenses.all(), request.query_params)
+        total, missing = Decimal("0.0000"), []
+        for pk, value, base in items.values_list("id", "converted_amount", "base_currency_id"):
+            if value is None or base != trip.base_currency_id:
+                missing.append(pk)
+            else:
+                total += value
+        return Response({
+            "plan_version": trip.plan_version, "base_currency_code": trip.base_currency_id,
+            "budget": str(trip.budget) if trip.budget is not None else None,
+            **transport_estimate(trip),
+            "estimated_scope": "TRIP_TRANSPORT", "actual_total": str(total),
+            "unconverted_items": missing, "is_partial": bool(missing),
+            "remaining": str(trip.budget - total) if not missing and trip.budget is not None and not dates else None,
+        })

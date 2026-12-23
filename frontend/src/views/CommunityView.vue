@@ -142,7 +142,7 @@ watch(() => route.fullPath, load, { immediate: true })
             >{{ item.author_nickname }} ·
               {{ dateLabel(item.published_at || item.created_at) }}</small
           >
-          <span v-if="courses" class="count">{{ item.duration_days }}일 코스</span>
+          <span v-if="courses" class="count">장소 {{ item.place_count }}곳 · {{ item.duration_days }}일 코스</span>
           <span v-else class="count"><AppIcon name="heart" :size="16" aria-label="좋아요" />
             {{ item.like_count }} · 댓글 {{ item.comment_count }}</span>
         </RouterLink>

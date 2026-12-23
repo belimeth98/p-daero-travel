@@ -5,6 +5,14 @@ export async function signup(details) {
   return api.post('auth/signup/', details)
 }
 
+export function checkUsername(username) {
+  return api.get('auth/username-check/', { params: { username } })
+}
+
+export function checkNickname(nickname) {
+  return api.get('auth/nickname-check/', { params: { nickname } })
+}
+
 export async function login(credentials) {
   await initializeCsrf()
   return api.post('auth/login/', credentials)
@@ -29,6 +37,11 @@ export async function updateMyAvatar(file) {
   form.append('avatar', file)
   await initializeCsrf()
   return api.put('accounts/me/avatar/', form)
+}
+
+export async function deleteMyAvatar() {
+  await initializeCsrf()
+  return api.delete('accounts/me/avatar/')
 }
 
 export function getTravelProfile() {

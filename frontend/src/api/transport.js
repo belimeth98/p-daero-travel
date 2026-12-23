@@ -1,6 +1,10 @@
 export const modeLabels = {
-  TRANSIT: '대중교통', CAR: '자동차', TAXI: '택시', WALK: '도보', RAIL: '철도', BUS: '버스',
-  SUBWAY: '지하철', TRAM: '트램', FLIGHT: '항공', OTHER: '기타',
+  TRANSIT: '대중교통', CAR: '자동차', TAXI: '택시', WALK: '도보', FLIGHT: '항공', OTHER: '기타',
+}
+
+// Rail, bus, subway and tram are offered as one choice. Older saved values still carry their own codes.
+export function unifiedMode(mode) {
+  return ['RAIL', 'BUS', 'SUBWAY', 'TRAM'].includes(mode) ? 'TRANSIT' : mode
 }
 
 // Routes saved before manual entry may carry a service type.
@@ -19,5 +23,5 @@ export function transportDistance(meters) {
 }
 
 export function transportMode(segment) {
-  return serviceLabels[segment.transport_service_type] ?? modeLabels[segment.mode] ?? '기타 교통편'
+  return serviceLabels[segment.transport_service_type] ?? modeLabels[unifiedMode(segment.mode)] ?? '기타 교통편'
 }

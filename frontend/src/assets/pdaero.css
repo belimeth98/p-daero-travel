@@ -800,6 +800,19 @@ svg {
   width: 80px;
   text-align: center;
 }
+.budget-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.budget-options button {
+  border: 0;
+  border-radius: 20px;
+  background: var(--secondary-tint);
+  padding: 6px 12px;
+  font-size: 13px;
+}
 .trip-detail-grid {
   display: grid;
   grid-template-columns: 240px minmax(0, 1.1fr) minmax(0, 1fr);
@@ -871,6 +884,12 @@ svg {
 .stat-card strong {
   font-size: 25px;
 }
+.budget-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin-bottom: 22px;
+}
 .chart-empty {
   display: flex;
   min-height: 175px;
@@ -878,6 +897,15 @@ svg {
   justify-content: center;
   gap: 20px;
   color: var(--muted);
+}
+.expense-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  gap: 22px;
+}
+.expense-form {
+  display: grid;
+  gap: 14px;
 }
 .table {
   --bs-table-bg: var(--white);
@@ -1136,6 +1164,10 @@ summary:focus-visible {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .budget-charts,
+  .expense-bottom {
+    grid-template-columns: 1fr;
+  }
   .page-heading {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -1355,6 +1387,22 @@ summary:focus-visible {
 .empty-donut strong {
   font-size: 16px;
 }
+.budget-progress {
+  padding: 24px 0 10px;
+}
+.budget-track {
+  height: 25px;
+  border-radius: 20px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.budget-track span {
+  height: 100%;
+  display: block;
+  background: var(--secondary);
+  border-radius: 20px;
+}
+
 /* Compatibility with the existing account screens. */
 :root {
   --pdaero-primary: var(--primary);

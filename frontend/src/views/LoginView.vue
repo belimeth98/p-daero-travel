@@ -111,6 +111,9 @@ async function submitLogin() {
         P대로
       </RouterLink>
       <h1 id="login-title">로그인</h1>
+      <p v-if="route.query.session_check === 'expired' && !auth.account" class="alert alert-warning" role="alert">
+        로그인 시간이 만료됐어요. 다시 로그인해 주세요.
+      </p>
       <p v-if="route.query.session_check === 'failed'" class="alert alert-warning" role="alert">
         로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.
       </p>

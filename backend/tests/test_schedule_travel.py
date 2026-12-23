@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock, patch
 
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -23,6 +24,8 @@ NOW = datetime(2027, 1, 4, tzinfo=UTC)
 START = datetime(2027, 1, 5, tzinfo=UTC)
 
 
+# These tests move the clock by days after logging in; login expiry is tested in test_session_expiry.
+@override_settings(SESSION_COOKIE_AGE=60 * 60 * 24 * 365)
 class ScheduleTravelTests(TripApiTestCase):
     def setUp(self):
         super().setUp()
