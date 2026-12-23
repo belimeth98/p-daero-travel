@@ -195,7 +195,7 @@ export function consultPreview(proposal) {
 
 const checkLabels = {
   alternative: '같은 유형 반복이나 남은 시간을 고려해 다른 추천 후보로 남겼어요',
-  copied: '상담에 나온 이름 그대로 초안에 담았어요. 위치·운영시간은 미확인이에요',
+  copied: '상담에 나온 이름 그대로 초안에 담았어요. 지도에 연결되지 않은 곳은 위치가, 모든 곳은 운영시간이 미확인이에요',
   deferred: '이번 초안의 여행 기간·장소 수에 맞춰 일부 장소는 다음 조정으로 남겼어요',
   added: '카카오맵에서 확인해 초안에 넣었어요',
   exists: '이미 일정에 있어서 다시 넣지 않았어요',

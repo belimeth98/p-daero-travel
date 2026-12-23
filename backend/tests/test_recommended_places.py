@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from assistant.consult import add_recommendations, recommended_names
+from assistant.consult import add_recommendations, link_kakao_places, recommended_names
 from assistant.models import ChatMessage, ChatSession
 from assistant.proposal_schema import Constraints, ManualPlace
 from destinations.models import Destination
@@ -89,3 +89,28 @@ class RecommendedPlaceTests(ProposalApiTestCase):
         self.assertEqual(len(constraints.manual_places) + len(constraints.required_destination_ids), 12)
         self.assertEqual(checks[0]['status'], 'copied')
         self.assertTrue(all(check['status'] == 'deferred' for check in checks[1:]))
+
+    def link(self, answers, *names, **fields):
+        constraints = Constraints(manual_places=[ManualPlace(name=name, city_id=self.seoul.pk, **fields)
+                                                 for name in names])
+        checks = [{'query': name, 'status': 'copied'} for name in names]
+        with patch('assistant.consult.kakao_confirms', side_effect=lambda city, name: answers[name]) as kakao:
+            link_kakao_places(Trip.objects.get(pk=self.tid), constraints, checks)
+        return constraints.manual_places, kakao
+
+    def test_copied_names_are_linked_only_when_one_kakao_place_is_certain(self):
+        places, _ = self.link({'합성 카페': '101', '합성 거리': True, '없는곳': False}, '합성 카페', '합성 거리', '없는곳')
+        self.assertEqual([place.name for place in places], ['합성 카페', '합성 거리', '없는곳'])
+        self.assertEqual([place.kakao_place_id for place in places], ['101', None, None])
+
+    def test_a_kakao_place_already_scheduled_or_linked_is_not_linked_twice(self):
+        item = self.itinerary(title='저장한 곳', sort_order=1)
+        type(item).objects.filter(pk=item.pk).update(kakao_place_id='101')
+        places, _ = self.link({'합성 카페': '101', '합성 식당': '102', '합성 식당 본점': '102'},
+                              '합성 카페', '합성 식당', '합성 식당 본점')
+        self.assertEqual([place.kakao_place_id for place in places], [None, '102', None])
+
+    def test_a_failed_lookup_keeps_every_name_and_stops_asking(self):
+        places, kakao = self.link({'합성 카페': None, '합성 식당': '102'}, '합성 카페', '합성 식당')
+        self.assertEqual([place.kakao_place_id for place in places], [None, None])
+        self.assertEqual(kakao.call_count, 1)

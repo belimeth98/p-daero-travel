@@ -615,6 +615,32 @@ def copy_chat_place(trip, constraints, name, *, day_index=None, meal=None):
                                  if len(cities) > 1 and len(named) != 1 else {})}
 
 
+def link_kakao_places(trip, constraints, checks):
+    """Add a Kakao place ID to copied names that are certain. Names stay in the draft either way."""
+    copied = {place_key(check['query']) for check in checks if check['status'] == 'copied'}
+    cities = [visit.city for visit in trip.cities.select_related('city', 'city__country').order_by('visit_order')
+              if visit.city.country_id == 'KR' and visit.city.is_enabled and visit.city.country.is_enabled]
+    used = set(trip.itineraries.exclude(status='CANCELLED').exclude(kakao_place_id=None)
+               .values_list('kakao_place_id', flat=True))
+    used.update(place.kakao_place_id for place in constraints.manual_places if place.kakao_place_id)
+    for place in constraints.manual_places:
+        if place_key(place.name) not in copied or place.google_place_id or place.kakao_place_id:
+            continue
+        named = [city for city in cities if any(place_key(place.name).startswith(alias) for alias in city_aliases(city))]
+        found = []
+        for city in named if len(named) == 1 else cities:
+            confirmed = kakao_confirms(city, place.name)
+            if confirmed is None:
+                return  # Lookup is unavailable; do not make the draft wait for every remaining name.
+            if confirmed:
+                found.append((city, confirmed))
+        # The same name in two trip cities, or two places with that name, is left for the user to pick.
+        if len(found) == 1 and isinstance(found[0][1], str) and found[0][1] not in used:
+            city, place.kakao_place_id = found[0]
+            place.city_id = city.pk
+            used.add(place.kakao_place_id)
+
+
 def check_unresolved(trip, constraints, places, *, resolver=None, origin='requested', copy_names=()):
     """Resolve named places without persisting provider response content."""
     resolver = resolver or OverseasResolver()
@@ -814,6 +840,8 @@ class DraftView(ConsultView):
         hard_names = {place_key(place.name) for place in constraints.manual_places}
         checks.extend(add_recommendations(trip, session, constraints, resolver=resolver, skip=data['skip_recommended_places'],
                                          verify=verify_names, allow_similar=conditions.allow_similar_places))
+        if not verify_names:
+            link_kakao_places(trip, constraints, checks)
         recommendation_types = {('D', place.pk): place_kind(place.name, place.category_code)
                                 for place in available_places(trip).filter(pk__in=set(constraints.required_destination_ids) - hard_ids)}
         recommendation_types.update({('M', place_key(place.name)): place_kind(place.name)

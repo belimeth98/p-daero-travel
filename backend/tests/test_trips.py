@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -24,6 +27,10 @@ class TripApiTestCase(APITestCase):
 
     def setUp(self):
         self.client.force_login(self.user)
+        # backend/.env may hold a real key; tests that need the lookup stub it themselves.
+        env = patch.dict(os.environ, {"KAKAO_REST_API_KEY": ""})
+        env.start()
+        self.addCleanup(env.stop)
 
     def trip_payload(self, **overrides):
         return {
