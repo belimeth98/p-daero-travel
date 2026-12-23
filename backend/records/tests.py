@@ -173,6 +173,31 @@ class RecordsTests(APITestCase):
         self.assertEqual(self.client.post(url, body, format="json").status_code, 404)
         self.assertEqual(lookup.call_count, 1)
 
+    @patch.dict(os.environ, {"GOOGLE_MAPS_SERVER_KEY": "synthetic"})
+    @patch("integrations.adapters.domestic.common.JsonClient.request")
+    def test_saved_google_places_are_located_only_when_the_map_opens(self, lookup):
+        city = City.objects.create(country_id="JP", city_key="jp-saved", name_ko="합성", timezone="Asia/Tokyo")
+        stops = [Itinerary.objects.create(city=city, trip=self.trip, title="개인 일정", google_place_id=f"synthetic-{i}",
+                 day_index=1, end_day_index=1, sort_order=i, start_timezone=city.timezone,
+                 end_timezone=city.timezone) for i in [2, 3]]
+        lookup.side_effect = lambda url, **kwargs: {
+            "id": url.rsplit("/", 1)[1], "displayName": {"text": "합성 장소"},
+            "location": {"latitude": 35, "longitude": 139},
+            "addressComponents": [{"types": ["country"], "shortText": "JP"}]}
+        url = self.root + "map/"
+        self.assertEqual(self.client.get(url).data["stops"], [])
+        lookup.assert_not_called()
+        data = self.client.get(url, {"places": 1}).data
+        self.assertEqual([p["id"] for p in data["stops"]], [s.pk for s in stops])
+        self.assertEqual(data["connections"], [{"from_id": stops[0].pk, "to_id": stops[1].pk}])
+        self.assertEqual(data["unresolved"], 0)
+        self.assertNotIn("개인 일정", str(data))
+        self.assertEqual(Itinerary.objects.filter(pk__in=[s.pk for s in stops], destination=None).count(), 2)
+        lookup.side_effect = None
+        lookup.return_value = {"error": {}}
+        data = self.client.get(url, {"places": 1}).data
+        self.assertEqual((data["stops"], data["unresolved"]), ([], 2))
+
     def test_map_only_public_overseas_centers(self):
         url = self.root + "map/"
         city = City.objects.create(country_id="JP", city_key="test-jp", name_ko="합성 도시",

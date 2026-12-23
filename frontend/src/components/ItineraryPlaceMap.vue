@@ -32,7 +32,6 @@ const confirmationNeeded = ref(false)
 const showLocationNotice = ref(false)
 const selectedCandidate = ref(null)
 const source = ref('DB')
-const matchedById = ref(false)
 const savedPlaceLink = computed(() => kakaoPlaceIdLink(props.kakaoPlaceId))
 const position = computed(() => {
   const lat = place.value?.latitude
@@ -64,7 +63,7 @@ const notice = computed(() => (status.value === 'notfound' && savedPlaceLink.val
   missing: '이 관광지는 등록된 좌표가 없어 지도에 표시할 수 없어요.',
   unconfigured: '지도를 표시할 수 없어요. 아래 링크에서 위치를 확인해 주세요.',
   error: '위치 정보를 불러오지 못했어요. 다시 시도해 주세요.',
-  notfound: '이름으로 찾은 위치가 없어요. 장소명과 방문 도시를 확인해 주세요.',
+  notfound: '지도에 표시할 위치가 없어요. 아래 링크에서 검색해 주세요.',
   conflict: '일정이 변경됐어요. 최신 일정을 불러온 후 다시 확인해 주세요.',
 }[status.value] || mapError.value))
 
@@ -152,7 +151,6 @@ async function refresh() {
   showLocationNotice.value = false
   selectedCandidate.value = null
   source.value = 'DB'
-  matchedById.value = false
   mapError.value = ''
   mapBusy.value = false
   if (props.destinationId == null && (!props.tripId || !props.itineraryId)) {
@@ -167,7 +165,6 @@ async function refresh() {
     const { data } = await api.get(url, { signal: request.signal })
     if (ticket !== revision) return
     source.value = data.source || 'DB'
-    matchedById.value = data.matched_by === 'PLACE_ID'
     if (props.destinationId != null) {
       place.value = data
     } else {
@@ -230,7 +227,6 @@ onBeforeUnmount(() => {
       <button v-for="(candidate, index) in candidates" :key="index" type="button"
         class="map-choice" :aria-pressed="selectedCandidate === index" @click="choosePlace(index)">
         <strong>{{ candidate.name }}</strong><small>{{ candidate.address || '주소 미제공' }}</small>
-        <small v-if="candidate.city_matches === false">방문 도시와 같은 지역인지 확인해 주세요.</small>
       </button>
     </details>
     <div class="map-frame" :aria-busy="status === 'loading' || mapBusy">
@@ -252,21 +248,7 @@ onBeforeUnmount(() => {
       <span>{{ place.name }}</span>
       <a :href="mapLink" target="_blank" rel="noopener noreferrer">지도에서 크게 보기 ↗</a>
     </figcaption>
-    <p v-if="source === 'GOOGLE_PLACES'" class="map-source">
-      <span class="google-attribution" translate="no">Google Maps</span> · 이름으로 검색한 위치예요. 방문할 장소와 주소가 맞는지 확인해 주세요.
-    </p>
-    <p v-if="source === 'KAKAO_LOCAL' && !matchedById" class="map-source">
-      카카오맵 · 이름으로 검색한 위치예요. 방문할 장소와 주소가 맞는지 확인해 주세요.
-    </p>
     <p v-if="mapLink && place.address" class="map-source">{{ place.address }}</p>
-    <ul v-if="source === 'GOOGLE_PLACES' && (place?.attributions?.length || confirmationNeeded)" class="map-credits">
-      <template v-for="(candidate, index) in (confirmationNeeded ? candidates : [place])" :key="index">
-        <li v-for="(credit, number) in candidate.attributions || []" :key="`${index}-${number}`">
-          <a v-if="credit.provider_uri" :href="credit.provider_uri" target="_blank" rel="noopener noreferrer">{{ credit.provider }}</a>
-          <span v-else>{{ credit.provider }}</span>
-        </li>
-      </template>
-    </ul>
     <p v-if="mapLink && place.attribution" class="map-source">
       장소 정보:
       <a v-if="place.source_url" :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ place.attribution }}</a>

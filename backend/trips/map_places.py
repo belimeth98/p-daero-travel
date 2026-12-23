@@ -1,4 +1,4 @@
-"""Resolve saved domestic itinerary names for a request-only Kakao map display."""
+"""Resolve a saved domestic itinerary to a catalog or Kakao place for a request-only map display."""
 import os
 import re
 
@@ -72,7 +72,8 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
         if matches:
             rows = [public_place(place) for place in matches]
             return Response({"source": "DB", "results": rows, "auto_select": 0 if len(rows) == 1 else None})
-        if item.destination_id or item.google_place_id:
+        # A name alone never picks a place: it may not be on the map at all.
+        if item.destination_id or item.google_place_id or not item.kakao_place_id:
             return Response(empty)
 
         query = f"{city.name_ko} {redact_private_text(item.title.strip())}"
@@ -83,8 +84,7 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
         before = (trip.plan_version, item.title, item.city_id, item.destination_id, item.google_place_id,
                   item.kakao_place_id, item.status)
         # Kakao has no lookup by ID, so search by name and keep only the saved place.
-        size = 15 if item.kakao_place_id else 5
-        result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(query, size=size))
+        result = KakaoLocalAdapter(os.environ.get("KAKAO_REST_API_KEY")).fetch(LocalSearchQuery(query, size=15))
         latest_trip = self.get_trip()
         latest = get_object_or_404(latest_trip.itineraries, pk=pk)
         if before != (latest_trip.plan_version, latest.title, latest.city_id,
@@ -94,21 +94,15 @@ class ItineraryMapPlaceView(PrivateExternalPlaceView):
             return lookup_error(result)
         rows = []
         for location in result.data:
-            if location.coordinate is None or (item.kakao_place_id and location.external_id != item.kakao_place_id):
+            if location.coordinate is None or location.external_id != item.kakao_place_id:
                 continue
             url = f"https://place.map.kakao.com/{location.external_id}"
             rows.append({
                 "name": location.name, "address": location.address, "map_url": url, "attributions": [],
                 "latitude": location.coordinate.latitude, "longitude": location.coordinate.longitude,
                 "attribution": "카카오맵", "source_url": url,
-                "name_matches": name_key(location.name) == name_key(item.title),
-                "city_matches": city_matches(city, location),
             })
-        if item.kakao_place_id:
-            rows = rows[:1]
-        automatic = len(rows) == 1 and (bool(item.kakao_place_id)
-                                        or rows[0]["name_matches"] and rows[0]["city_matches"])
+        rows = rows[:1]
         return Response({"source": "KAKAO_LOCAL", "results": rows,
-                         "matched_by": "PLACE_ID" if item.kakao_place_id else "NAME",
-                         "auto_select": 0 if automatic else None,
+                         "auto_select": 0 if rows else None,
                          "fetched_at": result.fetched_at.isoformat()})

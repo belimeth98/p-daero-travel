@@ -490,3 +490,9 @@
 - `GET trips/{tid}/itineraries/{pk}/map-place/`: 국내 일정의 좌표를 Google Places 대신 Kakao Local로 조회한다. `source`는 `KAKAO_LOCAL`이며 좌표는 저장하지 않는다. 서버 키는 `KAKAO_REST_API_KEY`다.
 
 - 국내 일정에 저장한 Kakao 장소 ID가 있으면 `map-place`는 이름 검색 결과(최대 15건) 중 ID가 같은 곳만 돌려준다(`matched_by: PLACE_ID`). 없으면 빈 결과이며 화면은 `link/map/장소ID` 링크를 보여 준다. ID가 없는 일정은 기존대로다(`matched_by: NAME`).
+
+## 2026-12-23 · 장소 ID 기준 지도 표시
+
+- `map-place`: 저장한 Kakao 장소 ID가 없고 DB 관광지도 없으면 외부 검색 없이 `source: NONE`, 빈 결과를 돌려준다. 앞서 적은 이름 검색(`matched_by`)은 없앴다.
+- `GET trips/{tid}/map/?places=1`: 저장한 Google Place ID의 위치를 조회해 `stops`·`connections`에 포함한다(`attributions` 포함, 최대 30곳). `unresolved`는 위치를 못 받은 저장 장소 수다. `places`가 없으면 Google을 호출하지 않는다.
+- `POST map/route/`: 요청한 두 일정의 Place ID만 조회한다.

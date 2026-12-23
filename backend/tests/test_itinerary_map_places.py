@@ -20,6 +20,7 @@ class ItineraryMapPlaceTests(TripApiTestCase):
             trip_id=self.trip['id'], city=self.seoul, title='합성 해변', kind='VISIT',
             day_index=1, end_day_index=1, sort_order=1,
             start_timezone='Asia/Seoul', end_timezone='Asia/Seoul', private_note='비공개 일정 메모',
+            kakao_place_id='1001',
         )
         self.url = reverse('itinerary-map-place', args=[self.trip['id'], self.item.pk])
         self.enterContext(patch.dict('os.environ', {'KAKAO_REST_API_KEY': 'synthetic-map-key'}))
@@ -29,7 +30,7 @@ class ItineraryMapPlaceTests(TripApiTestCase):
     def place(self, name='합성해수욕장', address='서울 합성로 1', **extra):
         return {'id': '1001', 'place_name': name, 'address_name': address, 'x': '127.0', 'y': '37.5', **extra}
 
-    def test_saved_name_and_city_resolve_to_a_kakao_map_without_writing(self):
+    def test_saved_place_id_resolves_to_a_kakao_map_without_writing(self):
         before = Itinerary.objects.values().get(pk=self.item.pk)
         with patch('assistant.proposals.request_reply') as llm:
             response = self.client.get(self.url)
@@ -54,6 +55,7 @@ class ItineraryMapPlaceTests(TripApiTestCase):
         self.http.assert_not_called()
 
     def test_catalog_name_hit_uses_existing_coordinates_without_external_call(self):
+        self.item.kakao_place_id = None; self.item.save()
         place = Destination.objects.create(city=self.seoul, provider='TOURAPI', external_id='synthetic-db',
                                            name='합성해수욕장', latitude=37.51, longitude=127.01)
         result = self.client.get(self.url)
@@ -61,16 +63,6 @@ class ItineraryMapPlaceTests(TripApiTestCase):
         self.assertEqual(result.data['results'][0]['id'], place.pk)
         self.assertEqual(result.data['auto_select'], 0)
         self.http.assert_not_called()
-
-    def test_multiple_or_different_name_or_uncertain_city_require_selection(self):
-        for places in ([self.place(), self.place(id='1002')],
-                       [self.place(name='합성 해변 카페')], [self.place(address='부산 합성로 1')]):
-            with self.subTest(places=len(places)):
-                self.http.return_value = {'documents': places}
-                result = self.client.get(self.url)
-                self.assertEqual(result.status_code, 200)
-                self.assertIsNone(result.data['auto_select'])
-                self.assertTrue(result.data['results'])
 
     def test_results_outside_country_or_without_coordinates_are_not_map_candidates(self):
         # A malformed coordinate is an upstream response error, not a valid marker.
@@ -121,9 +113,15 @@ class ItineraryMapPlaceTests(TripApiTestCase):
                                    name='합성해변', latitude=37.51, longitude=127.01)
         self.http.return_value = {'documents': [self.place(), self.place(id='1002', name='합성 다른 이름')]}
         data = self.client.get(self.url).data
-        self.assertEqual((data['source'], data['matched_by'], data['auto_select']), ('KAKAO_LOCAL', 'PLACE_ID', 0))
+        self.assertEqual((data['source'], data['auto_select']), ('KAKAO_LOCAL', 0))
         self.assertEqual([row['map_url'] for row in data['results']], ['https://place.map.kakao.com/1002'])
         self.assertEqual(self.http.call_args.kwargs['params']['size'], 15)
+
+    def test_itinerary_without_place_id_or_catalog_match_never_searches_by_name(self):
+        self.item.kakao_place_id = None; self.item.save()
+        data = self.client.get(self.url).data
+        self.assertEqual((data['source'], data['results']), ('NONE', []))
+        self.http.assert_not_called()
 
     def test_missing_saved_kakao_place_id_never_shows_another_place(self):
         self.item.kakao_place_id = '9999'; self.item.save()
