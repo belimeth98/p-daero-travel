@@ -131,7 +131,7 @@ async function change(method, participation = false) {
           <label>목표 관광지 수<input v-model.number="form.target_count" class="form-control" type="number" min="1" required></label>
           <label>기준 시간대<input v-model.trim="form.timezone" list="timezones" class="form-control" maxlength="64" required></label>
           <datalist id="timezones">
-            <option v-for="zone in ['Asia/Seoul','Asia/Tokyo','Asia/Singapore','Asia/Taipei','Asia/Ho_Chi_Minh','America/New_York','Australia/Sydney','Europe/Rome','Europe/Zurich']" :key="zone" :value="zone"/>
+            <option v-for="zone in ['Asia/Seoul','Asia/Tokyo','Asia/Singapore','Asia/Taipei','Asia/Ho_Chi_Minh','America/New_York','America/Los_Angeles','Australia/Sydney','Europe/Rome','Europe/Zurich']" :key="zone" :value="zone"/>
           </datalist>
         </fieldset>
         <p class="small text-secondary">목표는 참여자에게 안내되며 달성 여부는 자동으로 판정하지 않아요.</p>
