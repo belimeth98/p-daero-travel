@@ -3,10 +3,10 @@ import { amount } from '../api/viewHelpers.js'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import KakaoMapFrame from './KakaoMapFrame.vue'
-import { directionsUrl } from '../api/kakaoMap.js'
+import { readSegmentDirections, segmentUsesGoogle } from '../api/tripDirections.js'
 import { modeLabels, transportDistance, transportDuration, transportMode, unifiedMode } from '../api/transport.js'
 import {
-  buildManualRoute, needsRoutePlanRefresh, readSegmentPlaces, saveTripRoute, tripRouteError,
+  buildManualRoute, needsRoutePlanRefresh, saveTripRoute, tripRouteError,
 } from '../api/tripTransport.js'
 
 const props = defineProps({
@@ -25,12 +25,15 @@ const editing = ref(false)
 const saving = ref(false)
 const error = ref('')
 const saveNotice = ref('')
-const places = ref(null)
+const directions = ref(null)
 const draft = reactive({ mode: '', duration: '', transfers: '', note: '' })
 const modes = computed(() => Object.entries(modeLabels)
   .filter(([mode]) => !props.trip.allowed_modes?.length || props.trip.allowed_modes.map(unifiedMode).includes(mode)))
-const unfound = computed(() => places.value && (!places.value.origin || !places.value.destination))
-const mapUrl = computed(() => directionsUrl(places.value?.origin, places.value?.destination))
+const directionsKey = computed(() => JSON.stringify([
+  props.trip.id, props.trip.plan_version, segmentUsesGoogle(props.trip, props.from, props.to),
+  props.from.id, props.from.title, props.from.city_id, props.from.google_place_id,
+  props.to.id, props.to.title, props.to.city_id, props.to.google_place_id, props.trip.cities,
+]))
 let disposed = false
 onBeforeUnmount(() => {
   disposed = true
@@ -39,19 +42,13 @@ onBeforeUnmount(() => {
 
 // Looked up only once the panel is opened, to spare the place search quota.
 let placesKey = ''
-watch([expanded, () => props.from.title, () => props.to.title], async () => {
-  const key = `${props.from.title}\n${props.to.title}`
+watch([expanded, directionsKey], async () => {
+  const key = directionsKey.value
   if (!expanded.value || key === placesKey) return
   placesKey = key
-  places.value = null
-  try {
-    const found = await readSegmentPlaces(props.trip.id, props.from.id, props.to.id)
-    if (!disposed && key === placesKey) places.value = found
-  } catch {
-    if (disposed || key !== placesKey) return
-    places.value = { origin: null, destination: null }
-    placesKey = ''
-  }
+  directions.value = null
+  const found = await readSegmentDirections(props.trip, props.from, props.to)
+  if (!disposed && key === directionsKey.value) directions.value = found
 })
 
 function openForm() {
@@ -129,12 +126,20 @@ async function save() {
   </div>
 
   <div v-if="expanded" id="trip-segment-compare" class="mt-3">
-    <p v-if="!places" class="small text-secondary" role="status">장소를 확인하는 중…</p>
+    <p v-if="!directions" class="small text-secondary" role="status">장소를 확인하는 중…</p>
+    <div v-else-if="directions.provider === 'GOOGLE'" class="google-directions">
+      <strong>Google Maps에서 교통편 확인</strong>
+      <p class="small text-secondary mb-0">출발지와 도착지를 입력한 길찾기를 새 탭에서 열어요. 대중교통·도보·자동차 경로를 확인해 주세요.</p>
+      <div class="small"><span class="text-secondary">출발지</span> {{ from.title }}</div>
+      <div class="small"><span class="text-secondary">도착지</span> {{ to.title }}</div>
+      <a :href="directions.url" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm justify-self-start"
+        :aria-label="`${from.title}에서 ${to.title}까지 Google Maps 길찾기 새 탭에서 열기`">Google Maps 길찾기 ↗</a>
+    </div>
     <template v-else>
-      <p v-if="unfound" class="small text-secondary" role="status">
+      <p v-if="directions.unfound" class="small text-secondary" role="status">
         위치를 확인하지 못한 장소가 있어요. 지도에서 직접 검색해 주세요.
       </p>
-      <KakaoMapFrame :key="mapUrl" :src="mapUrl" :title="`${from.title}에서 ${to.title}까지 카카오맵 길찾기`" />
+      <KakaoMapFrame :key="directions.url" :src="directions.url" :title="`${from.title}에서 ${to.title}까지 카카오맵 길찾기`" />
     </template>
 
     <button type="button" class="btn btn-primary btn-sm mt-3" :aria-expanded="editing" :disabled="saving || disabled"
@@ -196,6 +201,14 @@ async function save() {
 
 .segment-chevron { font-size: 1.4em; }
 .justify-self-start { justify-self: start; }
+.google-directions {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--soft);
+}
 .manual-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));

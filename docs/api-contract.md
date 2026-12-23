@@ -471,3 +471,9 @@
 ## 2026-12-23 · 대중교통 통합
 
 - 교통편 직접 저장과 여행 취향의 선택지에서 철도·버스·지하철·트램을 `대중교통`(`TRANSIT`) 하나로 합쳤다. API의 교통수단 코드와 저장된 값은 그대로이며, 허용 교통수단 검사에서는 다섯 코드를 같은 묶음으로 본다. 마이그레이션은 없다.
+
+## 2026-12-23 · 해외 구간 교통편의 Google Maps 길찾기
+
+- 교통편 정하기 화면은 양쪽 일정의 방문 도시 country_code로 지도 제공자를 선택한다. 두 일정이 모두 KR이면 기존 KakaoMapFrame과 segment-places 조회를 유지하며, 해외를 포함한 구간은 저장된 장소명·도시·국가와 선택적 google_place_id로 Google Maps Directions URL을 만든다.
+- 해외 구간에서는 segment-places 및 Kakao 조회를 하지 않는다. Google Maps 길찾기를 새 탭에서 열며 대중교통을 초기 이동 방식으로 사용한다. Google Directions API 호출/키 추가/외부 응답 저장은 없다. 교통편 직접 저장 API·버전 검증은 그대로다.
+- URL은 고정 https://www.google.com/maps/dir/ 주소와 api=1, origin, destination, travelmode=transit, 검증된 origin_place_id/destination_place_id로 생성한다. [Google Maps URLs 공식 문서](https://developers.google.com/maps/documentation/urls/get-started#directions)를 따른다.

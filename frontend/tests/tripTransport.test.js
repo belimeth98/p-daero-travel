@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { directionsUrl } from '../src/api/kakaoMap.js'
+import { api } from '../src/api/client.js'
+import { googleDirectionsUrl, readSegmentDirections, segmentUsesGoogle } from '../src/api/tripDirections.js'
 import { transportDuration, transportMode } from '../src/api/transport.js'
 import { buildManualRoute, needsRoutePlanRefresh, tripRouteError } from '../src/api/tripTransport.js'
 
@@ -45,4 +47,82 @@ test('저장한 교통편의 수단과 시간을 표시한다', () => {
   assert.equal(transportMode({ mode: 'WALK' }), '도보')
   assert.equal(transportMode({ mode: 'BUS', transport_service_type: 'EXPRESS_BUS' }), '고속버스')
   assert.equal(transportDuration(3900), '1시간 5분')
+})
+
+const mixedTrip = { id: 9, trip_type: 'DOMESTIC', cities: [
+  { city_id: 1, country_code: 'KR', name_ko: '서울특별시' },
+  { city_id: 2, country_code: 'AU', name_ko: '시드니' },
+] }
+const foreignFrom = { id: 10, city_id: 2, title: '합성 오페라 명소' }
+const foreignTo = { id: 11, city_id: 2, title: '합성 박물관' }
+
+test('교통편 지도는 각 구간의 국가로 결정해 해외는 구글맵·국내는 카카오맵을 쓴다', () => {
+  assert.equal(segmentUsesGoogle(mixedTrip, foreignFrom, foreignTo), true)
+  assert.equal(segmentUsesGoogle(mixedTrip, { city_id: 1 }, { city_id: 1 }), false)
+  assert.equal(segmentUsesGoogle(mixedTrip, { city_id: 1 }, foreignTo), true)
+  assert.equal(segmentUsesGoogle(mixedTrip, foreignFrom, { city_id: 1 }), true)
+  assert.equal(segmentUsesGoogle(mixedTrip, {}, {}), true)
+  assert.equal(segmentUsesGoogle({ cities: [mixedTrip.cities[0]] }, {}, {}), false)
+})
+
+test('구글맵 길찾기는 좌표 없이 저장된 장소명·도시·확인된 ID를 안전하게 전달한다', () => {
+  const from = { ...foreignFrom, title: '합성 &destination=다른곳 / #1', google_place_id: 'synthetic-origin' }
+  const to = { ...foreignTo, google_place_id: 'synthetic-destination' }
+  const url = new URL(googleDirectionsUrl(mixedTrip, from, to))
+  assert.equal(url.origin, 'https://www.google.com')
+  assert.equal(url.pathname, '/maps/dir/')
+  assert.equal(url.searchParams.get('api'), '1')
+  assert.equal(url.searchParams.get('travelmode'), 'transit')
+  assert.equal(url.searchParams.get('origin'), '합성 &destination=다른곳 / #1, 시드니, AU')
+  assert.equal(url.searchParams.get('destination'), '합성 박물관, 시드니, AU')
+  assert.equal(url.searchParams.get('origin_place_id'), 'synthetic-origin')
+  assert.equal(url.searchParams.get('destination_place_id'), 'synthetic-destination')
+  assert.equal(url.searchParams.size, 6)
+  assert.equal(url.hash, '')
+  const invalid = new URL(googleDirectionsUrl(mixedTrip,
+    { ...from, google_place_id: 'bad&origin=x' }, { ...to, google_place_id: '../bad' }))
+  assert.equal(invalid.searchParams.has('origin_place_id'), false)
+  assert.equal(invalid.searchParams.has('destination_place_id'), false)
+})
+
+test('해외 교통편은 국내 위치 조회 API를 호출하지 않고 즉시 구글맵 길찾기를 준비한다', async context => {
+  const original = api.defaults.adapter
+  context.after(() => { api.defaults.adapter = original })
+  let calls = 0
+  api.defaults.adapter = async () => { calls++; throw new Error('Unexpected domestic lookup') }
+  const result = await readSegmentDirections(mixedTrip, foreignFrom, foreignTo)
+  assert.equal(calls, 0)
+  assert.equal(result.provider, 'GOOGLE')
+  assert.equal(new URL(result.url).searchParams.get('destination'), '합성 박물관, 시드니, AU')
+  assert.equal(result.unfound, false)
+})
+
+test('국내 교통편은 기존 위치 조회와 카카오맵 출발·도착 좌표를 유지한다', async context => {
+  const original = api.defaults.adapter
+  context.after(() => { api.defaults.adapter = original })
+  const places = {
+    origin: { name: '출발 장소', latitude: 37.1, longitude: 127.1 },
+    destination: { name: '도착 장소', latitude: 37.2, longitude: 127.2 },
+  }
+  const calls = []
+  api.defaults.adapter = async config => { calls.push(config); return { config, status: 200, data: places } }
+  const result = await readSegmentDirections(mixedTrip,
+    { id: 10, city_id: 1, title: '출발 장소' }, { id: 11, city_id: 1, title: '도착 장소' })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'trips/9/segment-places/')
+  assert.deepEqual(calls[0].params, { from_itinerary_id: 10, to_itinerary_id: 11 })
+  assert.equal(result.provider, 'KAKAO')
+  assert.equal(result.url, directionsUrl(places.origin, places.destination))
+  assert.equal(result.unfound, false)
+})
+
+test('국내 위치 조회에 실패하면 기존 카카오맵 직접 검색으로 안내한다', async context => {
+  const original = api.defaults.adapter
+  context.after(() => { api.defaults.adapter = original })
+  api.defaults.adapter = async () => { throw new Error('Synthetic unavailable') }
+  const result = await readSegmentDirections({ id: 9, cities: [mixedTrip.cities[0]] },
+    { id: 10, city_id: 1 }, { id: 11, city_id: 1 })
+  assert.equal(result.provider, 'KAKAO')
+  assert.equal(result.url, directionsUrl())
+  assert.equal(result.unfound, true)
 })
